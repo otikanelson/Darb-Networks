@@ -174,51 +174,6 @@ class FirebaseAuthService {
     try {
       const { email, password } = credentials;
 
-      // Check if this is admin login (admin@darb.com)
-      if (email === 'admin@darb.com') {
-        // Use admin login endpoint instead of Firebase
-        try {
-          const rawResponse = await axios.post(
-            API_ENDPOINTS.AUTH.LOGIN_ADMIN || '/api/auth/login-admin',
-            { email, password }
-          );
-
-          // Get full response before ApiService processes it
-          const responseData = rawResponse.data;
-
-          if (responseData && responseData.success && responseData.data) {
-            const user = {
-              id: responseData.data.id,
-              email: responseData.data.email,
-              fullName: responseData.data.fullName,
-              userType: responseData.data.userType,
-              companyName: responseData.data.companyName,
-              phoneNumber: responseData.data.phoneNumber,
-              address: responseData.data.address,
-              profileImageUrl: responseData.data.profileImageUrl,
-              isActive: responseData.data.isActive,
-              isVerified: responseData.data.isVerified,
-              isEmailVerified: responseData.data.isEmailVerified,
-              createdAt: responseData.data.createdAt
-            };
-
-            // Store JWT token if provided
-            if (responseData.token) {
-              localStorage.setItem('authToken', responseData.token);
-            }
-
-            this.setCurrentUser(user);
-            return user;
-          }
-          throw new Error('Admin login failed');
-        } catch (error) {
-          if (error.response?.data?.message) {
-            throw new Error(error.response.data.message);
-          }
-          throw error;
-        }
-      }
-
       // Step 1: Sign in with Firebase
       const firebaseUserCredential = await signInWithEmailAndPassword(auth, email, password);
       const firebaseUser = firebaseUserCredential.user;
