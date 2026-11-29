@@ -131,9 +131,13 @@ class FirebaseAuthService {
       const firebaseUser = auth.currentUser;
       if (firebaseUser) {
         try {
+          console.log('Attempting to delete Firebase user due to backend error:', firebaseUser.uid);
           await firebaseDeleteUser(firebaseUser);
+          console.log('Successfully deleted Firebase user');
         } catch (cleanupError) {
           console.error('Failed to clean up Firebase user:', cleanupError);
+          // Even if cleanup fails, still throw the original error
+          throw new Error(`Registration failed and cleanup error: ${cleanupError.message}`);
         }
       }
 

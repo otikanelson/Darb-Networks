@@ -54,6 +54,12 @@ exports.signup = async (req, res) => {
       return res.status(400).send({ success: false, message: "User profile already exists" });
     }
 
+    // Also check for duplicate email (in case user tries signup with same email after failed attempt)
+    const existingEmail = await User.findOne({ where: { email } });
+    if (existingEmail) {
+      return res.status(400).send({ success: false, message: "Email already in use. Please log in instead." });
+    }
+
     // Create new user in MySQL (userType set manually in DB, never from request)
     // Default to "investor" for self-registration; "founder" and "admin" set only via backend/admin
     const user = await User.create({
