@@ -88,7 +88,8 @@ class FirebaseAuthService {
       const firebaseIdToken = await firebaseUser.getIdToken();
       this.setToken(firebaseIdToken);
 
-      // Step 3: Create profile on backend
+      // Step 3: Create profile on backend using raw axios (NOT ApiService)
+      // to avoid token conflicts with addAuthHeader
       const backendData = {
         fullName,
         companyName: companyName || null,
@@ -98,27 +99,32 @@ class FirebaseAuthService {
         captchaToken: captchaToken || null
       };
 
-      // Send token in Authorization header - backend will verify it
-      const headers = {
-        'Authorization': `Bearer ${firebaseIdToken}`
-      };
+      // Use raw axios to avoid ApiService token merging issues
+      const response = await axios.post(
+        API_ENDPOINTS.AUTH.REGISTER,
+        backendData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${firebaseIdToken}`
+          }
+        }
+      );
 
-      const response = await ApiService.post(API_ENDPOINTS.AUTH.REGISTER, backendData, { headers });
-
-      if (response && response.success && response.data) {
+      if (response.data && response.data.success && response.data.data) {
         const user = {
-          id: response.data.id,
-          email: response.data.email,
-          fullName: response.data.fullName,
-          userType: response.data.userType,
-          companyName: response.data.companyName,
-          phoneNumber: response.data.phoneNumber,
-          address: response.data.address,
-          profileImageUrl: response.data.profileImageUrl,
-          isActive: response.data.isActive,
-          isVerified: response.data.isVerified,
-          isEmailVerified: response.data.isEmailVerified,
-          createdAt: response.data.createdAt
+          id: response.data.data.id,
+          email: response.data.data.email,
+          fullName: response.data.data.fullName,
+          userType: response.data.data.userType,
+          companyName: response.data.data.companyName,
+          phoneNumber: response.data.data.phoneNumber,
+          address: response.data.data.address,
+          profileImageUrl: response.data.data.profileImageUrl,
+          isActive: response.data.data.isActive,
+          isVerified: response.data.data.isVerified,
+          isEmailVerified: response.data.data.isEmailVerified,
+          createdAt: response.data.data.createdAt
         };
         this.setCurrentUser(user);
         return user;
