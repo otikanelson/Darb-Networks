@@ -16,7 +16,12 @@ module.exports = (sequelize, Sequelize) => {
     },
     password: {
       type: Sequelize.STRING(255),
-      allowNull: false
+      allowNull: true
+    },
+    firebase_uid: {
+      type: Sequelize.STRING(128),
+      allowNull: true,
+      unique: true
     },
     fullName: {
       type: Sequelize.STRING(100),
@@ -93,6 +98,10 @@ module.exports = (sequelize, Sequelize) => {
       {
         unique: true,
         fields: ['email']
+      },
+      {
+        unique: true,
+        fields: ['firebase_uid']
       },
       {
         fields: ['userType']

@@ -20,7 +20,8 @@ DROP TABLE IF EXISTS users;
 CREATE TABLE users (
   id INT PRIMARY KEY AUTO_INCREMENT,
   email VARCHAR(100) UNIQUE NOT NULL,
-  password VARCHAR(255) NOT NULL,
+  password VARCHAR(255) NULL,
+  firebase_uid VARCHAR(128) NULL UNIQUE,
   fullName VARCHAR(100) NOT NULL,
   userType ENUM('founder', 'investor', 'admin') NOT NULL,
   companyName VARCHAR(100) NULL,
@@ -62,6 +63,7 @@ CREATE TABLE users (
   
   -- Indexes
   INDEX idx_email (email),
+  INDEX idx_firebase_uid (firebase_uid),
   INDEX idx_userType (userType),
   INDEX idx_isActive (isActive),
   INDEX idx_isVerified (isVerified),
