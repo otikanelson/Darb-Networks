@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { firebaseAuth } = require("../middlewares");
 const controller = require("../controllers/admin.controller");
+const { getAuth } = require("../config/firebase");
 
 module.exports = function (app) {
   /**
@@ -43,6 +44,68 @@ module.exports = function (app) {
         res.status(500).send({
           success: false,
           message: "Error deleting campaigns",
+          error: error.message
+        });
+      }
+    }
+  );
+
+  /**
+   * Admin - Delete Firebase user by email
+   * DELETE /api/admin/firebase-user/:email
+   * Headers: Authorization: Bearer <ADMIN_TOKEN>
+   * 
+   * Deletes a Firebase user by their email address
+   */
+  app.delete(
+    "/api/admin/firebase-user/:email",
+    [firebaseAuth.verifyFirebaseToken],
+    async (req, res) => {
+      try {
+        // Check if user is admin
+        if (req.userType !== 'admin') {
+          return res.status(403).send({
+            success: false,
+            message: "Only admin users can delete Firebase users"
+          });
+        }
+
+        const email = decodeURIComponent(req.params.email);
+        if (!email) {
+          return res.status(400).send({
+            success: false,
+            message: "Email parameter required"
+          });
+        }
+
+        console.log(`🗑️  Deleting Firebase user: ${email}`);
+
+        try {
+          const auth = getAuth();
+          const userRecord = await auth.getUserByEmail(email);
+          await auth.deleteUser(userRecord.uid);
+
+          console.log(`✅ Firebase user deleted: ${email}`);
+
+          res.status(200).send({
+            success: true,
+            message: `Firebase user deleted: ${email}`
+          });
+        } catch (firebaseError) {
+          if (firebaseError.code === 'auth/user-not-found') {
+            return res.status(404).send({
+              success: false,
+              message: `Firebase user not found: ${email}`
+            });
+          }
+          throw firebaseError;
+        }
+
+      } catch (error) {
+        console.error('❌ Error deleting Firebase user:', error.message);
+        res.status(500).send({
+          success: false,
+          message: "Error deleting Firebase user",
           error: error.message
         });
       }
