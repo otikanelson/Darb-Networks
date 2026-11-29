@@ -4,6 +4,9 @@ const path = require('path');
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 
+// Log Node.js version at startup
+console.log(`📌 Node.js version: ${process.version}`);
+
 // Load environment variables only in non-production environments
 // Vercel automatically injects environment variables, so dotenv is not needed there
 if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
@@ -136,6 +139,24 @@ app.get("/api", (req, res) => {
       investments: "/api/investments/*",
       admin: "/api/admin/*"
     },
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Health check endpoint - shows degraded status if any routes failed to load
+app.get("/health", (req, res) => {
+  if (routeLoadFailures.length > 0 && process.env.NODE_ENV === 'production') {
+    // In production, return 500 for broken deploy
+    return res.status(500).json({
+      success: false,
+      status: "degraded",
+      failedRoutes: routeLoadFailures.map(f => f.name)
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    status: "healthy",
     timestamp: new Date().toISOString()
   });
 });
@@ -454,6 +475,10 @@ app.use('/api/auth/reset-password', authLimiter);
 // Register routes synchronously so they come BEFORE the 404 handler below.
 // (Registering them after an async DB wait put them behind the catch-all 404.)
 // Database readiness is enforced per request by dbReadyMiddleware above.
+
+// Collect route load failures: { name, message }
+const routeLoadFailures = [];
+
 const routes = [
   { name: 'passwordReset', path: './routes/passwordReset.routes' },
   { name: 'auth', path: './routes/auth.routes' },
@@ -468,15 +493,35 @@ routes.forEach(route => {
     require(route.path)(app);
     console.log(`✅ ${route.name} routes loaded`);
   } catch (error) {
-    console.error(`❌ Failed to load ${route.name} routes:`, error.message);
+    // Log full error with stack in production
+    console.error(`❌ Failed to load ${route.name} routes`);
+    console.error(`   Message: ${error.message}`);
+    console.error(`   Stack: ${error.stack}`);
+
+    // Collect failure
+    routeLoadFailures.push({
+      name: route.name,
+      message: error.message
+    });
+
+    // Register 503 fallback with clear message about misconfiguration
     app.all(`/api/${route.name}*`, (req, res) => {
       res.status(503).json({
         success: false,
-        message: `${route.name} service unavailable`
+        message: `Server misconfigured: ${route.name} routes failed to load`
       });
     });
   }
 });
+
+// In production, if any routes failed to load, log it loudly
+if (routeLoadFailures.length > 0 && process.env.NODE_ENV === 'production') {
+  console.error('\n🚨🚨🚨 STARTUP FAILURE: Route loading errors detected 🚨🚨🚨');
+  routeLoadFailures.forEach(failure => {
+    console.error(`   - ${failure.name}: ${failure.message}`);
+  });
+  console.error('Deploy is broken. /health will return 500 until routes are fixed.\n');
+}
 
 // Global error handling middleware
 app.use((err, req, res, next) => {
