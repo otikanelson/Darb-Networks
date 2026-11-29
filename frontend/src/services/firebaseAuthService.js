@@ -78,7 +78,7 @@ class FirebaseAuthService {
    */
   static async register(userData) {
     try {
-      const { email, password, fullName, companyName, phoneNumber, address, userType, captchaToken } = userData;
+      const { email, password, fullName, companyName, phoneNumber, address, userType } = userData;
 
       // Step 1: Create user in Firebase
       const firebaseUserCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -95,8 +95,7 @@ class FirebaseAuthService {
         companyName: companyName || null,
         phoneNumber: phoneNumber || null,
         address: address || null,
-        userType: userType || 'investor', // Default to investor for self-registration
-        captchaToken: captchaToken || null
+        userType: userType || 'investor' // Default to investor for self-registration
       };
 
       // Use raw axios to avoid ApiService token merging issues

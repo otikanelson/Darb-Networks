@@ -1,5 +1,4 @@
 const { firebaseAuth } = require("../middlewares");
-const verifyCaptcha = require("../middlewares/verifyCaptcha");
 const controller = require("../controllers/auth.controller");
 
 module.exports = function (app) {
@@ -30,7 +29,7 @@ module.exports = function (app) {
    */
   app.post(
     "/api/auth/register",
-    [verifyCaptcha, firebaseAuth.verifyFirebaseTokenAllowNoProfile],
+    [firebaseAuth.verifyFirebaseTokenAllowNoProfile],
     controller.signup
   );
 

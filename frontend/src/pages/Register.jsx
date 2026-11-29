@@ -1,10 +1,9 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   ChevronRight, ChevronLeft, Eye, EyeOff,
   User, Mail, Phone, Building, MapPin, CreditCard, Lock, CheckCircle, XCircle
 } from 'lucide-react';
-import ReCAPTCHA from 'react-google-recaptcha';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
@@ -60,11 +59,9 @@ const StrengthBar = ({ score }) => {
 const RegisterForm = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
-  const recaptchaRef = useRef(null);
 
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -202,7 +199,6 @@ const RegisterForm = () => {
       } else if (formData.password !== formData.confirmPassword) {
         errs.confirmPassword = 'Passwords do not match';
       }
-      if (!captchaToken) errs.captcha = 'Please complete the CAPTCHA';
     }
 
     setFieldErrors(errs);
@@ -218,12 +214,10 @@ const RegisterForm = () => {
     if (!validateStep(3)) return;
     setIsSubmitting(true);
     try {
-      await register({ ...formData, captchaToken });
+      await register({ ...formData });
       navigate('/dashboard');
     } catch (err) {
       toast.error(err.message || 'Registration failed. Please try again.');
-      recaptchaRef.current?.reset();
-      setCaptchaToken(null);
     } finally {
       setIsSubmitting(false);
     }
@@ -451,17 +445,6 @@ const RegisterForm = () => {
             <p className="mt-1 text-xs text-primary-600 flex items-center gap-1"><CheckCircle className="h-3 w-3" />Passwords match</p>
           )}
           <FieldError msg={fieldErrors.confirmPassword} />
-        </div>
-
-        {/* reCAPTCHA */}
-        <div>
-          <ReCAPTCHA
-            ref={recaptchaRef}
-            sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY || '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'}
-            onChange={token => { setCaptchaToken(token); setFieldErrors(prev => ({ ...prev, captcha: '' })); }}
-            onExpired={() => setCaptchaToken(null)}
-          />
-          <FieldError msg={fieldErrors.captcha} />
         </div>
       </div>
     );
