@@ -5,7 +5,7 @@ const User = db.user;
 /**
  * Middleware: Verify Firebase ID token and attach user to request
  * Required middleware - returns 403 if no token, 401 if invalid
- * Sets req.userId (MySQL user ID) and req.firebaseUid on success
+ * Sets req.userId (MySQL user ID), req.firebaseUid, req.emailVerified on success
  * Returns 503 if authentication service fails to load
  */
 const verifyFirebaseToken = async (req, res, next) => {
@@ -45,6 +45,12 @@ const verifyFirebaseToken = async (req, res, next) => {
       req.firebaseUid = firebaseUid;
       req.userEmail = user.email;
       req.userType = user.userType; // founder, investor, or admin
+      req.emailVerified = decodedToken.email_verified || false;
+
+      // If Firebase says email is verified but MySQL doesn't, update MySQL
+      if (req.emailVerified && !user.isEmailVerified) {
+        await User.update({ isEmailVerified: true }, { where: { id: user.id } });
+      }
 
       return next();
     } catch (firebaseError) {
@@ -111,11 +117,17 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
       // Attach available info to request
       req.firebaseUid = firebaseUid;
       req.userEmail = decodedToken.email || null;
+      req.emailVerified = decodedToken.email_verified || false;
 
       if (user) {
         req.userId = user.id;
         req.userType = user.userType;
         console.log('✅ User found in database:', user.email);
+
+        // If Firebase says email is verified but MySQL doesn't, update MySQL
+        if (req.emailVerified && !user.isEmailVerified) {
+          await User.update({ isEmailVerified: true }, { where: { id: user.id } });
+        }
       } else {
         console.log('ℹ️ User not in database (new signup):', decodedToken.email);
       }
@@ -205,17 +217,24 @@ const optionalFirebaseToken = async (req, res, next) => {
  * Middleware: Verify Firebase token AND email verification status
  * Ensures user has verified their email before accessing endpoint
  * Required middleware - returns 403 if email not verified
+ * Checks both Firebase token's email_verified claim and DB column
  */
 const requireVerifiedEmail = async (req, res, next) => {
   try {
-    // This middleware should be used AFTER verifyFirebaseToken middleware
+    // Check if email is verified according to Firebase token
+    if (!req.emailVerified) {
+      return res.status(403).send({
+        message: "Email verification required. Please verify your email before accessing this resource."
+      });
+    }
+
+    // Also check DB column for consistency
     if (!req.userId) {
       return res.status(401).send({
         message: "Authentication required. Use verifyFirebaseToken middleware first."
       });
     }
 
-    // Look up user to check email verification status
     const user = await User.findByPk(req.userId);
 
     if (!user) {

@@ -288,14 +288,28 @@ class FirebaseAuthService {
 
   /**
    * Verify email after user clicks email link
+   * Flow:
+   * 1. User clicks email verification link from Firebase
+   * 2. Frontend calls auth.currentUser.reload() to sync Firebase Auth state
+   * 3. Frontend calls getIdToken(true) to get fresh token with updated claims
+   * 4. Frontend sends fresh token to backend /verify-email
+   * 5. Backend verifies email_verified claim in token
+   * 
    * @returns {Promise<void>}
    */
   static async verifyEmail() {
     try {
-      const firebaseIdToken = this.getToken();
-      if (!firebaseIdToken) {
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser) {
         throw new Error('Not authenticated');
       }
+
+      // Reload user to sync Firebase Auth state after email verification
+      await firebaseUser.reload();
+
+      // Get fresh ID token with updated email_verified claim
+      const firebaseIdToken = await firebaseUser.getIdToken(true);
+      this.setToken(firebaseIdToken);
 
       const headers = {
         'Authorization': `Bearer ${firebaseIdToken}`

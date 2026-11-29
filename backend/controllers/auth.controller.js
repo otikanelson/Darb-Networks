@@ -235,11 +235,13 @@ exports.verifyToken = async (req, res) => {
 /**
  * STEP 4: Firebase Auth - Verify email endpoint
  * 
- * Marks user's email as verified in MySQL
- * Frontend will manually trigger email verification flow in Firebase
- * Backend tracks verification status in isEmailVerified column
+ * Marks user's email as verified in MySQL (after Firebase confirms)
+ * Only succeeds if Firebase token claims email_verified is true
  * 
- * Request body: (empty)
+ * Request:
+ * POST /api/auth/verify-email
+ * Headers: Authorization: Bearer <FIREBASE_ID_TOKEN>
+ * Body: {} (empty)
  * 
  * Response: Updated user profile
  * 
@@ -247,8 +249,9 @@ exports.verifyToken = async (req, res) => {
  * Frontend flows:
  * 1. User clicks "Verify Email" link from Firebase email
  * 2. Firebase marks email as verified in Firebase Auth
- * 3. Frontend calls this endpoint with verified Firebase token
- * 4. Backend updates isEmailVerified = true
+ * 3. Frontend calls auth.currentUser.reload() then getIdToken(true)
+ * 4. Frontend calls this endpoint with verified Firebase token
+ * 5. Backend verifies email_verified claim and updates isEmailVerified = true
  */
 exports.verifyEmail = async (req, res) => {
   try {
@@ -257,6 +260,14 @@ exports.verifyEmail = async (req, res) => {
       return res.status(401).send({
         success: false,
         message: "Authentication required"
+      });
+    }
+
+    // Check if Firebase token claims email is verified
+    if (!req.emailVerified) {
+      return res.status(400).send({
+        success: false,
+        message: "Email not verified yet. Please click the verification link in your email first."
       });
     }
 
