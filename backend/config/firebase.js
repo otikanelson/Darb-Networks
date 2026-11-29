@@ -9,7 +9,10 @@
  */
 
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
-const { getAuth: getFirebaseAuth } = require('firebase-admin/auth');
+
+// LAZY LOAD: firebase-admin/auth is loaded inside getAuth() only when needed
+// This allows public endpoints to work even if the auth library fails to load
+// (e.g., in Vercel serverless environments with ESM module issues)
 
 // Track if Firebase is already initialized
 let firebaseApp = null;
@@ -87,12 +90,22 @@ function initializeFirebase() {
 
 /**
  * Get Firebase Auth instance
+ * LAZY LOADS firebase-admin/auth at call time (not at startup)
+ * This allows public endpoints to survive auth library failures
  * 
  * @returns {admin.auth.Auth} Firebase Auth instance
+ * @throws {Error} If auth library fails to load
  */
 function getAuth() {
-  const app = initializeFirebase();
-  return getFirebaseAuth(app);
+  try {
+    // Lazy load only when needed
+    const { getAuth: getFirebaseAuth } = require('firebase-admin/auth');
+    const app = initializeFirebase();
+    return getFirebaseAuth(app);
+  } catch (error) {
+    console.error('❌ Failed to load Firebase Auth library:', error.message);
+    throw new Error(`Authentication service unavailable: ${error.message}`);
+  }
 }
 
 /**

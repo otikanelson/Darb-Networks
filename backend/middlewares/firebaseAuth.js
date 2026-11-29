@@ -8,6 +8,7 @@ const config = require("../config/auth.config.js");
  * Middleware: Verify Firebase ID token and attach user to request
  * Required middleware - returns 403 if no token, 401 if invalid
  * Sets req.userId (MySQL user ID) and req.firebaseUid on success
+ * Returns 503 if authentication service fails to load
  */
 const verifyFirebaseToken = async (req, res, next) => {
   try {
@@ -49,6 +50,15 @@ const verifyFirebaseToken = async (req, res, next) => {
 
       return next();
     } catch (firebaseError) {
+      // Check if this is an auth library failure
+      if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
+        console.error('🚨 Auth library failed:', firebaseError.message);
+        return res.status(503).json({
+          success: false,
+          message: "Authentication service unavailable"
+        });
+      }
+
       // Firebase verification failed, try JWT token for admin users
       console.warn("Firebase token verification failed, trying JWT...", firebaseError.message);
 
@@ -99,6 +109,7 @@ const verifyFirebaseToken = async (req, res, next) => {
  * Middleware: Verify Firebase ID token but don't require matching MySQL profile
  * Useful for endpoints that allow unregistered Firebase users (e.g., profile creation)
  * Sets req.firebaseUid on success; req.userId is undefined if no MySQL user found
+ * Returns 503 if authentication service fails to load
  */
 const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
   try {
@@ -119,28 +130,41 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
 
     // Verify Firebase ID token
     console.log('🔐 Verifying Firebase token (allow no profile)...');
-    const decodedToken = await verifyIdToken(token);
-    const firebaseUid = decodedToken.uid;
-    console.log('✅ Firebase token verified, UID:', firebaseUid);
 
-    // Try to find user in MySQL, but don't fail if not found
-    const user = await User.findOne({
-      where: { firebase_uid: firebaseUid }
-    });
+    try {
+      const decodedToken = await verifyIdToken(token);
+      const firebaseUid = decodedToken.uid;
+      console.log('✅ Firebase token verified, UID:', firebaseUid);
 
-    // Attach available info to request
-    req.firebaseUid = firebaseUid;
-    req.userEmail = decodedToken.email || null;
+      // Try to find user in MySQL, but don't fail if not found
+      const user = await User.findOne({
+        where: { firebase_uid: firebaseUid }
+      });
 
-    if (user) {
-      req.userId = user.id;
-      req.userType = user.userType;
-      console.log('✅ User found in database:', user.email);
-    } else {
-      console.log('ℹ️ User not in database (new signup):', decodedToken.email);
+      // Attach available info to request
+      req.firebaseUid = firebaseUid;
+      req.userEmail = decodedToken.email || null;
+
+      if (user) {
+        req.userId = user.id;
+        req.userType = user.userType;
+        console.log('✅ User found in database:', user.email);
+      } else {
+        console.log('ℹ️ User not in database (new signup):', decodedToken.email);
+      }
+
+      next();
+    } catch (firebaseError) {
+      // Check if this is an auth library failure
+      if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
+        console.error('🚨 Auth library failed:', firebaseError.message);
+        return res.status(503).json({
+          success: false,
+          message: "Authentication service unavailable"
+        });
+      }
+      throw firebaseError;
     }
-
-    next();
   } catch (error) {
     console.error("❌ Firebase token verification error:", error.message);
     console.error("Error code:", error.code);
@@ -157,6 +181,7 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
  * Middleware: Optional Firebase token verification
  * Does not reject if no token; sets req.userId and req.firebaseUid if valid token present
  * Useful for endpoints that work for both authenticated and guest users
+ * Gracefully handles auth library failures by treating as unauthenticated
  */
 const optionalFirebaseToken = async (req, res, next) => {
   try {
@@ -173,25 +198,35 @@ const optionalFirebaseToken = async (req, res, next) => {
       return next();
     }
 
-    // Try to verify Firebase ID token
-    const decodedToken = await verifyIdToken(token);
-    const firebaseUid = decodedToken.uid;
+    try {
+      // Try to verify Firebase ID token
+      const decodedToken = await verifyIdToken(token);
+      const firebaseUid = decodedToken.uid;
 
-    // Try to find user in MySQL
-    const user = await User.findOne({
-      where: { firebase_uid: firebaseUid }
-    });
+      // Try to find user in MySQL
+      const user = await User.findOne({
+        where: { firebase_uid: firebaseUid }
+      });
 
-    // Attach available info to request
-    req.firebaseUid = firebaseUid;
-    req.userEmail = decodedToken.email || null;
+      // Attach available info to request
+      req.firebaseUid = firebaseUid;
+      req.userEmail = decodedToken.email || null;
 
-    if (user) {
-      req.userId = user.id;
-      req.userType = user.userType;
+      if (user) {
+        req.userId = user.id;
+        req.userType = user.userType;
+      }
+
+      next();
+    } catch (firebaseError) {
+      // If auth library fails, treat as unauthenticated (don't fail the request)
+      if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
+        console.warn('⚠️ Auth service unavailable, proceeding unauthenticated');
+        return next();
+      }
+      // For other verification errors, also treat as unauthenticated
+      throw firebaseError;
     }
-
-    next();
   } catch (error) {
     // Log error but don't reject; treat as unauthenticated
     console.warn("Optional Firebase token verification failed:", error.message);
