@@ -9,22 +9,13 @@ const verifyCaptcha = async (req, res, next) => {
     const captchaToken = req.body.captchaToken;
     const secretKey = process.env.RECAPTCHA_SECRET_KEY;
 
-    // In development, allow skip if secret is not configured
-    if (process.env.NODE_ENV !== 'production' && !secretKey) {
-      console.warn('⚠️ reCAPTCHA not configured (RECAPTCHA_SECRET_KEY missing). Skipping verification in development.');
+    // If secret is not configured, skip captcha verification (allow signup to proceed)
+    if (!secretKey) {
+      console.warn('⚠️ reCAPTCHA not configured (RECAPTCHA_SECRET_KEY missing). Skipping captcha verification.');
       return next();
     }
 
-    // In production, secret is required
-    if (!secretKey) {
-      console.error('❌ reCAPTCHA secret key not configured in production');
-      return res.status(503).json({
-        success: false,
-        message: 'Captcha verification service unavailable'
-      });
-    }
-
-    // Token is required
+    // Token is required if secret is configured
     if (!captchaToken) {
       return res.status(400).json({
         success: false,
@@ -76,16 +67,8 @@ const verifyCaptcha = async (req, res, next) => {
   } catch (error) {
     console.error('❌ Error verifying reCAPTCHA:', error.message);
 
-    // In production, fail if verification service is down
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(503).json({
-        success: false,
-        message: 'Captcha verification service temporarily unavailable'
-      });
-    }
-
-    // In development, allow request to proceed with warning
-    console.warn('⚠️ reCAPTCHA verification error in development. Allowing request to proceed.');
+    // If verification service fails, allow request to proceed (don't block signup)
+    console.warn('⚠️ reCAPTCHA verification error. Allowing request to proceed.');
     req.captchaVerified = false;
     next();
   }
