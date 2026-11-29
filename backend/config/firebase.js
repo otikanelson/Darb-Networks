@@ -8,7 +8,8 @@
  * - FIREBASE_PRIVATE_KEY: Service account private key (with literal \n converted to real newlines)
  */
 
-const admin = require('firebase-admin');
+const { initializeApp, getApps, cert } = require('firebase-admin/app');
+const { getAuth: getFirebaseAuth } = require('firebase-admin/auth');
 
 // Track if Firebase is already initialized
 let firebaseApp = null;
@@ -52,41 +53,27 @@ function initializeFirebase() {
     console.log('✅ Loaded Firebase credentials from individual environment variables');
   }
 
-  // Fallback: Try to load from local JSON file (development)
-  if (!credentials) {
-    const path = require('path');
-    const fs = require('fs');
-    const credPath = path.join(__dirname, '..', 'darb-61805-firebase-adminsdk-fbsvc-e4b77cf671.json');
-
-    if (fs.existsSync(credPath)) {
-      try {
-        credentials = JSON.parse(fs.readFileSync(credPath, 'utf-8'));
-        console.log('✅ Loaded Firebase credentials from local JSON file');
-      } catch (error) {
-        console.error('❌ Failed to load local Firebase JSON file:', error.message);
-      }
-    }
-  }
-
   // If we still don't have credentials, throw an error
   if (!credentials) {
     throw new Error(
       '❌ Firebase credentials not found. Set one of:\n' +
       '1. FIREBASE_CREDENTIALS_BASE64 environment variable (Base64-encoded service account JSON)\n' +
-      '2. FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY environment variables\n' +
-      '3. Place darb-61805-firebase-adminsdk-fbsvc-e4b77cf671.json in backend/ directory (local development)\n'
+      '2. FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY environment variables\n'
     );
   }
 
   try {
     // Initialize Firebase Admin SDK
-    firebaseApp = admin.initializeApp({
-      credential: admin.cert(credentials),
-      projectId: credentials.projectId
-    });
+    // Reuse an existing app on warm serverless instances
+    firebaseApp = getApps().length
+      ? getApps()[0]
+      : initializeApp({
+        credential: cert(credentials),
+        projectId: credentials.projectId || credentials.project_id
+      });
 
     console.log('✅ Firebase Admin SDK initialized successfully');
-    console.log(`📱 Project: ${credentials.projectId}`);
+    console.log(`📱 Project: ${credentials.projectId || credentials.project_id}`);
 
     return firebaseApp;
   } catch (error) {
@@ -105,7 +92,7 @@ function initializeFirebase() {
  */
 function getAuth() {
   const app = initializeFirebase();
-  return admin.auth(app);
+  return getFirebaseAuth(app);
 }
 
 /**

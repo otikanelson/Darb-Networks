@@ -5,57 +5,12 @@ const { getAuth } = require("../config/firebase");
 
 module.exports = function (app) {
   /**
-   * Admin - Delete all campaigns
-   * DELETE /api/admin/campaigns
-   * Headers: Authorization: Bearer <ADMIN_TOKEN>
-   * 
-   * Deletes all campaigns from the database
-   */
-  app.delete(
-    "/api/admin/campaigns",
-    [firebaseAuth.verifyFirebaseToken],
-    async (req, res) => {
-      try {
-        // Check if user is admin
-        if (req.userType !== 'admin') {
-          return res.status(403).send({
-            success: false,
-            message: "Only admin users can delete campaigns"
-          });
-        }
-
-        console.log('🗑  Deleting all campaigns...');
-        const db = require("../models");
-
-        const result = await db.sequelize.query(
-          'DELETE FROM campaigns',
-          { type: db.sequelize.QueryTypes.DELETE }
-        );
-
-        console.log('✓ Successfully deleted all campaigns');
-
-        res.status(200).send({
-          success: true,
-          message: "All campaigns deleted successfully"
-        });
-
-      } catch (error) {
-        console.error('❌ Error deleting campaigns:', error.message);
-        res.status(500).send({
-          success: false,
-          message: "Error deleting campaigns",
-          error: error.message
-        });
-      }
-    }
-  );
-
-  /**
    * Admin - Delete Firebase user by email
    * DELETE /api/admin/firebase-user/:email
    * Headers: Authorization: Bearer <ADMIN_TOKEN>
    * 
    * Deletes a Firebase user by their email address
+   * NOTE: Campaign deletion moved to local script (backend/scripts/delete-campaigns.js)
    */
   app.delete(
     "/api/admin/firebase-user/:email",
