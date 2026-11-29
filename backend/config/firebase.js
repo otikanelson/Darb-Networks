@@ -118,8 +118,10 @@ function getAuth() {
  */
 async function verifyIdToken(token) {
   try {
+    console.log('🔑 Verifying Firebase ID token...');
     const auth = getAuth();
     const decodedToken = await auth.verifyIdToken(token);
+    console.log('✅ Token verified successfully for UID:', decodedToken.uid);
 
     return {
       uid: decodedToken.uid,
@@ -128,6 +130,7 @@ async function verifyIdToken(token) {
     };
   } catch (error) {
     console.error('❌ Token verification failed:', error.message);
+    console.error('Error code:', error.code);
 
     // Provide helpful error messages
     if (error.code === 'auth/id-token-expired') {

@@ -111,14 +111,17 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
     }
 
     if (!token) {
+      console.warn('⚠️ No Firebase token provided to verifyFirebaseTokenAllowNoProfile');
       return res.status(403).send({
         message: "No token provided!"
       });
     }
 
     // Verify Firebase ID token
+    console.log('🔐 Verifying Firebase token (allow no profile)...');
     const decodedToken = await verifyIdToken(token);
     const firebaseUid = decodedToken.uid;
+    console.log('✅ Firebase token verified, UID:', firebaseUid);
 
     // Try to find user in MySQL, but don't fail if not found
     const user = await User.findOne({
@@ -132,14 +135,20 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
     if (user) {
       req.userId = user.id;
       req.userType = user.userType;
+      console.log('✅ User found in database:', user.email);
+    } else {
+      console.log('ℹ️ User not in database (new signup):', decodedToken.email);
     }
 
     next();
   } catch (error) {
-    console.error("Firebase token verification error:", error.message);
+    console.error("❌ Firebase token verification error:", error.message);
+    console.error("Error code:", error.code);
+    console.error("Full error:", error);
     return res.status(401).send({
       message: "Unauthorized! Invalid or expired token.",
-      error: error.message
+      error: error.message,
+      code: error.code
     });
   }
 };
