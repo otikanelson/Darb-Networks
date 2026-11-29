@@ -36,7 +36,7 @@ const config = require("../config/auth.config.js");
 exports.signup = async (req, res) => {
   try {
     // firebaseAuth middleware already verified token and set req.firebaseUid, req.userEmail
-    const { fullName, companyName, phoneNumber, address, bvn, nin, cacNumber, accountNumber, bankName } = req.body;
+    const { fullName, companyName, phoneNumber, address, bvn, nin, cacNumber, accountNumber, bankName, userType } = req.body;
     const firebaseUid = req.firebaseUid;
     const email = req.userEmail;
 
@@ -46,6 +46,19 @@ exports.signup = async (req, res) => {
 
     if (!email) {
       return res.status(400).send({ success: false, message: "Email not found in Firebase token" });
+    }
+
+    // Validate userType if provided: only 'founder' or 'investor' allowed, never 'admin'
+    let finalUserType = "investor";  // Default
+    if (userType) {
+      if (userType === "admin") {
+        return res.status(400).send({ success: false, message: "Invalid user type" });
+      }
+      if (userType === "founder" || userType === "investor") {
+        finalUserType = userType;
+      } else {
+        return res.status(400).send({ success: false, message: "Invalid user type" });
+      }
     }
 
     // Check if user already has MySQL profile
@@ -60,13 +73,12 @@ exports.signup = async (req, res) => {
       return res.status(400).send({ success: false, message: "Email already in use. Please log in instead." });
     }
 
-    // Create new user in MySQL (userType set manually in DB, never from request)
-    // Default to "investor" for self-registration; "founder" and "admin" set only via backend/admin
+    // Create new user in MySQL
     const user = await User.create({
       firebase_uid: firebaseUid,
       email,
       fullName,
-      userType: "investor",  // Default for self-registration
+      userType: finalUserType,
       companyName: companyName || null,
       phoneNumber: phoneNumber || null,
       address: address || null,
