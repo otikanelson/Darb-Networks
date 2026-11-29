@@ -254,10 +254,11 @@ exports.rejectCampaign = async (req, res) => {
       });
     }
 
-    // Update campaign status
+    // Update campaign status with rejected_at timestamp
     await db.sequelize.query(
       `UPDATE campaigns 
        SET status = 'rejected', 
+           rejected_at = NOW(),
            reviewed_by = ?, 
            admin_comments = ?
        WHERE id = ?`,
