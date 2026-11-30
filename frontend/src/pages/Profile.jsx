@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
+import UserService from '../services/userService';
 import toast from 'react-hot-toast';
 import { getAuth, sendPasswordResetEmail, verifyBeforeUpdateEmail } from "firebase/auth";
 
@@ -120,67 +121,26 @@ const Profile = () => {
   const fetchUserProfile = async () => {
     try {
       setLoading(true);
+      setErrors({});
 
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(buildApiUrl('/users/profile'), {
-          headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+      const profileData = await UserService.getProfile();
+      
+      setProfileData({
+        fullName: profileData.fullName || "",
+        email: profileData.email || "",
+        phoneNumber: profileData.phoneNumber || "",
+        address: profileData.address || "",
+        companyName: profileData.companyName || "",
+        userType: profileData.userType || "",
       });
 
-      if (response.ok) {
-        const result = await response.json();
-        const userData = result.data;
-
-        console.log("Fetched user data:", userData);
-        console.log("Raw profileImageUrl:", userData.profileImageUrl);
-
-        setProfileData({
-          fullName: userData.fullName || "",
-          email: userData.email || "",
-          phoneNumber: userData.phoneNumber || "",
-          address: userData.address || "",
-          companyName: userData.companyName || "",
-          userType: userData.userType || "",
-          bvn: userData.bvn || "",
-          cacNumber: userData.cacNumber || "",
-          accountNumber: userData.accountNumber || "",
-          bankName: userData.bankName || "",
-        });
-
-        // Handle profile image URL
-        if (userData.profileImageUrl) {
-          let imageUrl;
-
-          if (userData.profileImageUrl.startsWith("http")) {
-            imageUrl = userData.profileImageUrl;
-          } else if (userData.profileImageUrl.startsWith("/uploads")) {
-            imageUrl = buildImageUrl(userData.profileImageUrl);
-          } else {
-            imageUrl = buildImageUrl(`/uploads/profiles/${userData.profileImageUrl}`);
-}
-          console.log("Constructed image URL:", imageUrl);
-
-          // Test if the image actually loads
-          const img = new Image();
-          img.onload = () => {
-            console.log("✅ Image verified, setting preview");
-            setImagePreview(imageUrl);
-          };
-          img.onerror = () => {
-            console.error("❌ Image failed to load, clearing preview");
-            setImagePreview(null);
-          };
-          img.src = imageUrl;
-        } else {
-          console.log("No profile image URL found");
-          setImagePreview(null);
-        }
+      // Set image preview if available
+      if (profileData.profileImageUrl) {
+        const imageUrl = buildImageUrl(profileData.profileImageUrl);
+        setImagePreview(imageUrl);
       }
     } catch (error) {
-      console.error("Error fetching profile:", error);
-      setErrors({ fetch: "Failed to load profile data" });
+      setErrors({ fetch: error.message || "Failed to load profile" });
     } finally {
       setLoading(false);
     }
@@ -267,58 +227,20 @@ const Profile = () => {
       setImageUploading(true);
       setErrors((prev) => ({ ...prev, image: null }));
 
-      console.log("🚀 Starting upload for:", profileImage.name);
+      const result = await UserService.uploadProfileImage(profileImage);
+      
+      const newImageUrl = buildImageUrl(result.profileImageUrl || result.user?.profileImageUrl);
+      setImagePreview(newImageUrl);
+      setProfileImage(null);
 
-      const formData = new FormData();
-      formData.append("profileImage", profileImage);
-
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(
-          buildApiUrl('/users/profile-image'),
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        }
-      );
-
-      const result = await response.json();
-      console.log("📡 Upload response:", result);
-
-      if (response.ok && result.success) {
-        const newImageUrl = buildImageUrl(result.data.profileImageUrl);
-        console.log("🎯 New image URL:", newImageUrl);
-
-        // Update local preview
-        setImagePreview(newImageUrl);
-        setProfileImage(null);
-
-        // *** CRITICAL: Update user context with new data ***
-        if (result.data.user) {
-          console.log("🔄 Updating user context with:", result.data.user);
-          await updateUserContext({ ...result.data.user, profileImageTimestamp: Date.now() });
-        }
-
-        toast.success("Profile image updated!");
-
-        // *** FORCE REFRESH TO VERIFY PERSISTENCE ***
-        console.log("🔄 Refreshing profile data to verify save...");
-        setTimeout(() => {
-          fetchUserProfile();
-        }, 1000);
-      } else {
-        console.error("❌ Upload failed:", result);
-        const errorMessage = result.message || "Upload failed. Please try again.";
-        toast.error(errorMessage);
-        setErrors((prev) => ({ ...prev, image: errorMessage }));
+      if (result.user) {
+        await updateUserContext(result.user);
       }
+
+      // Refresh to verify save
+      setTimeout(() => fetchUserProfile(), 1000);
     } catch (error) {
-      console.error("❌ Upload error:", error);
-      const errorMessage = "Failed to upload image. Please check your connection and try again.";
-      toast.error(errorMessage);
-      setErrors((prev) => ({ ...prev, image: errorMessage }));
+      setErrors((prev) => ({ ...prev, image: error.message }));
     } finally {
       setImageUploading(false);
     }
@@ -354,35 +276,12 @@ const Profile = () => {
   // Delete profile image
   const deleteProfileImage = async () => {
     try {
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(
-        buildApiUrl('/users/profile-image'),
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      const result = await response.json();
-      console.log("Delete response:", result);
-
-      if (response.ok && result.success) {
-        setImagePreview(null);
-        setProfileImage(null);
-        await updateUserContext({ profileImageUrl: null, profileImageTimestamp: Date.now() });
-        toast.success("Profile image removed.");
-      } else {
-        toast.error(result.message || "Failed to delete image");
-        setErrors((prev) => ({
-          ...prev,
-          image: result.message || "Failed to delete image",
-        }));
-      }
+      await UserService.deleteProfileImage();
+      setImagePreview(null);
+      setProfileImage(null);
+      await updateUserContext({ profileImageUrl: null });
     } catch (error) {
-      console.error("Delete error:", error);
-      setErrors((prev) => ({ ...prev, image: "Failed to delete image" }));
+      setErrors((prev) => ({ ...prev, image: error.message }));
     }
   };
 
@@ -394,38 +293,11 @@ const Profile = () => {
       setLoading(true);
       setErrors({});
 
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(buildApiUrl('/users/profile'), {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(profileData),
-      });
-
-      const result = await response.json();
-
-      if (response.ok) {
-        await updateUserContext(result.data);
-        toast.success("Profile updated successfully!");
-        setIsEditing(false);
-      } else {
-        if (result.errors) {
-          const errorObj = {};
-          result.errors.forEach((error) => {
-            errorObj.general = error;
-          });
-          setErrors(errorObj);
-          toast.error(result.errors[0] || "Failed to update profile");
-        } else {
-          setErrors({ general: result.message });
-          toast.error(result.message || "Failed to update profile");
-        }
-      }
+      const updatedProfile = await UserService.updateProfile(profileData);
+      await updateUserContext(updatedProfile);
+      setIsEditing(false);
     } catch (error) {
-      setErrors({ general: "Failed to update profile" });
-      toast.error("Failed to update profile");
+      setErrors({ general: error.message || "Failed to update profile" });
     } finally {
       setLoading(false);
     }
