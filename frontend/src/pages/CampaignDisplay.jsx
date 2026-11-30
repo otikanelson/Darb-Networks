@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
 import { useTransition } from "../context/TransitionContext";
 import { buildImageUrl, buildApiUrl } from "../config/apiUrl";
+import ApiService from "../services/apiService";
 import DOMPurify from "dompurify";
 import {
   Heart, Share2, MapPin, Eye, Users, DollarSign,
@@ -211,18 +212,12 @@ const CampaignDisplay = () => {
       }
       setError(null);
       
-      const token = localStorage.getItem("authToken");
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      
-      const res = await fetch(buildApiUrl(`/campaigns/${id}`), { headers });
-      if (!res.ok) throw new Error("Failed to load campaign");
-      const result = await res.json();
-      if (!result.success) throw new Error(result.message || "Failed to load campaign");
-      setCampaign(result.data);
-      setIsFavorited(result.data.isFavorited || false);
+      const res = await ApiService.get(buildApiUrl(`/campaigns/${id}`));
+      if (!res.success && !res.data) throw new Error("Failed to load campaign");
+      setCampaign(res.data || res);
+      setIsFavorited(res.data?.isFavorited || res.isFavorited || false);
     } catch (e) { 
-      setError(e.message); 
+      setError(e.response?.data?.message || e.message); 
     } finally { 
       setLoading(false); 
     }
@@ -239,16 +234,17 @@ const CampaignDisplay = () => {
     if (!isAuthenticated()) { navigate("/login"); return; }
     setFavoriteLoading(true);
     try {
-      const token = localStorage.getItem("authToken");
-      const res = await fetch(buildApiUrl(`/campaigns/${id}/favorite`), {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      });
-      if (res.ok) {
-        const r = await res.json();
-        if (r.success) { setIsFavorited(r.data.isFavorited); setCampaign(p => ({ ...p, favoriteCount: r.data.favoriteCount ?? p.favoriteCount })); }
+      const res = await ApiService.post(buildApiUrl(`/campaigns/${id}/favorite`), {});
+      if (res.success || res.data) {
+        const data = res.data || res;
+        setIsFavorited(data.isFavorited); 
+        setCampaign(p => ({ ...p, favoriteCount: data.favoriteCount ?? p.favoriteCount })); 
       }
-    } catch { /* silent */ } finally { setFavoriteLoading(false); }
+    } catch (e) { 
+      console.error('Error favoriting campaign:', e);
+    } finally { 
+      setFavoriteLoading(false); 
+    }
   };
 
   const handleShare = () => {

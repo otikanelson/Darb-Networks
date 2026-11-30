@@ -4,6 +4,7 @@ import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { buildApiUrl } from '../../config/apiUrl';
 import { useCountry } from '../../context/CountryContext';
+import ApiService from '../../services/apiService';
 import RichEditor from './RichEditor';
 import toast from 'react-hot-toast';
 import {
@@ -277,16 +278,11 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   });
 
   const uploadImg = async (file, cId, isGallery = false) => {
-    const fd = new FormData(); fd.append('campaignImage', file);
     const url = isGallery 
       ? buildApiUrl(`/campaigns/${cId}/image?isGallery=true`)
       : buildApiUrl(`/campaigns/${cId}/image`);
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` },
-      body: fd,
-    });
-    return (await r.json()).data?.imageUrl;
+    const result = await ApiService.uploadFiles(url, { campaignImage: file });
+    return result?.imageUrl || result?.data?.imageUrl;
   };
 
   const save = async (isDraft) => {
@@ -311,7 +307,6 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     setGlobalError('');
     
     try {
-      const token = localStorage.getItem('authToken');
       const p = payload(isDraft);
       
       console.log('📦 Payload:', JSON.stringify(p, null, 2));
@@ -320,24 +315,16 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       console.log('🌐 Request URL:', url);
       console.log('🌐 Request Method:', mode === 'create' ? 'POST' : 'PUT');
       
-      const res = await fetch(url, {
-        method: mode === 'create' ? 'POST' : 'PUT',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(p),
-      });
+      const result = await ApiService[mode === 'create' ? 'post' : 'put'](url, p);
       
-      console.log('📡 Response status:', res.status);
-      console.log('📡 Response ok:', res.ok);
-      
-      const result = await res.json();
       console.log('📡 Response data:', JSON.stringify(result, null, 2));
       
-      if (!res.ok || !result.success) {
+      if (!result.success && !result.data?.id && !result.id) {
         console.log('❌ Request failed!');
         throw new Error(result.message || result.error || 'Save failed');
       }
       
-      const cId = result.data?.id || campaignId;
+      const cId = result.data?.id || result.id || campaignId;
       console.log('✅ Campaign ID:', cId);
       console.log('📸 Gallery files to upload:', galleryFiles.length);
       
@@ -366,10 +353,10 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       console.error('❌ ===== CAMPAIGN EDITOR SAVE ERROR =====');
       console.error('❌ Error:', err);
       console.error('❌ Error message:', err.message);
-      console.error('❌ Error stack:', err.stack);
+      console.error('❌ Error response:', err.response?.data);
       console.error('❌ ======================================');
       
-      const msg = err.message || 'Something went wrong.';
+      const msg = err.response?.data?.message || err.message || 'Something went wrong.';
       setGlobalError(msg);
       toast.error(msg);
     } finally { 

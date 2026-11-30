@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { buildApiUrl } from '../config/apiUrl';
+import ApiService from '../services/apiService';
 import UnifiedNavbar from '../components/layout/Navbars';
 import CampaignEditor from '../components/ui/CampaignEditor';
 import { AlertTriangle } from 'lucide-react';
@@ -23,14 +24,11 @@ const EditCampaign = () => {
 
   const loadCampaign = async () => {
     try {
-      const token = localStorage.getItem('authToken');
-      const res = await fetch(buildApiUrl(`/campaigns/${id}`), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.message || 'Failed to load campaign');
+      const res = await ApiService.get(buildApiUrl(`/campaigns/${id}`));
+      const result = res.success ? res : res;
+      if (!result.success && !result.data) throw new Error(result.message || 'Failed to load campaign');
 
-      const d = result.data;
+      const d = result.data || result;
 
       // Only draft and rejected can be edited
       if (!['draft', 'rejected'].includes(d.status)) {
@@ -46,7 +44,7 @@ const EditCampaign = () => {
 
       setInitialData(d);
     } catch (e) {
-      setError(e.message);
+      setError(e.response?.data?.message || e.message);
     } finally {
       setLoading(false);
     }

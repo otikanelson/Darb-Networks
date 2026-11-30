@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { buildApiUrl } from '../config/apiUrl';
+import ApiService from '../services/apiService';
 import { 
   Eye, 
   Heart, 
@@ -27,20 +28,9 @@ const CampaignAnalytics = ({ campaignId, isOwner = false }) => {
       setLoading(true);
       setError(null);
 
-      const token = localStorage.getItem('authToken');
-      const response = await fetch(buildApiUrl(`/campaigns/${campaignId}/analytics`), {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to load analytics');
-      }
-
-      const result = await response.json();
+      const result = await ApiService.get(buildApiUrl(`/campaigns/${campaignId}/analytics`));
       
-      if (result.success) {
+      if (result.data) {
         setAnalytics(result.data);
       } else {
         throw new Error(result.message || 'Failed to load analytics');
@@ -48,7 +38,7 @@ const CampaignAnalytics = ({ campaignId, isOwner = false }) => {
 
     } catch (error) {
       console.error('❌ Error loading analytics:', error);
-      setError(error.message);
+      setError(error.response?.data?.message || error.message);
     } finally {
       setLoading(false);
     }

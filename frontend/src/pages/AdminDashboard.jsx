@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
+import ApiService from '../services/apiService';
 import {
   Users,
   FileText,
@@ -58,33 +59,13 @@ const AdminDashboard = () => {
   const fetchDashboardStats = async () => {
     try {
       console.log("📊 Fetching dashboard stats...");
-      const token = localStorage.getItem("authToken");
-      console.log("🔑 Using token:", token ? "Token exists" : "No token");
 
-      const response = await fetch(
-          buildApiUrl('/admin/dashboard-stats'),
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      console.log("📊 Stats response status:", response.status);
-
-      if (response.ok) {
-        const result = await response.json();
-        console.log("📊 Stats data:", result);
-        setStats(result.data);
-      } else {
-        const errorData = await response.text();
-        console.error("❌ Stats fetch failed:", response.status, errorData);
-        setError(`Failed to load stats: ${response.status}`);
-      }
+      const result = await ApiService.get(buildApiUrl('/admin/dashboard-stats'));
+      console.log("📊 Stats data:", result);
+      setStats(result.data || result);
     } catch (error) {
-      console.error("❌ Error fetching stats:", error);
-      setError("Failed to connect to server");
+      console.error("❌ Stats fetch failed:", error);
+      setError(error.response?.data?.message || `Failed to load stats`);
     } finally {
       setLoading(false);
     }
@@ -97,7 +78,6 @@ const AdminDashboard = () => {
 
       console.log("📋 Fetching campaigns with filter:", statusFilter);
 
-      const token = localStorage.getItem("authToken");
       const params = new URLSearchParams({
         status: statusFilter,
         ...(searchTerm && { search: searchTerm }),
@@ -106,35 +86,22 @@ const AdminDashboard = () => {
       const url = `${buildApiUrl('/admin/campaigns')}?${params}`;
       console.log("📋 Requesting URL:", url);
 
-      const response = await fetch(url, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
+      const result = await ApiService.get(url);
+      console.log("📋 Campaigns data:", result);
 
-      console.log("📋 Campaigns response status:", response.status);
-
-      if (response.ok) {
-        const result = await response.json();
-        console.log("📋 Campaigns data:", result);
-
-        if (result.success && result.data) {
-          setCampaigns(result.data);
-          console.log(`✅ Loaded ${result.data.length} campaigns`);
-        } else {
-          console.warn("⚠️ Unexpected response format:", result);
-          setCampaigns([]);
-        }
+      if (result.success && result.data) {
+        setCampaigns(result.data);
+        console.log(`✅ Loaded ${result.data.length} campaigns`);
+      } else if (Array.isArray(result)) {
+        setCampaigns(result);
+        console.log(`✅ Loaded ${result.length} campaigns`);
       } else {
-        const errorData = await response.text();
-        console.error("❌ Campaigns fetch failed:", response.status, errorData);
-        setError(`Failed to load campaigns: ${response.status} - ${errorData}`);
+        console.warn("⚠️ Unexpected response format:", result);
         setCampaigns([]);
       }
     } catch (error) {
       console.error("❌ Error fetching campaigns:", error);
-      setError(`Network error: ${error.message}`);
+      setError(error.response?.data?.message || `Network error: ${error.message}`);
       setCampaigns([]);
     } finally {
       setCampaignsLoading(false);
@@ -148,31 +115,22 @@ const AdminDashboard = () => {
   ) => {
     try {
       console.log(`✅ Approving campaign ${campaignId}`);
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(
-          buildApiUrl(`/admin/campaigns/${campaignId}/approve`),
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ comments, isFeatured }),
-        }
+      const result = await ApiService.put(
+        buildApiUrl(`/admin/campaigns/${campaignId}/approve`),
+        { comments, isFeatured }
       );
 
-      if (response.ok) {
+      if (result.success || result.message === "Campaign approved successfully") {
         setSuccess("Campaign approved successfully");
         fetchCampaigns();
         fetchDashboardStats();
         setTimeout(() => setSuccess(""), 3000);
       } else {
-        const result = await response.json();
         setError(result.message || "Failed to approve campaign");
       }
     } catch (error) {
       console.error("❌ Error approving campaign:", error);
-      setError("Failed to approve campaign");
+      setError(error.response?.data?.message || "Failed to approve campaign");
     }
   };
 
@@ -184,31 +142,22 @@ const AdminDashboard = () => {
 
     try {
       console.log(`❌ Rejecting campaign ${campaignId}`);
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(
-            buildApiUrl(`/admin/campaigns/${campaignId}/reject`),
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ comments }),
-        }
+      const result = await ApiService.put(
+        buildApiUrl(`/admin/campaigns/${campaignId}/reject`),
+        { comments }
       );
 
-      if (response.ok) {
+      if (result.success || result.message === "Campaign rejected successfully") {
         setSuccess("Campaign rejected successfully");
         fetchCampaigns();
         fetchDashboardStats();
         setTimeout(() => setSuccess(""), 3000);
       } else {
-        const result = await response.json();
         setError(result.message || "Failed to reject campaign");
       }
     } catch (error) {
       console.error("❌ Error rejecting campaign:", error);
-      setError("Failed to reject campaign");
+      setError(error.response?.data?.message || "Failed to reject campaign");
     }
   };
 

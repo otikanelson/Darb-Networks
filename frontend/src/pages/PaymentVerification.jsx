@@ -11,6 +11,8 @@ import {
   Eye,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import ApiService from "../services/apiService";
+import { buildApiUrl } from "../config/apiUrl";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 
@@ -50,20 +52,13 @@ const PaymentVerification = () => {
 
       console.log("🔍 Verifying payment:", paymentReference);
 
-      const response = await fetch(
-        `/api/investments/verify/${paymentReference}`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-          },
-        }
+      const result = await ApiService.get(
+        buildApiUrl(`/investments/verify/${paymentReference}`)
       );
 
-      const result = await response.json();
-
-      if (result.success) {
+      if (result.success || result.data) {
         setStatus("success");
-        setInvestmentData(result.data);
+        setInvestmentData(result.data || result);
         console.log("✅ Payment verified successfully");
       } else {
         setStatus("failed");
@@ -73,7 +68,7 @@ const PaymentVerification = () => {
     } catch (error) {
       console.error("❌ Verification error:", error);
       setStatus("error");
-      setError("Network error occurred. Please check your connection.");
+      setError(error.response?.data?.message || "Network error occurred. Please check your connection.");
     }
   };
 

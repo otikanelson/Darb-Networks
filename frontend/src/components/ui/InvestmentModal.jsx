@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { buildApiUrl } from '../../config/apiUrl';
+import ApiService from '../../services/apiService';
 import {
   X,
   DollarSign,
@@ -78,8 +79,6 @@ const InvestmentModal = ({
       setError('');
       setStep('processing');
 
-      const token = localStorage.getItem('authToken');
-      
       const investmentData = {
         campaignId: campaign.id,
         amount: parseFloat(amount),
@@ -90,21 +89,13 @@ const InvestmentModal = ({
 
       console.log('Creating investment:', investmentData);
 
-      const response = await fetch(buildApiUrl(`/investments/create`), {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(investmentData)
-      });
+      const result = await ApiService.post(buildApiUrl(`/investments/create`), investmentData);
 
-      const result = await response.json();
-
-      if (response.ok && result.success) {
+      if (result.success || result.data) {
+        const data = result.data || result;
         // Redirect to Paystack payment page
-        if (result.data.payment?.authorization_url) {
-          window.location.href = result.data.payment.authorization_url;
+        if (data.payment?.authorization_url) {
+          window.location.href = data.payment.authorization_url;
         } else {
           throw new Error('Payment URL not received');
         }
@@ -113,7 +104,7 @@ const InvestmentModal = ({
       }
 
     } catch (error) {
-      setError(error.message);
+      setError(error.response?.data?.message || error.message);
       setStep('confirm');
     } finally {
       setLoading(false);
