@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
-import UserService from '../services/userService';
+import ApiService from '../services/apiService';
 import { getInitials } from '../utils/getInitials';
 import { compressImage } from '../utils/imageCompression';
 import toast from 'react-hot-toast';
@@ -289,22 +289,7 @@ const Profile = () => {
     }
   }, [user, user?.profileImageUrl]);
 
-  useEffect(() => {
-    console.log("=== IMAGE DEBUG ===");
-    console.log("imagePreview:", imagePreview);
-    console.log("user.profileImageUrl:", user?.profileImageUrl);
-    console.log("profileData.profileImageUrl:", profileData.profileImageUrl);
-    console.log("==================");
-  }, [imagePreview, user?.profileImageUrl, profileData.profileImageUrl]);
 
-  // Add this function to test image URLs
-  const testImageUrl = (url) => {
-    console.log("Testing image URL:", url);
-    const img = new Image();
-    img.onload = () => console.log("✅ Image loads successfully:", url);
-    img.onerror = () => console.error("❌ Image failed to load:", url);
-    img.src = url;
-  };
 
   // Delete profile image
   const deleteProfileImage = async () => {
