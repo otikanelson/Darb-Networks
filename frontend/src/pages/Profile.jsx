@@ -7,7 +7,13 @@ import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import UserService from '../services/userService';
 import { getInitials } from '../utils/getInitials';
 import toast from 'react-hot-toast';
-import { getAuth, sendPasswordResetEmail, verifyBeforeUpdateEmail } from "firebase/auth";
+import { 
+  getAuth, 
+  sendPasswordResetEmail, 
+  verifyBeforeUpdateEmail,
+  reauthenticateWithCredential,
+  EmailAuthProvider
+} from "firebase/auth";
 
 import {
   User,
@@ -314,6 +320,39 @@ const Profile = () => {
         return;
       }
 
+      // Reauthenticate before changing password
+      if (!passwordData.currentPassword) {
+        setErrors({ password: "Please enter your current password to continue" });
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const credential = EmailAuthProvider.credential(
+          user.email,
+          passwordData.currentPassword
+        );
+        await reauthenticateWithCredential(user, credential);
+      } catch (reauthError) {
+        setLoading(false);
+        
+        // Map Firebase reauthentication errors
+        if (reauthError.code === "auth/wrong-password") {
+          setErrors({ password: "Current password is incorrect" });
+          toast.error("Current password is incorrect");
+        } else if (reauthError.code === "auth/too-many-requests") {
+          setErrors({ password: "Too many failed attempts. Please try again later." });
+          toast.error("Too many failed attempts. Please try again later.");
+        } else if (reauthError.code === "auth/user-not-found") {
+          setErrors({ password: "User account not found" });
+          toast.error("User account not found");
+        } else {
+          setErrors({ password: "Authentication failed. Please try again." });
+          toast.error("Authentication failed. Please try again.");
+        }
+        return;
+      }
+
       // Send password reset email via Firebase
       await sendPasswordResetEmail(auth, user.email);
 
@@ -331,6 +370,8 @@ const Profile = () => {
         errorMessage = "User not found";
       } else if (error.code === "auth/invalid-email") {
         errorMessage = "Invalid email address";
+      } else if (error.code === "auth/too-many-requests") {
+        errorMessage = "Too many requests. Please try again later.";
       }
       
       setErrors({ password: errorMessage });
@@ -366,10 +407,44 @@ const Profile = () => {
         return;
       }
 
+      // Reauthenticate before changing email
+      if (!emailData.currentPassword) {
+        setErrors({ email: "Please enter your password to continue" });
+        toast.error("Password required to change email");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const credential = EmailAuthProvider.credential(
+          user.email,
+          emailData.currentPassword
+        );
+        await reauthenticateWithCredential(user, credential);
+      } catch (reauthError) {
+        setLoading(false);
+        
+        // Map Firebase reauthentication errors
+        if (reauthError.code === "auth/wrong-password") {
+          setErrors({ email: "Incorrect password. Email change requires current password verification." });
+          toast.error("Incorrect password");
+        } else if (reauthError.code === "auth/too-many-requests") {
+          setErrors({ email: "Too many failed attempts. Please try again later." });
+          toast.error("Too many failed attempts. Please try again later.");
+        } else if (reauthError.code === "auth/user-not-found") {
+          setErrors({ email: "User account not found" });
+          toast.error("User account not found");
+        } else {
+          setErrors({ email: "Authentication failed. Please try again." });
+          toast.error("Authentication failed. Please try again.");
+        }
+        return;
+      }
+
       // Send verification email to new email via Firebase
       await verifyBeforeUpdateEmail(user, emailData.newEmail);
 
-      toast.success("Verification email sent to your new email address! Please check your inbox and click the link to confirm the change.");
+      toast.success(`Verification email sent to ${emailData.newEmail}! Check your inbox and click the link to confirm the change.`);
       setEmailData({ newEmail: "", currentPassword: "" });
       
       // The email will be updated in Firebase once user verifies
@@ -384,6 +459,8 @@ const Profile = () => {
         errorMessage = "Invalid email address";
       } else if (error.code === "auth/requires-recent-login") {
         errorMessage = "Please log in again before changing your email";
+      } else if (error.code === "auth/too-many-requests") {
+        errorMessage = "Too many requests. Please try again later.";
       }
       
       setErrors({ email: errorMessage });
@@ -728,21 +805,76 @@ const Profile = () => {
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
                   <p className="text-sm text-blue-800">
                     <Lock className="h-4 w-4 inline mr-2" />
-                    Password changes are managed by Firebase. Click the button below to receive a password reset email.
+                    For security, verify your current password before changing it. We'll send you a password reset email.
                   </p>
                 </div>
 
                 <form onSubmit={handlePasswordUpdate}>
                   {errors.password && (
-                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-                      <p className="text-sm text-red-600">{errors.password}</p>
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start justify-between">
+                      <p className="text-sm text-red-600 flex-1">{errors.password}</p>
+                      <button
+                        type="button"
+                        onClick={() => setErrors((prev) => ({ ...prev, password: null }))}
+                        className="ml-2 text-red-400 hover:text-red-600"
+                        aria-label="Dismiss error"
+                      >
+                        <XCircle className="h-4 w-4" />
+                      </button>
                     </div>
                   )}
+
+                  <div className="space-y-4 mb-6">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Current Password <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showCurrentPassword ? "text" : "password"}
+                          name="currentPassword"
+                          value={passwordData.currentPassword}
+                          onChange={handlePasswordChange}
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                          placeholder="Enter your current password"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          className="absolute right-3 top-2.5 text-gray-500 hover:text-gray-700"
+                        >
+                          {showCurrentPassword ? (
+                            <EyeOff className="h-5 w-5" />
+                          ) : (
+                            <Eye className="h-5 w-5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const auth = getAuth();
+                            await sendPasswordResetEmail(auth, auth.currentUser?.email);
+                            toast.success("Password reset email sent! Check your inbox.");
+                          } catch (error) {
+                            toast.error("Failed to send password reset email");
+                          }
+                        }}
+                        className="text-sm text-primary-600 hover:text-primary-700 font-medium"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                  </div>
 
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || !passwordData.currentPassword}
                       className="px-6 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 flex items-center"
                     >
                       {loading ? (
@@ -801,16 +933,23 @@ const Profile = () => {
                   </h3>
 
                   {errors.email && (
-                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-                      <p className="text-sm text-red-600">{errors.email}</p>
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start justify-between">
+                      <p className="text-sm text-red-600 flex-1">{errors.email}</p>
+                      <button
+                        type="button"
+                        onClick={() => setErrors((prev) => ({ ...prev, email: null }))}
+                        className="ml-2 text-red-400 hover:text-red-600"
+                        aria-label="Dismiss error"
+                      >
+                        <XCircle className="h-4 w-4" />
+                      </button>
                     </div>
                   )}
 
                   <div className="space-y-4 mb-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        New Email Address{" "}
-                        <span className="text-red-500">*</span>
+                        New Email Address <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="email"
@@ -820,6 +959,33 @@ const Profile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         placeholder="Enter new email address"
                       />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Current Password <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showCurrentPassword ? "text" : "password"}
+                          name="currentPassword"
+                          value={emailData.currentPassword}
+                          onChange={handleEmailChange}
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                          placeholder="Enter your current password"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          className="absolute right-3 top-2.5 text-gray-500 hover:text-gray-700"
+                        >
+                          {showCurrentPassword ? (
+                            <EyeOff className="h-5 w-5" />
+                          ) : (
+                            <Eye className="h-5 w-5" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -842,7 +1008,7 @@ const Profile = () => {
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      disabled={loading || !emailData.newEmail}
+                      disabled={loading || !emailData.newEmail || !emailData.currentPassword}
                       className="px-6 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 flex items-center"
                     >
                       {loading ? (
