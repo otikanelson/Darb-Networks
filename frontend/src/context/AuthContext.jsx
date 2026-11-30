@@ -20,7 +20,18 @@ export const AuthProvider = ({ children }) => {
         if (firebaseUser) {
           // User is logged in with Firebase, fetch profile from backend
           const profile = await FirebaseAuthService.verifyToken();
-          setUser(profile || FirebaseAuthService.getCurrentUser());
+          
+          // Read admin claim from Firebase ID token
+          const idTokenResult = await auth.currentUser.getIdTokenResult();
+          const isAdmin = idTokenResult.claims.admin === true;
+          
+          const userWithRole = {
+            ...(profile || FirebaseAuthService.getCurrentUser()),
+            isAdmin,
+            role: isAdmin ? 'admin' : (profile?.userType || 'investor')
+          };
+          
+          setUser(userWithRole);
         } else {
           // No Firebase user logged in
           setUser(null);
@@ -56,8 +67,19 @@ export const AuthProvider = ({ children }) => {
     try {
       setError(null);
       const loggedInUser = await FirebaseAuthService.login(credentials);
-      setUser(loggedInUser);
-      return loggedInUser;
+      
+      // Read admin claim from Firebase ID token
+      const idTokenResult = await auth.currentUser.getIdTokenResult();
+      const isAdmin = idTokenResult.claims.admin === true;
+      
+      const userWithRole = {
+        ...loggedInUser,
+        isAdmin,
+        role: isAdmin ? 'admin' : (loggedInUser?.userType || 'investor')
+      };
+      
+      setUser(userWithRole);
+      return userWithRole;
     } catch (err) {
       let errorMessage = 'Login failed';
       

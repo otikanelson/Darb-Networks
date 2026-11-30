@@ -378,10 +378,10 @@ const Navbars = ({
     setShowSearchSuggestions(false);
   }, []);
 
-  // User type checks
+  // User type checks - use Firebase claim AND userType
   const isFounder = user?.userType?.toLowerCase() === 'founder';
   const isInvestor = user?.userType?.toLowerCase() === 'investor';
-  const isAdmin = user?.userType?.toLowerCase() === 'admin';
+  const isAdmin = user?.isAdmin === true; // Use Firebase claim for admin check
 
   // Get navigation links based on variant and user type
   const getNavLinks = () => {
