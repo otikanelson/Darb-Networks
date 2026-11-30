@@ -13,7 +13,8 @@ import {
   sendPasswordResetEmail, 
   verifyBeforeUpdateEmail,
   reauthenticateWithCredential,
-  EmailAuthProvider
+  EmailAuthProvider,
+  sendEmailVerification,
 } from "firebase/auth";
 
 import {
@@ -96,6 +97,9 @@ const Profile = () => {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  // Email verification state
+  const [verificationCooldown, setVerificationCooldown] = useState(0);
+
   // Status states
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -118,6 +122,14 @@ const Profile = () => {
 
     // Clear any previous errors when component mounts
     setErrors({});
+    
+    // Check for tab query param and set active tab
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (tab === 'account' || tab === 'profile' || tab === 'security') {
+      setActiveTab(tab);
+    }
+    
     fetchUserProfile();
   }, [isAuthenticated, navigate]);
 
@@ -399,6 +411,46 @@ const Profile = () => {
       
       setErrors({ password: errorMessage });
       toast.error(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle send verification email
+  const handleSendVerificationEmail = async () => {
+    if (verificationCooldown > 0) return;
+    
+    try {
+      setLoading(true);
+      const auth = getAuth();
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      
+      if (auth.currentUser) {
+        // Build continue URL for Firebase to redirect back after verification
+        const continueUrl = window.location.origin + (returnTo ? decodeURIComponent(returnTo) : '/profile?tab=account');
+        
+        await sendEmailVerification(auth.currentUser, {
+          url: continueUrl,
+          handleCodeInApp: true,
+        });
+        
+        toast.success('Verification email sent! Check your inbox.');
+        setVerificationCooldown(60);
+        
+        // Countdown timer
+        const interval = setInterval(() => {
+          setVerificationCooldown(prev => {
+            if (prev <= 1) {
+              clearInterval(interval);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
+      }
+    } catch (error) {
+      console.error('Error sending verification email:', error);
+      toast.error('Failed to send verification email. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -924,29 +976,48 @@ const Profile = () => {
                   Account & Email Settings
                 </h2>
 
+                {/* Email Verification Section */}
                 <div className="mb-8">
                   <h3 className="text-lg font-medium text-gray-900 mb-4">
-                    Current Email
+                    Email Verification
                   </h3>
-                  <div className="bg-gray-50 p-4 rounded-lg flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-gray-900">
-                        {profileData.email}
-                      </p>
-                      <p className="text-sm text-gray-500">
-                        {user?.isVerified ? (
-                          <span className="flex items-center text-primary-600">
-                            <CheckCircle className="h-4 w-4 mr-1" />
-                            Verified
-                          </span>
-                        ) : (
-                          <span className="flex items-center text-yellow-600">
-                            <AlertCircle className="h-4 w-4 mr-1" />
-                            Not verified
-                          </span>
-                        )}
-                      </p>
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <p className="font-medium text-gray-900">
+                          {profileData.email}
+                        </p>
+                        <p className="text-sm text-gray-500 mt-1">
+                          {user?.emailVerified ? (
+                            <span className="flex items-center text-green-600 font-medium">
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Email Verified
+                            </span>
+                          ) : (
+                            <span className="flex items-center text-yellow-600 font-medium">
+                              <AlertCircle className="h-4 w-4 mr-1" />
+                              Email Not Verified
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      {!user?.emailVerified && (
+                        <button
+                          type="button"
+                          onClick={handleSendVerificationEmail}
+                          disabled={loading || verificationCooldown > 0}
+                          className="whitespace-nowrap px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition"
+                        >
+                          {loading ? 'Sending...' : verificationCooldown > 0 ? `Resend (${verificationCooldown}s)` : 'Send Verification Email'}
+                        </button>
+                      )}
                     </div>
+                    {!user?.emailVerified && (
+                      <p className="text-sm text-gray-600 mt-4">
+                        A verification email will be sent to <span className="font-medium">{profileData.email}</span>. 
+                        Click the link in the email to verify your account. {new URLSearchParams(window.location.search).get('returnTo') && 'You\'ll be returned to your campaign after verification.'}
+                      </p>
+                    )}
                   </div>
                 </div>
 

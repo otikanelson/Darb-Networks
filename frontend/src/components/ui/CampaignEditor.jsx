@@ -8,6 +8,7 @@ import { useCountry } from '../../context/CountryContext';
 import ApiService from '../../services/apiService';
 import RichEditor from './RichEditor';
 import toast from 'react-hot-toast';
+import { saveDraftToLocalStorage } from '../../utils/draftManager';
 import {
   ChevronLeft, ChevronRight, Check, AlertCircle, Save, Mail,
   Send, X, Plus, Trash2, Image as ImageIcon,
@@ -313,6 +314,48 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       }
     } catch (err) {
       toast.error('Failed to check verification status');
+    }
+  };
+
+  const handleSaveDraftAndVerify = async () => {
+    setSaving(true);
+    try {
+      const p = payload(true); // isDraft = true
+      const url = mode === 'create' ? buildApiUrl('/campaigns') : buildApiUrl(`/campaigns/${campaignId}`);
+      
+      try {
+        const result = await ApiService[mode === 'create' ? 'post' : 'put'](url, p);
+        const cId = result.data?.id || result.id || campaignId;
+        
+        if (mainImageFile && cId) {
+          await uploadImg(mainImageFile, cId, false);
+        }
+        
+        for (let i = 0; i < galleryFiles.length; i++) {
+          if (cId) {
+            await uploadImg(galleryFiles[i], cId, true);
+          }
+        }
+        
+        toast.success('Draft saved!');
+        const returnUrl = cId ? `/edit-campaign/${cId}` : '/create-campaign';
+        navigate(`/profile?tab=account&returnTo=${encodeURIComponent(returnUrl)}`);
+      } catch (err) {
+        // Server save failed, save to localStorage and navigate
+        const userId = auth.currentUser?.uid;
+        if (userId) {
+          saveDraftToLocalStorage(userId, { ...form, milestones, videos, mainImageFile, galleryFiles, step });
+          toast.success('Saved on this device');
+          navigate(`/profile?tab=account&returnTo=${encodeURIComponent('/create-campaign')}`);
+        } else {
+          throw err;
+        }
+      }
+    } catch (err) {
+      console.error('Error:', err);
+      toast.error('Failed to save draft');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -727,14 +770,14 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         <main className="flex-1 flex flex-col min-h-screen">
           {/* email verification banner */}
           {!emailVerified && (
-            <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-4 flex items-start sm:items-center gap-4 sm:gap-6">
+            <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
               <Mail className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-amber-900">
                   Verify your email to submit this campaign. You can keep writing and saving drafts in the meantime.
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
                 <button
                   type="button"
                   onClick={handleResendVerification}
@@ -749,6 +792,14 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
                   className="whitespace-nowrap px-3 py-2 text-xs font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
                 >
                   I've verified
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveDraftAndVerify}
+                  disabled={saving}
+                  className="whitespace-nowrap px-3 py-2 text-xs font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition"
+                >
+                  {saving ? 'Saving...' : 'Save & verify'}
                 </button>
               </div>
             </div>
