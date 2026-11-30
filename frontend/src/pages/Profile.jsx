@@ -62,18 +62,13 @@ const Profile = () => {
   const { user, updateUserContext, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
-  // Profile data state
+  // Profile data state - only editable fields
   const [profileData, setProfileData] = useState({
     fullName: "",
     email: "",
     phoneNumber: "",
     address: "",
     companyName: "",
-    userType: "",
-    bvn: "",
-    cacNumber: "",
-    accountNumber: "",
-    bankName: "",
   });
 
   // Password change state - simplified (no longer used for backend password update)
@@ -132,7 +127,6 @@ const Profile = () => {
         phoneNumber: profileData.phoneNumber || "",
         address: profileData.address || "",
         companyName: profileData.companyName || "",
-        userType: profileData.userType || "",
       });
 
       // Set image preview if available
@@ -655,24 +649,6 @@ const Profile = () => {
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        User Type
-                      </label>
-                      <select
-                        name="userType"
-                        value={profileData.userType}
-                        onChange={handleProfileChange}
-                        disabled={!isEditing}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
-                      >
-                        <option value="">Select type</option>
-                        <option value="founder">Founder</option>
-                        <option value="investor">Investor</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
                         Phone Number
                       </label>
                       <input
@@ -716,91 +692,6 @@ const Profile = () => {
                       placeholder="Your full address"
                     />
                   </div>
-
-                  {/* Financial Information - Only show if not 'admin' user type */}
-                  {profileData.userType !== "admin" && (
-                    <div className="border-t border-gray-200 pt-6 mb-6">
-                      <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-                        <CreditCard className="h-5 w-5 mr-2" />
-                        Financial Information
-                      </h3>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            BVN (Bank Verification Number)
-                          </label>
-                          <input
-                            type="text"
-                            name="bvn"
-                            value={profileData.bvn}
-                            onChange={handleProfileChange}
-                            disabled={!isEditing}
-                            maxLength="11"
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
-                            placeholder="11-digit BVN"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            CAC Registration Number
-                          </label>
-                          <input
-                            type="text"
-                            name="cacNumber"
-                            value={profileData.cacNumber}
-                            onChange={handleProfileChange}
-                            disabled={!isEditing}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
-                            placeholder="CAC registration number"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Bank Name
-                          </label>
-                          <select
-                            name="bankName"
-                            value={profileData.bankName}
-                            onChange={handleProfileChange}
-                            disabled={!isEditing}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
-                          >
-                            <option value="">Select your bank</option>
-                            <option value="Access Bank">Access Bank</option>
-                            <option value="GT Bank">GT Bank</option>
-                            <option value="First Bank">First Bank</option>
-                            <option value="Zenith Bank">Zenith Bank</option>
-                            <option value="UBA">UBA</option>
-                            <option value="Fidelity Bank">Fidelity Bank</option>
-                            <option value="FCMB">FCMB</option>
-                            <option value="Sterling Bank">Sterling Bank</option>
-                            <option value="Stanbic IBTC">Stanbic IBTC</option>
-                            <option value="Union Bank">Union Bank</option>
-                            <option value="Other">Other</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Account Number
-                          </label>
-                          <input
-                            type="text"
-                            name="accountNumber"
-                            value={profileData.accountNumber}
-                            onChange={handleProfileChange}
-                            disabled={!isEditing}
-                            maxLength="10"
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
-                            placeholder="10-digit account number"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
 
                   {isEditing && (
                     <div className="flex justify-end">
