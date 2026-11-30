@@ -1,10 +1,12 @@
 const db = require("../models");
 const User = db.user;
 
-// Verify admin role
+// Verify admin role - requires BOTH Firebase custom claim AND MySQL userType to be admin
 exports.verifyAdmin = async (req, res, next) => {
   try {
     const userId = req.userId;
+    const isAdminClaim = req.isAdminClaim; // From Firebase custom claims
+    const userType = req.userType; // From MySQL
 
     if (!userId) {
       return res.status(401).send({
@@ -13,24 +15,17 @@ exports.verifyAdmin = async (req, res, next) => {
       });
     }
 
-    const user = await User.findByPk(userId);
-
-    if (!user) {
-      return res.status(404).send({
-        success: false,
-        message: "User not found"
+    // Require BOTH: Firebase claim AND MySQL userType
+    if (isAdminClaim !== true || userType !== 'admin') {
+      console.log("❌ Admin access denied for user:", userId, {
+        isAdminClaim,
+        userType
       });
-    }
-
-    if (user.userType !== 'admin') {
-      console.log("❌ Admin access denied for user:", userId);
       return res.status(403).send({
         success: false,
         message: "Admin access required"
       });
     }
-
-    // Admin users should always have access regardless of isActive status
 
     next();
   } catch (error) {

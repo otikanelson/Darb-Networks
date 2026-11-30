@@ -46,6 +46,7 @@ const verifyFirebaseToken = async (req, res, next) => {
       req.userEmail = user.email;
       req.userType = user.userType; // founder, investor, or admin
       req.emailVerified = decodedToken.email_verified || false;
+      req.isAdminClaim = decodedToken.admin === true; // Custom claim from Firebase
 
       // If Firebase says email is verified but MySQL doesn't, update MySQL
       if (req.emailVerified && !user.isEmailVerified) {
