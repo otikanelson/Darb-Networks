@@ -202,8 +202,10 @@ exports.initiateInvestmentWithPayment = async (req, res) => {
 
 /**
  * Verify payment status
+ * STEP 7: Added transaction support for investment + campaign updates
  */
 exports.verifyPayment = async (req, res) => {
+  const transaction = await db.sequelize.transaction();
   try {
     const { paymentReference } = req.params;
     const userId = req.userId;
@@ -218,11 +220,13 @@ exports.verifyPayment = async (req, res) => {
        WHERE i.payment_reference = ? AND i.investor_id = ?`,
       {
         replacements: [paymentReference, userId],
-        type: db.sequelize.QueryTypes.SELECT
+        type: db.sequelize.QueryTypes.SELECT,
+        transaction
       }
     );
 
     if (!investment) {
+      await transaction.rollback();
       return res.status(404).send({
         success: false,
         message: 'Investment not found or unauthorized'
@@ -231,6 +235,7 @@ exports.verifyPayment = async (req, res) => {
 
     // If already confirmed, return current status
     if (investment.payment_status === 'completed') {
+      await transaction.rollback();
       return res.status(200).send({
         success: true,
         message: 'Payment already confirmed',
@@ -257,10 +262,12 @@ exports.verifyPayment = async (req, res) => {
         `UPDATE investments SET payment_status = ? WHERE payment_reference = ?`,
         {
           replacements: [newStatus, paymentReference],
-          type: db.sequelize.QueryTypes.UPDATE
+          type: db.sequelize.QueryTypes.UPDATE,
+          transaction
         }
       );
 
+      await transaction.commit();
       return res.status(400).send({
         success: false,
         message: 'Payment verification failed',
@@ -274,6 +281,7 @@ exports.verifyPayment = async (req, res) => {
     // Verify that the amount paid matches the stored investment amount
     // verifyPayment() already returns amount in naira (converted from kobo)
     if (Math.abs(verification.data.amount - investment.amount) > 0.01) {
+      await transaction.rollback();
       console.error(`❌ Amount mismatch for payment ${paymentReference}:`, {
         storedAmount: investment.amount,
         paidAmount: verification.data.amount
@@ -285,7 +293,7 @@ exports.verifyPayment = async (req, res) => {
       });
     }
 
-    // Payment successful - update investment and campaign
+    // Payment successful - update investment and campaign within transaction
     await db.sequelize.query(
       `UPDATE investments 
        SET payment_status = 'completed', 
@@ -294,7 +302,8 @@ exports.verifyPayment = async (req, res) => {
        WHERE payment_reference = ?`,
       {
         replacements: [verification.data.id || paymentReference, paymentReference],
-        type: db.sequelize.QueryTypes.UPDATE
+        type: db.sequelize.QueryTypes.UPDATE,
+        transaction
       }
     );
 
@@ -304,7 +313,8 @@ exports.verifyPayment = async (req, res) => {
         'CALL AfterInvestmentOperation(?)',
         {
           replacements: [investment.campaign_id],
-          type: db.sequelize.QueryTypes.RAW
+          type: db.sequelize.QueryTypes.RAW,
+          transaction
         }
       );
     } catch (procError) {
@@ -312,13 +322,16 @@ exports.verifyPayment = async (req, res) => {
         'CALL UpdateCampaignInvestmentTotals(?)',
         {
           replacements: [investment.campaign_id],
-          type: db.sequelize.QueryTypes.RAW
+          type: db.sequelize.QueryTypes.RAW,
+          transaction
         }
       );
     }
 
-    // Create notifications
-    await this.createInvestmentNotifications(investment);
+    await transaction.commit();
+
+    // Create notifications after transaction succeeds
+    await exports.createInvestmentNotifications(investment);
 
     res.status(200).send({
       success: true,
@@ -333,6 +346,8 @@ exports.verifyPayment = async (req, res) => {
     });
 
   } catch (error) {
+    await transaction.rollback();
+    console.error('Payment verification error:', error);
     res.status(500).send({
       success: false,
       message: 'Error verifying payment'
@@ -342,13 +357,16 @@ exports.verifyPayment = async (req, res) => {
 
 /**
  * Webhook handler for Paystack
+ * STEP 7: Added transaction support for investment + campaign updates
  */
 exports.handlePaystackWebhook = async (req, res) => {
+  const transaction = await db.sequelize.transaction();
   try {
     const signature = req.headers['x-paystack-signature'];
 
     // req.body must be a Buffer when express.raw is used
     if (!Buffer.isBuffer(req.body)) {
+      await transaction.rollback();
       console.error('❌ Webhook body is not a Buffer - express.raw middleware may not be configured correctly');
       return res.status(400).send({
         success: false,
@@ -363,6 +381,7 @@ exports.handlePaystackWebhook = async (req, res) => {
     const webhookResult = await PaystackService.processWebhook(rawBody, signature);
 
     if (!webhookResult.success) {
+      await transaction.rollback();
       return res.status(400).send({
         success: false,
         message: 'Invalid webhook signature'
@@ -379,7 +398,7 @@ exports.handlePaystackWebhook = async (req, res) => {
     if (event === 'charge.success') {
       const paymentReference = data.reference;
 
-      // Get investment
+      // Get investment (must exist)
       const [investment] = await db.sequelize.query(
         `SELECT i.*, c.title as campaign_title, c.founder_id,
                 u.fullName as investor_name
@@ -389,12 +408,13 @@ exports.handlePaystackWebhook = async (req, res) => {
          WHERE i.payment_reference = ?`,
         {
           replacements: [paymentReference],
-          type: db.sequelize.QueryTypes.SELECT
+          type: db.sequelize.QueryTypes.SELECT,
+          transaction
         }
       );
 
       if (investment && investment.payment_status !== 'completed') {
-        // Update investment
+        // Update investment within transaction
         await db.sequelize.query(
           `UPDATE investments 
            SET payment_status = 'completed', 
@@ -403,11 +423,12 @@ exports.handlePaystackWebhook = async (req, res) => {
            WHERE payment_reference = ?`,
           {
             replacements: [data.id, paymentReference],
-            type: db.sequelize.QueryTypes.UPDATE
+            type: db.sequelize.QueryTypes.UPDATE,
+            transaction
           }
         );
 
-        // Update campaign
+        // Update campaign within transaction (atomic operation)
         await db.sequelize.query(
           `UPDATE campaigns 
            SET current_amount = current_amount + ?,
@@ -415,18 +436,22 @@ exports.handlePaystackWebhook = async (req, res) => {
            WHERE id = ?`,
           {
             replacements: [investment.amount, investment.campaign_id],
-            type: db.sequelize.QueryTypes.UPDATE
+            type: db.sequelize.QueryTypes.UPDATE,
+            transaction
           }
         );
 
-        // Create notifications
+        // Create notifications after transaction succeeds
         await exports.createInvestmentNotifications(investment);
       }
     }
 
+    await transaction.commit();
     res.status(200).send({ success: true });
 
   } catch (error) {
+    await transaction.rollback();
+    console.error('Webhook processing error:', error);
     res.status(500).send({
       success: false,
       message: 'Error processing webhook'
