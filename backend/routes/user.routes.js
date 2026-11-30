@@ -48,55 +48,6 @@ module.exports = function (app) {
   );
 
   /**
-   * STEP 5: Firebase Auth - Request email change
-   * 
-   * Initiates email change via Firebase
-   * Firebase sends verification email to new address
-   * User verifies via email link
-   * Frontend calls /api/auth/verify-email to sync MySQL
-   * 
-   * Request:
-   * PUT /api/users/email
-   * Headers: Authorization: Bearer <FIREBASE_ID_TOKEN>
-   * Body: {
-   *   "newEmail": "newemail@example.com"
-   * }
-   * 
-   * Note: Password verification no longer required (Firebase handles authentication)
-   * 
-   * Response: Confirmation with new email
-   */
-  app.put(
-    "/api/users/email",
-    [firebaseAuth.verifyFirebaseToken],
-    controller.updateEmail
-  );
-
-  /**
-   * STEP 5: Firebase Auth - Request password reset
-   * 
-   * Initiates password reset via Firebase
-   * Firebase sends "reset password" email to user
-   * User clicks link and sets new password in Firebase UI
-   * Password change happens entirely in Firebase
-   * 
-   * Request:
-   * PUT /api/users/password
-   * Headers: Authorization: Bearer <FIREBASE_ID_TOKEN>
-   * Body: {} (empty)
-   * 
-   * Note: User no longer provides current/new passwords here
-   * Password reset link sent to their email instead
-   * 
-   * Response: Confirmation with email
-   */
-  app.put(
-    "/api/users/password",
-    [firebaseAuth.verifyFirebaseToken],
-    controller.updatePassword
-  );
-
-  /**
    * STEP 5: Firebase Auth - Upload profile image
    * 
    * Uploads profile image to Cloudinary

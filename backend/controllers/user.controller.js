@@ -40,28 +40,40 @@ const upload = multer({
  * STEP 5: Firebase Auth - Get user profile
  * 
  * Returns user's profile data from MySQL
+ * Syncs email from Firebase token to MySQL if changed (via verifyBeforeUpdateEmail)
  * Authentication verified by firebaseAuth.verifyFirebaseToken middleware
- * req.userId and req.firebaseUid already set by middleware
+ * req.userId, req.firebaseUid, req.userEmail already set by middleware
  */
-exports.getProfile = (req, res) => {
-  const userId = req.userId;
+exports.getProfile = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const firebaseEmail = req.userEmail; // From Firebase token
 
-  User.findByPk(userId, {
-    attributes: { exclude: ['password'] } // Don't send password
-  })
-    .then(user => {
-      if (!user) {
-        return res.status(404).send({ message: "User not found." });
-      }
-
-      res.status(200).send({
-        success: true,
-        data: formatSafeUserData(user)
-      });
-    })
-    .catch(err => {
-      return sendError(res, 500, "Error retrieving user profile.", err);
+    let user = await User.findByPk(userId, {
+      attributes: { exclude: ['password'] } // Don't send password
     });
+
+    if (!user) {
+      return res.status(404).send({ message: "User not found." });
+    }
+
+    // Sync email from Firebase to MySQL if changed (user updated via verifyBeforeUpdateEmail)
+    if (firebaseEmail && user.email !== firebaseEmail) {
+      console.log(`Syncing email change for user ${userId}: ${user.email} -> ${firebaseEmail}`);
+      await User.update(
+        { email: firebaseEmail },
+        { where: { id: userId } }
+      );
+      user.email = firebaseEmail;
+    }
+
+    res.status(200).send({
+      success: true,
+      data: formatSafeUserData(user)
+    });
+  } catch (err) {
+    return sendError(res, 500, "Error retrieving user profile.", err);
+  }
 };
 
 /**
@@ -135,131 +147,7 @@ exports.updateProfile = (req, res) => {
     });
 };
 
-/**
- * STEP 5: Firebase Auth - Update Email
- * 
- * NEW FLOW:
- * 1. User requests email change via /api/users/email
- * 2. Backend sends email change request to Firebase (admin SDK)
- * 3. Firebase sends verification email to NEW email
- * 4. User verifies via Firebase email link
- * 5. Firebase updates user's email
- * 6. Frontend calls /api/auth/verify-email to sync MySQL
- * 
- * Note: Password verification is handled by Firebase, not backend
- */
-exports.updateEmail = async (req, res) => {
-  try {
-    const userId = req.userId;
-    const firebaseUid = req.firebaseUid;
-    const { newEmail } = req.body;
 
-    if (!newEmail) {
-      return res.status(400).send({
-        success: false,
-        message: "New email is required."
-      });
-    }
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(newEmail)) {
-      return res.status(400).send({
-        success: false,
-        message: "Invalid email format."
-      });
-    }
-
-    // Check if new email already exists in MySQL
-    const existingUser = await User.findOne({ where: { email: newEmail } });
-    if (existingUser && existingUser.id !== userId) {
-      return res.status(400).send({
-        success: false,
-        message: "Email already in use."
-      });
-    }
-
-    // Update email in Firebase
-    const auth = getAuth();
-    await auth.updateUser(firebaseUid, { email: newEmail });
-
-    // Update email in MySQL (Firebase will mark email as unverified)
-    // Set isEmailVerified to false since new email needs verification
-    await User.update(
-      {
-        email: newEmail,
-        isEmailVerified: false
-      },
-      { where: { id: userId } }
-    );
-
-    res.status(200).send({
-      success: true,
-      message: "Email updated successfully. Please verify your new email address via the verification link sent by Firebase.",
-      data: {
-        email: newEmail,
-        isEmailVerified: false
-      }
-    });
-  } catch (error) {
-    console.error("Error updating email:", error.message);
-    if (error.code === 'auth/email-already-exists') {
-      return res.status(400).send({
-        success: false,
-        message: "Email already in use."
-      });
-    }
-    return sendError(res, 500, "Error updating email.", error);
-  }
-};
-
-/**
- * STEP 5: Firebase Auth - Update Password
- * 
- * NEW FLOW:
- * 1. User requests password change via /api/users/password
- * 2. Backend sends password reset request to Firebase (admin SDK)
- * 3. Firebase sends "reset password" email to user
- * 4. User clicks link in email and sets new password in Firebase UI
- * 5. Firebase updates password in Firebase Auth
- * 
- * Note: Password change happens entirely in Firebase, not backend
- * This endpoint initiates the process by sending reset email
- */
-exports.updatePassword = async (req, res) => {
-  try {
-    const userId = req.userId;
-    const userEmail = req.userEmail;
-
-    if (!userEmail) {
-      return res.status(400).send({
-        success: false,
-        message: "User email not found."
-      });
-    }
-
-    // Send password reset email via Firebase
-    const auth = getAuth();
-    await auth.generatePasswordResetLink(userEmail);
-
-    res.status(200).send({
-      success: true,
-      message: "Password reset email sent successfully. Please check your email and follow the link to set a new password.",
-      data: {
-        email: userEmail
-      }
-    });
-  } catch (error) {
-    console.error("Error initiating password reset:", error.message);
-    if (error.code === 'auth/user-not-found') {
-      return res.status(404).send({
-        success: false,
-        message: "User not found."
-      });
-    }
-    return sendError(res, 500, "Error initiating password reset.", error);
-  }
-};
 
 // Upload profile image
 exports.uploadProfileImage = [
@@ -405,8 +293,6 @@ function validateProfileData(data) {
 module.exports = {
   getProfile: exports.getProfile,
   updateProfile: exports.updateProfile,
-  updateEmail: exports.updateEmail,
-  updatePassword: exports.updatePassword,
   uploadProfileImage: exports.uploadProfileImage,
   deleteProfileImage: exports.deleteProfileImage
 };

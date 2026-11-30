@@ -5,6 +5,7 @@ import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import toast from 'react-hot-toast';
+import { getAuth, sendPasswordResetEmail, verifyBeforeUpdateEmail } from "firebase/auth";
 
 import {
   User,
@@ -73,14 +74,14 @@ const Profile = () => {
     bankName: "",
   });
 
-  // Password change state
+  // Password change state - simplified (no longer used for backend password update)
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
 
-  // Email change state
+  // Email change state - simplified (Firebase handles verification)
   const [emailData, setEmailData] = useState({
     newEmail: "",
     currentPassword: "",
@@ -90,7 +91,6 @@ const Profile = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [showEmailPassword, setShowEmailPassword] = useState(false);
 
   // Status states
   const [loading, setLoading] = useState(false);
@@ -431,63 +431,49 @@ const Profile = () => {
     }
   };
 
-  // Handle password update
+  // Handle password update (Firebase)
   const handlePasswordUpdate = async (e) => {
     e.preventDefault();
-
-    const { score } = passwordStrength(passwordData.newPassword);
-
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      toast.error("Passwords do not match");
-      setErrors({ confirmPassword: "Passwords do not match" });
-      return;
-    }
-
-    if (score < 4) {
-      toast.error("New password is too weak. Please meet all requirements.");
-      setErrors({ password: "New password is too weak. Please meet all requirements." });
-      return;
-    }
 
     try {
       setLoading(true);
       setErrors({});
 
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(buildApiUrl('/users/password'), {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          currentPassword: passwordData.currentPassword,
-          newPassword: passwordData.newPassword,
-        }),
-      });
+      const auth = getAuth();
+      const user = auth.currentUser;
 
-      const result = await response.json();
-
-      if (response.ok) {
-        toast.success("Password updated successfully!");
-        setPasswordData({
-          currentPassword: "",
-          newPassword: "",
-          confirmPassword: "",
-        });
-      } else {
-        setErrors({ password: result.message });
-        toast.error(result.message || "Failed to update password");
+      if (!user) {
+        toast.error("Not authenticated. Please log in again.");
+        return;
       }
+
+      // Send password reset email via Firebase
+      await sendPasswordResetEmail(auth, user.email);
+
+      toast.success("Password reset email sent! Check your inbox to set a new password.");
+      setPasswordData({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
     } catch (error) {
-      setErrors({ password: "Failed to update password" });
-      toast.error("Failed to update password");
+      console.error("Error sending password reset:", error);
+      let errorMessage = "Failed to send password reset email";
+      
+      if (error.code === "auth/user-not-found") {
+        errorMessage = "User not found";
+      } else if (error.code === "auth/invalid-email") {
+        errorMessage = "Invalid email address";
+      }
+      
+      setErrors({ password: errorMessage });
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle email update
+  // Handle email update (Firebase)
   const handleEmailUpdate = async (e) => {
     e.preventDefault();
 
@@ -495,30 +481,46 @@ const Profile = () => {
       setLoading(true);
       setErrors({});
 
-      const token = localStorage.getItem("authToken");
-      const response = await fetch(buildApiUrl('/users/email'), {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(emailData),
-      });
-
-      const result = await response.json();
-
-      if (response.ok) {
-        toast.success("Email updated successfully! Please verify your new email address.");
-        setEmailData({ newEmail: "", currentPassword: "" });
-        // Refresh profile data
-        await fetchUserProfile();
-      } else {
-        setErrors({ email: result.message });
-        toast.error(result.message || "Failed to update email");
+      // Email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(emailData.newEmail)) {
+        setErrors({ email: "Invalid email format" });
+        toast.error("Invalid email format");
+        setLoading(false);
+        return;
       }
+
+      const auth = getAuth();
+      const user = auth.currentUser;
+
+      if (!user) {
+        toast.error("Not authenticated. Please log in again.");
+        setLoading(false);
+        return;
+      }
+
+      // Send verification email to new email via Firebase
+      await verifyBeforeUpdateEmail(user, emailData.newEmail);
+
+      toast.success("Verification email sent to your new email address! Please check your inbox and click the link to confirm the change.");
+      setEmailData({ newEmail: "", currentPassword: "" });
+      
+      // The email will be updated in Firebase once user verifies
+      // Next profile fetch will sync it to MySQL
     } catch (error) {
-      setErrors({ email: "Failed to update email" });
-      toast.error("Failed to update email");
+      console.error("Error updating email:", error);
+      let errorMessage = "Failed to update email";
+      
+      if (error.code === "auth/email-already-in-use") {
+        errorMessage = "Email already in use";
+      } else if (error.code === "auth/invalid-email") {
+        errorMessage = "Invalid email address";
+      } else if (error.code === "auth/requires-recent-login") {
+        errorMessage = "Please log in again before changing your email";
+      }
+      
+      setErrors({ email: errorMessage });
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -955,118 +957,21 @@ const Profile = () => {
                   Security & Password
                 </h2>
 
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                  <p className="text-sm text-blue-800">
+                    <Lock className="h-4 w-4 inline mr-2" />
+                    Password changes are managed by Firebase. Click the button below to receive a password reset email.
+                  </p>
+                </div>
+
                 <form onSubmit={handlePasswordUpdate}>
-                  <div className="space-y-4 mb-6">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Current Password <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showCurrentPassword ? "text" : "password"}
-                          name="currentPassword"
-                          value={passwordData.currentPassword}
-                          onChange={handlePasswordChange}
-                          className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                          placeholder="Enter current password"
-                        />
-                        <button
-                          type="button"
-                          className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-                          onClick={() =>
-                            setShowCurrentPassword(!showCurrentPassword)
-                          }
-                        >
-                          {showCurrentPassword ? (
-                            <EyeOff className="h-5 w-5" />
-                          ) : (
-                            <Eye className="h-5 w-5" />
-                          )}
-                        </button>
-                      </div>
+                  {errors.password && (
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                      <p className="text-sm text-red-600">{errors.password}</p>
                     </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        New Password <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showNewPassword ? "text" : "password"}
-                          name="newPassword"
-                          value={passwordData.newPassword}
-                          onChange={handlePasswordChange}
-                          className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                          placeholder="Enter new password"
-                        />
-                        <button
-                          type="button"
-                          className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-                          onClick={() => setShowNewPassword(!showNewPassword)}
-                        >
-                          {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                        </button>
-                      </div>
-                      {passwordData.newPassword && (() => {
-                        const { checks, score } = passwordStrength(passwordData.newPassword);
-                        return (
-                          <>
-                            <StrengthBar score={score} />
-                            <ul className="mt-2 space-y-1">
-                              {[
-                                { key: 'length',    label: 'At least 8 characters' },
-                                { key: 'uppercase', label: 'One uppercase letter' },
-                                { key: 'lowercase', label: 'One lowercase letter' },
-                                { key: 'number',    label: 'One number' },
-                                { key: 'special',   label: 'One special character (!@#$…)' },
-                              ].map(({ key, label }) => (
-                                <li key={key} className={`flex items-center gap-1.5 text-xs ${checks[key] ? 'text-primary-600' : 'text-gray-400'}`}>
-                                  {checks[key] ? <CheckCircle className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-                                  {label}
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        );
-                      })()}
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Confirm New Password <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showConfirmPassword ? "text" : "password"}
-                          name="confirmPassword"
-                          value={passwordData.confirmPassword}
-                          onChange={handlePasswordChange}
-                          className={`w-full px-4 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent ${
-                            errors.confirmPassword ? "border-red-500" : "border-gray-300"
-                          }`}
-                          placeholder="Confirm new password"
-                        />
-                        <button
-                          type="button"
-                          className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        >
-                          {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                        </button>
-                      </div>
-                      {passwordData.confirmPassword && passwordData.newPassword === passwordData.confirmPassword && (
-                        <p className="mt-1 text-xs text-primary-600 flex items-center gap-1">
-                          <CheckCircle className="h-3 w-3" /> Passwords match
-                        </p>
-                      )}
-                      {errors.confirmPassword && (
-                        <p className="mt-1 text-sm text-red-500">{errors.confirmPassword}</p>
-                      )}
-                    </div>
-                  </div>
+                  )}
 
                   <div className="flex justify-end">
-
                     <button
                       type="submit"
                       disabled={loading}
@@ -1075,12 +980,12 @@ const Profile = () => {
                       {loading ? (
                         <>
                           <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
-                          Updating...
+                          Sending...
                         </>
                       ) : (
                         <>
                           <Lock className="h-5 w-5 mr-2" />
-                          Update Password
+                          Send Password Reset Email
                         </>
                       )}
                     </button>
@@ -1127,6 +1032,12 @@ const Profile = () => {
                     Change Email Address
                   </h3>
 
+                  {errors.email && (
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                      <p className="text-sm text-red-600">{errors.email}</p>
+                    </div>
+                  )}
+
                   <div className="space-y-4 mb-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1142,48 +1053,19 @@ const Profile = () => {
                         placeholder="Enter new email address"
                       />
                     </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Current Password <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input
-                          type={showEmailPassword ? "text" : "password"}
-                          name="currentPassword"
-                          value={emailData.currentPassword}
-                          onChange={handleEmailChange}
-                          className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                          placeholder="Enter current password"
-                        />
-                        <button
-                          type="button"
-                          className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-                          onClick={() =>
-                            setShowEmailPassword(!showEmailPassword)
-                          }
-                        >
-                          {showEmailPassword ? (
-                            <EyeOff className="h-5 w-5" />
-                          ) : (
-                            <Eye className="h-5 w-5" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
                   </div>
 
-                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
                     <div className="flex">
-                      <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5 mr-2" />
+                      <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5 mr-2" />
                       <div>
-                        <h4 className="text-sm font-medium text-yellow-800">
-                          Important Notice
+                        <h4 className="text-sm font-medium text-blue-800">
+                          How Email Changes Work
                         </h4>
-                        <p className="text-sm text-yellow-700 mt-1">
-                          Changing your email address will require verification
-                          of your new email. You'll need to verify the new email
-                          before it becomes active.
+                        <p className="text-sm text-blue-700 mt-1">
+                          We'll send a verification link to your new email address. 
+                          Click the link to confirm the change. Your email will be updated 
+                          after you verify it.
                         </p>
                       </div>
                     </div>
@@ -1192,18 +1074,18 @@ const Profile = () => {
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || !emailData.newEmail}
                       className="px-6 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 flex items-center"
                     >
                       {loading ? (
                         <>
                           <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
-                          Updating...
+                          Sending...
                         </>
                       ) : (
                         <>
                           <Mail className="h-5 w-5 mr-2" />
-                          Update Email
+                          Send Verification Email
                         </>
                       )}
                     </button>
