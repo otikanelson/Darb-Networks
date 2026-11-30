@@ -1,14 +1,15 @@
 // CampaignEditor
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getAuth } from 'firebase/auth';
 import { buildApiUrl } from '../../config/apiUrl';
 import { useCountry } from '../../context/CountryContext';
 import ApiService from '../../services/apiService';
 import RichEditor from './RichEditor';
 import toast from 'react-hot-toast';
 import {
-  ChevronLeft, ChevronRight, Check, AlertCircle, Save,
+  ChevronLeft, ChevronRight, Check, AlertCircle, Save, Mail,
   Send, X, Plus, Trash2, Image as ImageIcon,
   DollarSign, MapPin, Calendar, Info, ArrowRight,
 } from 'lucide-react';
@@ -191,11 +192,30 @@ const VideoList = ({ videos, onChange }) => {
 const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const navigate = useNavigate();
   const { country } = useCountry();
+  const auth = getAuth();
+  
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
   const [globalError, setGlobalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [verificationCooldown, setVerificationCooldown] = useState(0);
+
+  // Check email verification on component mount
+  useEffect(() => {
+    const checkEmailVerification = async () => {
+      if (auth.currentUser) {
+        try {
+          await auth.currentUser.reload();
+          setEmailVerified(auth.currentUser.emailVerified);
+        } catch (err) {
+          console.error('Failed to reload user:', err);
+        }
+      }
+    };
+    checkEmailVerification();
+  }, [auth]);
 
   const [form, setForm] = useState({
     title: initialData.title || '',
@@ -260,6 +280,41 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const goBack = () => { setStep(s => Math.max(s - 1, 0)); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+  const handleResendVerification = async () => {
+    if (verificationCooldown > 0) return;
+    try {
+      await auth.currentUser.getIdTokenResult(true);
+      toast.success('Verification email resent! Check your inbox.');
+      setVerificationCooldown(60);
+      const interval = setInterval(() => {
+        setVerificationCooldown(prev => {
+          if (prev <= 1) {
+            clearInterval(interval);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } catch (err) {
+      toast.error('Failed to resend verification email');
+    }
+  };
+
+  const handleVerified = async () => {
+    try {
+      await auth.currentUser.reload();
+      const newIdToken = await auth.currentUser.getIdToken(true);
+      if (auth.currentUser.emailVerified) {
+        setEmailVerified(true);
+        toast.success('Email verified! You can now submit campaigns.');
+      } else {
+        toast.error('Email not yet verified. Please check your inbox.');
+      }
+    } catch (err) {
+      toast.error('Failed to check verification status');
+    }
+  };
 
   const payload = (isDraft) => ({
     title: form.title, description: form.description,
@@ -355,6 +410,13 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       console.error('❌ Error message:', err.message);
       console.error('❌ Error response:', err.response?.data);
       console.error('❌ ======================================');
+      
+      // Handle EMAIL_NOT_VERIFIED specially: saved as draft, show banner
+      if (err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+        toast.success('Saved as draft. Verify your email to submit.');
+        navigate('/my-campaigns');
+        return;
+      }
       
       const msg = err.response?.data?.message || err.message || 'Something went wrong.';
       setGlobalError(msg);
@@ -663,6 +725,35 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
 
         {/* ── main content ── */}
         <main className="flex-1 flex flex-col min-h-screen">
+          {/* email verification banner */}
+          {!emailVerified && (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-4 flex items-start sm:items-center gap-4 sm:gap-6">
+              <Mail className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-amber-900">
+                  Verify your email to submit this campaign. You can keep writing and saving drafts in the meantime.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={verificationCooldown > 0}
+                  className="whitespace-nowrap px-3 py-2 text-xs font-medium text-amber-700 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 disabled:opacity-50 transition"
+                >
+                  {verificationCooldown > 0 ? `Resend (${verificationCooldown}s)` : 'Resend'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleVerified}
+                  className="whitespace-nowrap px-3 py-2 text-xs font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
+                >
+                  I've verified
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* mobile step bar */}
           <div className="lg:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-100 sticky top-1 z-40">
             <span className="text-xs text-gray-400 font-medium whitespace-nowrap">{step + 1}/{STEPS.length}</span>
@@ -709,8 +800,11 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
                 </button>
 
                 {isLast ? (
-                  <button type="button" onClick={() => save(false)} disabled={submitting || saving}
-                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 disabled:opacity-50 transition shadow-sm text-sm">
+                  <button type="button" onClick={() => save(false)} 
+                    disabled={submitting || saving || !emailVerified}
+                    title={!emailVerified ? 'Verify your email to submit' : ''}
+                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm text-sm"
+                  >
                     {submitting
                       ? <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       : <Send className="h-4 w-4" />}
