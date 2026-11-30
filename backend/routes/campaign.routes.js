@@ -82,26 +82,27 @@ module.exports = function (app) {
   // ============= CAMPAIGN CRUD OPERATIONS =============
 
   /**
-   * STEP 6: Firebase Auth - Create new campaign
-   * Authentication required: verified email required
+   * STEP 6: Firebase Auth - Create new campaign (draft or submit)
+   * Authentication required: verified email required ONLY for submit
+   * For drafts (isDraft=true), email verification not required
    * Request:
    * POST /api/campaigns
    * Headers: Authorization: Bearer <FIREBASE_ID_TOKEN>
-   * Body: { title, description, targetAmount, category, ... }
+   * Body: { title, description, targetAmount, category, isDraft, ... }
    */
   app.post(
     "/api/campaigns",
-    [firebaseAuth.verifyFirebaseToken, firebaseAuth.requireVerifiedEmail],
+    [firebaseAuth.verifyFirebaseToken],
     controller.createCampaign
   );
 
   /**
-   * STEP 6: Firebase Auth - Upload campaign image
-   * Authentication required: verified email required
+   * STEP 6: Firebase Auth - Upload campaign image (draft or submit)
+   * Authentication required: verified email not required for drafts
    */
   app.post(
     "/api/campaigns/:campaignId/image",
-    [firebaseAuth.verifyFirebaseToken, firebaseAuth.requireVerifiedEmail],
+    [firebaseAuth.verifyFirebaseToken],
     controller.uploadCampaignImage || ((req, res) => {
       res.status(501).send({ message: "Image upload not implemented yet" });
     })
@@ -180,12 +181,13 @@ module.exports = function (app) {
   );
 
   /**
-   * STEP 6: Firebase Auth - Update campaign (founder only)
-   * Authentication required: verified email required
+   * STEP 6: Firebase Auth - Update campaign (founder only, draft or submit)
+   * Authentication required: verified email required ONLY for submit
+   * For drafts (isDraft=true), email verification not required
    */
   app.put(
     "/api/campaigns/:id",
-    [firebaseAuth.verifyFirebaseToken, firebaseAuth.requireVerifiedEmail],
+    [firebaseAuth.verifyFirebaseToken],
     controller.updateCampaign
   );
 

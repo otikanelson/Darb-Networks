@@ -584,6 +584,14 @@ const createCampaign = async (req, res) => {
 
     const isDraftBool = req.body.isDraft === true || req.body.isDraft === 'true';
 
+    // Check email verification for submission (not required for drafts)
+    // If unverified and trying to submit, force save as draft and return error
+    let emailNotVerifiedError = null;
+    if (!isDraftBool && !req.emailVerified) {
+      emailNotVerifiedError = true;
+      req.body.isDraft = true; // Force save as draft
+    }
+
     // Validate campaign data
     const validation = validateCampaign(req.body, isDraftBool);
     if (!validation.isValid) {
@@ -666,6 +674,16 @@ const createCampaign = async (req, res) => {
        WHERE c.id = ?`,
       { replacements: [campaignId], type: db.sequelize.QueryTypes.SELECT }
     );
+
+    // If email verification was required but not met, return 403 after saving as draft
+    if (emailNotVerifiedError) {
+      return res.status(403).send({
+        success: false,
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Verify your email to submit this campaign. Your draft has been saved.",
+        data: formatCampaignCard(campaign)
+      });
+    }
 
     res.status(201).send({
       success: true,
@@ -822,6 +840,14 @@ const updateCampaign = async (req, res) => {
 
     const isDraftBool = updateData.isDraft === true || updateData.isDraft === 'true';
 
+    // Check email verification for submission (not required for drafts)
+    // If unverified and trying to submit, force save as draft and return error
+    let emailNotVerifiedError = null;
+    if (!isDraftBool && !req.emailVerified) {
+      emailNotVerifiedError = true;
+      updateData.isDraft = true; // Force save as draft
+    }
+
     // Validate campaign data
     const validation = validateCampaign(updateData, isDraftBool);
     if (!validation.isValid) {
@@ -950,6 +976,16 @@ const updateCampaign = async (req, res) => {
     }
 
     await transaction.commit();
+
+    // If email verification was required but not met, return 403 after saving as draft
+    if (emailNotVerifiedError) {
+      return res.status(403).send({
+        success: false,
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Verify your email to submit this campaign. Your draft has been saved.",
+        data: { id: parseInt(id), status: 'draft' }
+      });
+    }
 
     res.status(200).send({
       success: true,
