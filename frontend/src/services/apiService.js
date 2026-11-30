@@ -1,31 +1,63 @@
 import { API_ENDPOINTS, REQUEST_TIMEOUT, DEFAULT_HEADERS } from '../config/apiConfig';
 import axios from 'axios';
 
+// Create axios instance with interceptors
+const axiosInstance = axios.create({
+  timeout: REQUEST_TIMEOUT,
+  headers: DEFAULT_HEADERS
+});
+
 class ApiService {
   /**
-   * Get the authentication token from localStorage
-   * Checks for Firebase token first, then falls back to JWT token
-   * @returns {string|null} The auth token or null if not found
+   * Setup axios interceptors for automatic token injection and refresh
+   * This should be called once during app initialization (in AuthContext)
    */
-  static getAuthToken() {
-    // Check for Firebase ID token first
-    const firebaseToken = localStorage.getItem('firebaseIdToken');
-    if (firebaseToken) return firebaseToken;
+  static setupInterceptors(auth) {
+    // Request interceptor: add Firebase ID token to Authorization header
+    axiosInstance.interceptors.request.use(
+      async (config) => {
+        const user = auth.currentUser;
+        if (user) {
+          try {
+            const token = await user.getIdToken();
+            config.headers.Authorization = `Bearer ${token}`;
+          } catch (error) {
+            console.error('Failed to get Firebase token:', error);
+          }
+        }
+        return config;
+      },
+      (error) => Promise.reject(error)
+    );
 
-    // Fall back to JWT token for backward compatibility
-    return localStorage.getItem('authToken');
-  }
+    // Response interceptor: handle 401 and retry with fresh token
+    axiosInstance.interceptors.response.use(
+      (response) => response,
+      async (error) => {
+        const originalRequest = error.config;
 
-  /**
-   * Add authorization header to request if token is available
-   * @param {Object} headers - The headers object
-   * @returns {Object} Headers with Authorization if token exists
-   */
-  static addAuthHeader(headers = {}) {
-    const token = this.getAuthToken();
-    return token
-      ? { ...headers, Authorization: `Bearer ${token}` }
-      : headers;
+        // If 401 and we haven't retried yet, try with fresh token
+        if (error.response?.status === 401 && !originalRequest._retry) {
+          originalRequest._retry = true;
+
+          try {
+            const user = auth.currentUser;
+            if (user) {
+              // Force refresh the token
+              const freshToken = await user.getIdToken(true);
+              originalRequest.headers.Authorization = `Bearer ${freshToken}`;
+              return axiosInstance(originalRequest);
+            }
+          } catch (refreshError) {
+            console.error('Token refresh failed:', refreshError);
+            // Log out user on permanent auth failure
+            await auth.signOut();
+          }
+        }
+
+        return Promise.reject(error);
+      }
+    );
   }
 
   /**
@@ -64,10 +96,10 @@ class ApiService {
   static async get(url, options = {}) {
     const { headers = {}, ...restOptions } = options;
     try {
-      const response = await axios({
+      const response = await axiosInstance({
         method: 'GET', url,
-        headers: this.addAuthHeader({ ...DEFAULT_HEADERS, ...headers }),
-        ...restOptions, timeout: REQUEST_TIMEOUT
+        headers: { ...DEFAULT_HEADERS, ...headers },
+        ...restOptions
       });
       return this.handleResponse(response);
     } catch (error) { throw error; }
@@ -76,10 +108,10 @@ class ApiService {
   static async post(url, data, options = {}) {
     const { headers = {}, ...restOptions } = options;
     try {
-      const response = await axios({
+      const response = await axiosInstance({
         method: 'POST', url, data,
-        headers: this.addAuthHeader({ ...DEFAULT_HEADERS, ...headers }),
-        ...restOptions, timeout: REQUEST_TIMEOUT
+        headers: { ...DEFAULT_HEADERS, ...headers },
+        ...restOptions
       });
       return this.handleResponse(response);
     } catch (error) { throw error; }
@@ -88,10 +120,10 @@ class ApiService {
   static async put(url, data, options = {}) {
     const { headers = {}, ...restOptions } = options;
     try {
-      const response = await axios({
+      const response = await axiosInstance({
         method: 'PUT', url, data,
-        headers: this.addAuthHeader({ ...DEFAULT_HEADERS, ...headers }),
-        ...restOptions, timeout: REQUEST_TIMEOUT
+        headers: { ...DEFAULT_HEADERS, ...headers },
+        ...restOptions
       });
       return this.handleResponse(response);
     } catch (error) { throw error; }
@@ -100,10 +132,10 @@ class ApiService {
   static async delete(url, options = {}) {
     const { headers = {}, ...restOptions } = options;
     try {
-      const response = await axios({
+      const response = await axiosInstance({
         method: 'DELETE', url,
-        headers: this.addAuthHeader({ ...DEFAULT_HEADERS, ...headers }),
-        ...restOptions, timeout: REQUEST_TIMEOUT
+        headers: { ...DEFAULT_HEADERS, ...headers },
+        ...restOptions
       });
       return this.handleResponse(response);
     } catch (error) { throw error; }
@@ -143,10 +175,9 @@ class ApiService {
     const { headers = {}, ...restOptions } = options;
 
     try {
-      const authHeaders = this.addAuthHeader(headers);
-      const response = await axios({
+      const response = await axiosInstance({
         method: 'POST', url, data: formData,
-        headers: authHeaders, ...restOptions, timeout: REQUEST_TIMEOUT
+        headers: headers, ...restOptions
       });
       return this.handleResponse(response);
     } catch (error) { throw error; }

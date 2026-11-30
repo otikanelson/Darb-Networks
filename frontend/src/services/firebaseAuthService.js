@@ -18,29 +18,6 @@ import { API_ENDPOINTS } from '../config/apiConfig';
 
 class FirebaseAuthService {
   /**
-   * Store Firebase ID token in localStorage
-   * @param {string} token - Firebase ID token
-   */
-  static setToken(token) {
-    localStorage.setItem('firebaseIdToken', token);
-  }
-
-  /**
-   * Get Firebase ID token from localStorage
-   * @returns {string|null} The Firebase ID token or null
-   */
-  static getToken() {
-    return localStorage.getItem('firebaseIdToken');
-  }
-
-  /**
-   * Remove Firebase ID token from localStorage
-   */
-  static removeToken() {
-    localStorage.removeItem('firebaseIdToken');
-  }
-
-  /**
    * Store current user data in localStorage
    * @param {Object} user - User profile data from backend
    */
@@ -86,7 +63,6 @@ class FirebaseAuthService {
 
       // Step 2: Get Firebase ID token
       const firebaseIdToken = await firebaseUser.getIdToken();
-      this.setToken(firebaseIdToken);
 
       // Step 3: Create profile on backend using raw axios (NOT ApiService)
       // to avoid token conflicts with addAuthHeader
@@ -167,6 +143,9 @@ class FirebaseAuthService {
    * 2. Get Firebase ID token
    * 3. Send token to backend to get profile
    * 
+   * Note: Token is NOT stored in localStorage. It's obtained fresh from Firebase
+   * on each API request via the axios interceptor.
+   * 
    * @param {Object} credentials - Login credentials (email, password)
    * @returns {Promise<Object>} User profile from backend
    */
@@ -180,7 +159,6 @@ class FirebaseAuthService {
 
       // Step 2: Get Firebase ID token
       const firebaseIdToken = await firebaseUser.getIdToken();
-      this.setToken(firebaseIdToken);
 
       // Step 3: Get user profile from backend
       const headers = {
@@ -228,13 +206,15 @@ class FirebaseAuthService {
 
   /**
    * Verify token and get current user profile
+   * Note: Token is obtained fresh from Firebase, not retrieved from localStorage
    * @returns {Promise<Object|false>} User profile or false if invalid
    */
   static async verifyToken() {
     try {
-      const firebaseIdToken = this.getToken();
-      if (!firebaseIdToken) return false;
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser) return false;
 
+      const firebaseIdToken = await firebaseUser.getIdToken();
       const headers = {
         'Authorization': `Bearer ${firebaseIdToken}`
       };
@@ -309,7 +289,6 @@ class FirebaseAuthService {
 
       // Get fresh ID token with updated email_verified claim
       const firebaseIdToken = await firebaseUser.getIdToken(true);
-      this.setToken(firebaseIdToken);
 
       const headers = {
         'Authorization': `Bearer ${firebaseIdToken}`
@@ -348,19 +327,17 @@ class FirebaseAuthService {
       console.error('Firebase sign out error:', error);
     } finally {
       // Clear local storage regardless
-      this.removeToken();
       this.removeCurrentUser();
-      // Also clear JWT token for admin users
-      localStorage.removeItem('authToken');
     }
   }
 
   /**
    * Check if user is authenticated
-   * @returns {boolean} True if user has a valid token
+   * Checks if there's a currently signed-in Firebase user
+   * @returns {boolean} True if user is signed in
    */
   static isAuthenticated() {
-    return !!this.getToken() && !!this.getCurrentUser();
+    return !!auth.currentUser && !!this.getCurrentUser();
   }
 
   /**
@@ -389,9 +366,8 @@ class FirebaseAuthService {
       const firebaseUserCredential = await signInWithPopup(auth, googleProvider);
       const firebaseUser = firebaseUserCredential.user;
 
-      // Get Firebase ID token
+      // Get Firebase ID token (not stored, obtained fresh on each request)
       const firebaseIdToken = await firebaseUser.getIdToken();
-      this.setToken(firebaseIdToken);
 
       // Try to log in (get existing profile)
       const headers = {
@@ -455,9 +431,8 @@ class FirebaseAuthService {
       const firebaseUserCredential = await signInWithPopup(auth, facebookProvider);
       const firebaseUser = firebaseUserCredential.user;
 
-      // Get Firebase ID token
+      // Get Firebase ID token (not stored, obtained fresh on each request)
       const firebaseIdToken = await firebaseUser.getIdToken();
-      this.setToken(firebaseIdToken);
 
       // Create or get profile from backend
       const headers = {

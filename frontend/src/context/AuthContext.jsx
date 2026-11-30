@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import FirebaseAuthService from '../services/firebaseAuthService';
+import ApiService from '../services/apiService';
+import { auth } from '../config/firebaseConfig';
 import axios from 'axios';
 
 const AuthContext = createContext(null);
@@ -10,32 +12,28 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        setLoading(true);
-        
-        // Listen to Firebase auth state
-        const unsubscribe = FirebaseAuthService.onAuthStateChanged(async (firebaseUser) => {
-          if (firebaseUser) {
-            // User is logged in with Firebase, verify token and get profile
-            const profile = await FirebaseAuthService.verifyToken();
-            setUser(profile || FirebaseAuthService.getCurrentUser());
-          } else {
-            // No Firebase user logged in
-            setUser(null);
-          }
-          setLoading(false);
-        });
+    // Initialize API interceptors with Firebase auth
+    ApiService.setupInterceptors(auth);
 
-        return () => unsubscribe();
+    const unsubscribe = FirebaseAuthService.onAuthStateChanged(async (firebaseUser) => {
+      try {
+        if (firebaseUser) {
+          // User is logged in with Firebase, fetch profile from backend
+          const profile = await FirebaseAuthService.verifyToken();
+          setUser(profile || FirebaseAuthService.getCurrentUser());
+        } else {
+          // No Firebase user logged in
+          setUser(null);
+        }
       } catch (err) {
-        console.error('Auth initialization error:', err);
+        console.error('Auth state change error:', err);
         setUser(null);
+      } finally {
         setLoading(false);
       }
-    };
+    });
 
-    initAuth();
+    return () => unsubscribe();
   }, []);
 
   const register = async (userData) => {
