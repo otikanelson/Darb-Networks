@@ -28,7 +28,7 @@ import {
   Bookmark,
 } from 'lucide-react';
 
-// Campaign categories - defined outside component to prevent re-creation
+import { getInitials } from '../../utils/getInitials';
 const CATEGORIES = {
   "Tech & Innovation": [
     "Audio",
@@ -484,7 +484,7 @@ const Navbars = ({
             <span 
               className={`text-gray-600 font-medium fallback-initials ${profileImageUrl ? 'hidden' : 'flex'} items-center justify-center`}
             >
-              {user?.displayName?.charAt(0) || user?.fullName?.charAt(0) || 'U'}
+              {getInitials(user?.fullName || user?.displayName, user?.email)}
             </span>
           </div>
           <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
@@ -755,7 +755,7 @@ const Navbars = ({
                     />
                   ) : (
                     <span className="text-gray-600 font-semibold text-base">
-                      {user?.displayName?.charAt(0) || user?.fullName?.charAt(0) || 'U'}
+                      {getInitials(user?.fullName || user?.displayName, user?.email)}
                     </span>
                   )}
                 </div>

@@ -5,6 +5,7 @@ import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import UserService from '../services/userService';
+import { getInitials } from '../utils/getInitials';
 import toast from 'react-hot-toast';
 import { getAuth, sendPasswordResetEmail, verifyBeforeUpdateEmail } from "firebase/auth";
 
@@ -470,13 +471,12 @@ const Profile = () => {
                           className="text-4xl font-medium text-gray-500 absolute inset-0 flex items-center justify-center"
                           style={{ display: "none" }}
                         >
-                          {profileData.fullName?.charAt(0)?.toUpperCase() ||
-                            "U"}
+                          {getInitials(profileData.fullName, profileData.email)}
                         </span>
                       </>
                     ) : (
                       <span className="text-4xl font-medium text-gray-500">
-                        {profileData.fullName?.charAt(0)?.toUpperCase() || "U"}
+                        {getInitials(profileData.fullName, profileData.email)}
                       </span>
                     )}
                   </div>
@@ -545,14 +545,14 @@ const Profile = () => {
                 </h2>
                 <p className="text-gray-500 mb-2">{profileData.email}</p>
 
-                <div className="inline-flex items-center px-3 py-1   text-sm font-medium bg-gray-100 text-gray-800 mb-4">
-                  {profileData.userType === "founder"
+                <div className="inline-flex items-center px-3 py-1 text-sm font-medium bg-blue-100 text-blue-800 mb-4 rounded">
+                  {user?.userType === "founder"
                     ? "Founder"
-                    : profileData.userType === "investor"
+                    : user?.userType === "investor"
                     ? "Investor"
-                    : profileData.userType === "admin"
+                    : user?.isAdmin
                     ? "Admin"
-                    : "User"}
+                    : "Investor"}
                 </div>
               </div>
 
@@ -571,9 +571,14 @@ const Profile = () => {
                       ).toLocaleDateString()}
                     </span>
                   </div>
-                  <div className="flex items-center text-sm">
-                    <Mail className="h-5 w-5 text-gray-400 mr-3" />
+                  <div className="flex items-center text-sm gap-2">
+                    <Mail className="h-5 w-5 text-gray-400" />
                     <span className="text-gray-600">{profileData.email}</span>
+                    {user?.emailVerified || (user?.isEmailVerified) ? (
+                      <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">Verified</span>
+                    ) : (
+                      <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Not verified</span>
+                    )}
                   </div>
                   {profileData.phoneNumber && (
                     <div className="flex items-center text-sm">
