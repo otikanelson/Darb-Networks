@@ -6,6 +6,7 @@ import Footer from "../components/layout/Footer";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import UserService from '../services/userService';
 import { getInitials } from '../utils/getInitials';
+import { compressImage } from '../utils/imageCompression';
 import toast from 'react-hot-toast';
 import { 
   getAuth, 
@@ -188,7 +189,7 @@ const Profile = () => {
   };
 
   // Handle image selection
-  const handleImageSelect = (e) => {
+  const handleImageSelect = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -208,15 +209,38 @@ const Profile = () => {
       return;
     }
 
-    setProfileImage(file);
+    // Compress the image before preview
+    try {
+      setImageUploading(true);
+      const compressed = await compressImage(file, {
+        maxSizeMB: 1.5,
+        maxWidthOrHeight: 1920,
+        useWebWorker: true,
+        fileType: 'image/jpeg',
+        quality: 0.85,
+      });
 
-    // Create preview URL
-    const previewUrl = URL.createObjectURL(file);
-    console.log("Created preview URL:", previewUrl);
-    setImagePreview(previewUrl);
+      console.log("Original size:", (file.size / 1024).toFixed(2), "KB");
+      console.log("Compressed size:", (compressed.size / 1024).toFixed(2), "KB");
 
-    if (errors.image) {
-      setErrors((prev) => ({ ...prev, image: null }));
+      setProfileImage(compressed);
+
+      // Create preview URL
+      const previewUrl = URL.createObjectURL(compressed);
+      console.log("Created preview URL:", previewUrl);
+      setImagePreview(previewUrl);
+
+      if (errors.image) {
+        setErrors((prev) => ({ ...prev, image: null }));
+      }
+    } catch (error) {
+      console.error("Image compression failed:", error);
+      setErrors((prev) => ({
+        ...prev,
+        image: "Failed to compress image: " + error.message,
+      }));
+    } finally {
+      setImageUploading(false);
     }
   };
 
