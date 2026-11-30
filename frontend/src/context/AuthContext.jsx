@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import FirebaseAuthService from '../services/firebaseAuthService';
-import ApiService from '../services/apiService';
 import { auth } from '../config/firebaseConfig';
 import axios from 'axios';
 
@@ -12,9 +11,6 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Initialize API interceptors with Firebase auth
-    ApiService.setupInterceptors(auth);
-
     const unsubscribe = FirebaseAuthService.onAuthStateChanged(async (firebaseUser) => {
       try {
         if (firebaseUser) {
