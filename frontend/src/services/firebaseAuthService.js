@@ -341,14 +341,17 @@ class FirebaseAuthService {
 
       console.log('Backend response:', response);
 
-      if (response && response.success) {
-        console.log('✅ Email verification synced to backend:', response.data);
-        return response.data;
+      // ApiService.handleResponse unwraps the response, so we get the data directly
+      // Backend returns { success: true, data: { id, email, ... } }
+      // but ApiService extracts just the data part
+      if (response && (response.id || response.email)) {
+        console.log('✅ Email verification synced to backend:', response);
+        return response;
       }
 
-      // If response exists but success is false, log the actual error
+      // If response exists but doesn't have expected fields, log it
       if (response) {
-        console.error('❌ Backend returned error:', response.message || response);
+        console.error('❌ Unexpected backend response format:', response);
       }
       throw new Error('Email verification sync failed');
     } catch (error) {
