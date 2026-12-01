@@ -385,19 +385,30 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
 
   // Check email verification on component mount and periodically
   useEffect(() => {
+    let syncInProgress = false;
+    let lastSyncTime = 0;
+    const MIN_SYNC_INTERVAL = 10000; // Don't sync more than once every 10 seconds
+
     const checkEmailVerification = async () => {
-      if (auth.currentUser) {
+      if (auth.currentUser && !syncInProgress) {
         try {
           await auth.currentUser.reload();
           
-          // If Firebase says verified but DB doesn't, sync it
+          // If Firebase says verified but DB doesn't, sync it (but throttle it)
           if (auth.currentUser.emailVerified && user && !user.isEmailVerified) {
-            console.log('🔄 Detected Firebase verified, syncing to backend...');
-            try {
-              await updateUserContext({ syncEmailVerification: true });
-              console.log('✅ Email verification synced');
-            } catch (err) {
-              console.error('Sync error:', err);
+            const now = Date.now();
+            if (now - lastSyncTime > MIN_SYNC_INTERVAL) {
+              console.log('🔄 Detected Firebase verified, syncing to backend...');
+              syncInProgress = true;
+              try {
+                await updateUserContext({ syncEmailVerification: true });
+                lastSyncTime = Date.now();
+                console.log('✅ Email verification synced');
+              } catch (err) {
+                console.error('Sync error:', err);
+              } finally {
+                syncInProgress = false;
+              }
             }
           }
           
@@ -411,7 +422,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     
     checkEmailVerification();
     
-    // Recheck every 3 seconds while component is mounted
+    // Check every 3 seconds, but only sync if 10+ seconds have passed since last sync
     const interval = setInterval(checkEmailVerification, 3000);
     
     return () => clearInterval(interval);

@@ -138,25 +138,40 @@ const Profile = () => {
           await auth.currentUser.reload();
           console.log('🔄 Firebase user reloaded. Email verified:', auth.currentUser.emailVerified);
           
-          // If Firebase says verified but DB doesn't, sync it
+          // If Firebase says verified but DB doesn't, sync it (but don't refetch profile twice)
           if (auth.currentUser.emailVerified && user && !user.isEmailVerified) {
             console.log('🔄 Syncing email verification from Firebase to backend...');
             try {
-              await updateUserContext({ syncEmailVerification: true });
-              console.log('✅ Synced');
+              // Don't pass syncEmailVerification - just call the backend endpoint directly
+              // to avoid double-fetching the profile
+              const response = await fetch('/api/auth/verify-email', {
+                method: 'POST',
+                headers: {
+                  'Authorization': `Bearer ${await auth.currentUser.getIdToken()}`
+                }
+              });
+              if (response.ok) {
+                console.log('✅ Synced');
+                // Now fetch profile once to get updated data
+                await fetchUserProfile();
+              }
             } catch (err) {
               console.error('Sync error:', err);
             }
+          } else {
+            // No sync needed, just fetch profile
+            await fetchUserProfile();
           }
         }
       } catch (err) {
         console.error('Error reloading Firebase user:', err);
+        // Still try to fetch profile even if reload fails
+        await fetchUserProfile();
       }
     };
     
     reloadFirebaseUser();
-    fetchUserProfile();
-  }, [isAuthenticated, navigate, updateUserContext, user]);
+  }, [isAuthenticated, navigate, user]);
 
   const fetchUserProfile = async () => {
     try {
