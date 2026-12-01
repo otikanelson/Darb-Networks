@@ -381,19 +381,26 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const [emailVerified, setEmailVerified] = useState(false);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
 
-  // Check email verification on component mount
+  // Check email verification on component mount and periodically
   useEffect(() => {
     const checkEmailVerification = async () => {
       if (auth.currentUser) {
         try {
           await auth.currentUser.reload();
           setEmailVerified(auth.currentUser.emailVerified);
+          console.log('✅ Email verification check:', auth.currentUser.emailVerified);
         } catch (err) {
           console.error('Failed to reload user:', err);
         }
       }
     };
+    
     checkEmailVerification();
+    
+    // Recheck every 3 seconds while component is mounted
+    const interval = setInterval(checkEmailVerification, 3000);
+    
+    return () => clearInterval(interval);
   }, [auth]);
 
   const [form, setForm] = useState({
@@ -483,15 +490,20 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
 
   const handleVerified = async () => {
     try {
+      console.log('🔄 Checking email verification status...');
       await auth.currentUser.reload();
-      const newIdToken = await auth.currentUser.getIdToken(true);
+      console.log('📧 Current verification status:', auth.currentUser.emailVerified);
+      
       if (auth.currentUser.emailVerified) {
         setEmailVerified(true);
-        toast.success('Email verified! You can now submit campaigns.');
+        console.log('✅ Email verified successfully!');
+        toast.success('✅ Email verified! You can now submit campaigns.');
       } else {
-        toast.error('Email not yet verified. Please check your inbox.');
+        console.log('⏳ Email not yet verified');
+        toast.error('⏳ Email not yet verified. Please check your inbox and click the verification link.');
       }
     } catch (err) {
+      console.error('❌ Error checking verification:', err);
       toast.error('Failed to check verification status');
     }
   };

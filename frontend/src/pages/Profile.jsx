@@ -130,8 +130,24 @@ const Profile = () => {
       setActiveTab(tab);
     }
     
+    // Reload Firebase user to get latest verification status
+    const reloadFirebaseUser = async () => {
+      try {
+        const auth = getAuth();
+        if (auth.currentUser) {
+          await auth.currentUser.reload();
+          console.log('🔄 Firebase user reloaded. Email verified:', auth.currentUser.emailVerified);
+          // Update the user context with fresh data
+          await updateUserContext();
+        }
+      } catch (err) {
+        console.error('Error reloading Firebase user:', err);
+      }
+    };
+    
+    reloadFirebaseUser();
     fetchUserProfile();
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, updateUserContext]);
 
   const fetchUserProfile = async () => {
     try {
@@ -425,16 +441,22 @@ const Profile = () => {
       const auth = getAuth();
       const returnTo = new URLSearchParams(window.location.search).get('returnTo');
       
+      console.log('📧 Sending verification email to:', auth.currentUser?.email);
+      console.log('🔄 Return URL after verification:', returnTo);
+      
       if (auth.currentUser) {
         // Build continue URL for Firebase to redirect back after verification
         const continueUrl = window.location.origin + (returnTo ? decodeURIComponent(returnTo) : '/profile?tab=account');
+        
+        console.log('📬 Verification email continue URL:', continueUrl);
         
         await sendEmailVerification(auth.currentUser, {
           url: continueUrl,
           handleCodeInApp: true,
         });
         
-        toast.success('Verification email sent! Check your inbox.');
+        console.log('✅ Verification email sent successfully');
+        toast.success('✅ Verification email sent! Check your inbox.');
         setVerificationCooldown(60);
         
         // Countdown timer
@@ -449,7 +471,7 @@ const Profile = () => {
         }, 1000);
       }
     } catch (error) {
-      console.error('Error sending verification email:', error);
+      console.error('❌ Error sending verification email:', error);
       toast.error('Failed to send verification email. Please try again.');
     } finally {
       setLoading(false);
@@ -1009,6 +1031,20 @@ const Profile = () => {
                           className="whitespace-nowrap px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition"
                         >
                           {loading ? 'Sending...' : verificationCooldown > 0 ? `Resend (${verificationCooldown}s)` : 'Send Verification Email'}
+                        </button>
+                      )}
+                      {!user?.emailVerified && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const auth = getAuth();
+                            await auth.currentUser?.reload();
+                            await updateUserContext();
+                            console.log('✅ Verification status refreshed');
+                          }}
+                          className="whitespace-nowrap px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
+                        >
+                          Refresh Status
                         </button>
                       )}
                     </div>
