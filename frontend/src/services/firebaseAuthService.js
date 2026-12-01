@@ -320,10 +320,19 @@ class FirebaseAuthService {
    * Sync email verification status to backend
    * Called after user verifies email via Firebase link
    * Updates DB and returns updated profile
+   * Gets fresh Firebase token before calling backend (forces email_verified claim update)
    */
   static async verifyEmail() {
     try {
-      console.log('📡 Calling /api/auth/verify-email to sync Firebase verification to DB');
+      console.log('📡 Syncing email verification to backend...');
+
+      // Get a fresh Firebase token BEFORE calling backend
+      // This forces Firebase to issue a new token with the latest email_verified claim
+      if (auth.currentUser) {
+        await auth.currentUser.reload(); // Reload to get latest user data from Firebase
+        const newToken = await auth.currentUser.getIdToken(true); // Force refresh token
+        console.log('🔄 Fresh Firebase token obtained. Email verified in token:', auth.currentUser.emailVerified);
+      }
 
       const response = await ApiService.post(
         API_ENDPOINTS.AUTH.VERIFY_EMAIL,
