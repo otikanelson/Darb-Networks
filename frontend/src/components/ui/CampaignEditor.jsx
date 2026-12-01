@@ -12,7 +12,7 @@ import { saveDraftToLocalStorage } from '../../utils/draftManager';
 import {
   ChevronLeft, ChevronRight, Check, AlertCircle, Save, Mail,
   Send, X, Plus, Trash2, Image as ImageIcon,
-  DollarSign, MapPin, Calendar, Info, ArrowRight,
+  DollarSign, MapPin, Calendar, Info, ArrowRight, FileText, Link as LinkIcon, Download,
 } from 'lucide-react';
 
 // ─── data ─────────────────────────────────────────────────────────────────────
@@ -73,6 +73,13 @@ const STEPS = [
     label: 'Media',
     title: 'Show, don\'t just tell',
     description: 'A great cover image and pitch video dramatically increase investor confidence. Add gallery images too.',
+    fields: [],
+  },
+  {
+    id: 'documents',
+    label: 'Documents',
+    title: 'Share supporting documents',
+    description: 'Links to pitch decks, whitepapers, financial models, or other resources that help investors understand your business better.',
     fields: [],
   },
   {
@@ -189,6 +196,177 @@ const VideoList = ({ videos, onChange }) => {
   );
 };
 
+// ─── DocumentUploadZone ───────────────────────────────────────────────────────
+const DocumentUploadZone = ({ documents, onChange }) => {
+  const [inputType, setInputType] = useState('url'); // 'url' or 'file'
+  const [urlInput, setUrlInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
+
+  const addDocument = () => {
+    if (inputType === 'url') {
+      if (!urlInput.trim() || !nameInput.trim()) return;
+      onChange([...documents, { type: 'link', name: nameInput, url: urlInput, uploadedAt: new Date().toISOString() }]);
+      setUrlInput('');
+      setNameInput('');
+    }
+  };
+
+  const handleFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !nameInput.trim()) return;
+    
+    // Store file object with metadata
+    onChange([...documents, { type: 'file', name: nameInput, file, size: file.size, uploadedAt: new Date().toISOString() }]);
+    setNameInput('');
+    e.target.value = ''; // Reset input
+  };
+
+  const removeDocument = (i) => onChange(documents.filter((_, idx) => idx !== i));
+
+  const formatFileSize = (bytes) => {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Document List */}
+      {documents.length > 0 && (
+        <div className="space-y-2">
+          {documents.map((doc, i) => (
+            <div key={i} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-100 hover:border-gray-200 transition">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div className="flex-shrink-0">
+                  {doc.type === 'link' ? (
+                    <LinkIcon className="h-5 w-5 text-blue-500" />
+                  ) : (
+                    <FileText className="h-5 w-5 text-orange-500" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">{doc.name}</p>
+                  <p className="text-xs text-gray-500">
+                    {doc.type === 'link' ? (
+                      <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline truncate block">
+                        {doc.url}
+                      </a>
+                    ) : (
+                      <span>{formatFileSize(doc.size)}</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => removeDocument(i)}
+                className="ml-2 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition flex-shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Add Document Section */}
+      <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-dashed border-blue-200 rounded-2xl p-6">
+        <div className="flex gap-4 mb-4">
+          <button
+            type="button"
+            onClick={() => setInputType('url')}
+            className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
+              inputType === 'url'
+                ? 'bg-blue-600 text-white'
+                : 'bg-white text-gray-700 border border-gray-200 hover:border-blue-300'
+            }`}
+          >
+            <LinkIcon className="h-4 w-4 inline mr-2" /> Add Link
+          </button>
+          <button
+            type="button"
+            onClick={() => setInputType('file')}
+            className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
+              inputType === 'file'
+                ? 'bg-blue-600 text-white'
+                : 'bg-white text-gray-700 border border-gray-200 hover:border-blue-300'
+            }`}
+          >
+            <FileText className="h-4 w-4 inline mr-2" /> Upload File
+          </button>
+        </div>
+
+        {inputType === 'url' ? (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Document Name</label>
+              <input
+                type="text"
+                value={nameInput}
+                onChange={e => setNameInput(e.target.value)}
+                placeholder="e.g. Pitch Deck, Financial Model"
+                className={inp(false)}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">URL</label>
+              <input
+                type="url"
+                value={urlInput}
+                onChange={e => setUrlInput(e.target.value)}
+                placeholder="https://docs.google.com/presentation/… or https://example.com/model.xlsx"
+                className={inp(false)}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={addDocument}
+              disabled={!urlInput.trim() || !nameInput.trim()}
+              className="w-full py-2 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium transition"
+            >
+              <Plus className="h-4 w-4 inline mr-2" /> Add Link
+            </button>
+          </div>
+        ) : (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Document Name</label>
+            <input
+              type="text"
+              value={nameInput}
+              onChange={e => setNameInput(e.target.value)}
+              placeholder="e.g. Pitch Deck, Financial Model"
+              className={inp(false) + ' mb-3'}
+            />
+            <label className="block">
+              <div className="relative">
+                <input
+                  type="file"
+                  onChange={handleFileSelect}
+                  disabled={!nameInput.trim()}
+                  className="hidden"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+                />
+                <div className="cursor-pointer border-2 border-dashed border-blue-300 rounded-lg p-6 text-center hover:border-blue-400 hover:bg-blue-100 transition disabled:opacity-50">
+                  <Download className="h-8 w-8 text-blue-500 mx-auto mb-2" />
+                  <p className="text-sm font-medium text-gray-700">Click to select a file</p>
+                  <p className="text-xs text-gray-500 mt-1">PDF, Word, Excel, PowerPoint, TXT, CSV</p>
+                </div>
+              </div>
+            </label>
+          </div>
+        )}
+      </div>
+
+      <p className="text-xs text-gray-500">
+        💡 <strong>Tip:</strong> Upload pitch decks, financial models, whitepapers, market research, or any documents that strengthen your campaign. 
+        You can add links to Google Drive, Dropbox, or direct file uploads.
+      </p>
+    </div>
+  );
+};
+
 // ─── CampaignEditor ───────────────────────────────────────────────────────────
 const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const navigate = useNavigate();
@@ -246,6 +424,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   );
   const emptyMs = () => ({ title: '', description: '', amount: '', targetDate: '' });
   const [milestones, setMilestones] = useState(initialData.milestones?.length ? initialData.milestones : [emptyMs()]);
+  const [documents, setDocuments] = useState(initialData.documents ? (Array.isArray(initialData.documents) ? initialData.documents : []) : []);
 
   const set = (field, value) => {
     setForm(p => ({ ...p, [field]: value }));
@@ -372,6 +551,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     videoUrl: videos.filter(Boolean).join(','),
     endDate: form.endDate || null,
     milestones: milestones.filter(m => m.title.trim()),
+    documents: documents.map(doc => ({ type: doc.type, name: doc.name, url: doc.url || null, uploadedAt: doc.uploadedAt })),
     isDraft,
   });
 
@@ -618,6 +798,13 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
             <Label sub="YouTube, Vimeo, or any direct video link. Pitch video, product demo, etc.">Video Links</Label>
             <VideoList videos={videos} onChange={setVideos} />
           </div>
+        </div>
+      );
+
+      case 'documents': return (
+        <div>
+          <Label sub="Links to pitch decks, whitepapers, financial models, or other resources that help investors understand your business better.">Supporting Documents</Label>
+          <DocumentUploadZone documents={documents} onChange={setDocuments} />
         </div>
       );
 
