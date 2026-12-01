@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { getAuth } from 'firebase/auth';
 import { buildApiUrl } from '../../config/apiUrl';
 import { useCountry } from '../../context/CountryContext';
+import { useAuth } from '../../context/AuthContext';
 import ApiService from '../../services/apiService';
 import RichEditor from './RichEditor';
 import toast from 'react-hot-toast';
@@ -371,6 +372,7 @@ const DocumentUploadZone = ({ documents, onChange }) => {
 const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const navigate = useNavigate();
   const { country } = useCountry();
+  const { user, updateUserContext } = useAuth();
   const auth = getAuth();
   
   const [step, setStep] = useState(0);
@@ -387,6 +389,18 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       if (auth.currentUser) {
         try {
           await auth.currentUser.reload();
+          
+          // If Firebase says verified but DB doesn't, sync it
+          if (auth.currentUser.emailVerified && user && !user.isEmailVerified) {
+            console.log('🔄 Detected Firebase verified, syncing to backend...');
+            try {
+              await updateUserContext({ syncEmailVerification: true });
+              console.log('✅ Email verification synced');
+            } catch (err) {
+              console.error('Sync error:', err);
+            }
+          }
+          
           setEmailVerified(auth.currentUser.emailVerified);
           console.log('✅ Email verification check:', auth.currentUser.emailVerified);
         } catch (err) {
@@ -401,7 +415,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     const interval = setInterval(checkEmailVerification, 3000);
     
     return () => clearInterval(interval);
-  }, [auth]);
+  }, [auth, user, updateUserContext]);
 
   const [form, setForm] = useState({
     title: initialData.title || '',

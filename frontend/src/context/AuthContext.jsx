@@ -106,7 +106,39 @@ export const AuthProvider = ({ children }) => {
 
   const updateUserContext = async (updatedData) => {
     try {
-      if (user && updatedData) {
+      if (updatedData && updatedData.syncEmailVerification) {
+        // User clicked "I've verified" - sync Firebase email status to backend
+        console.log('🔄 Syncing email verification from Firebase to backend...');
+        
+        const idToken = await auth.currentUser?.getIdToken(true);
+        if (idToken && auth.currentUser?.emailVerified) {
+          try {
+            // Call backend to sync verification status
+            await FirebaseAuthService.verifyEmail();
+            console.log('✅ Email verification synced to backend');
+            
+            // Refetch profile to get updated data from DB
+            const updatedProfile = await FirebaseAuthService.verifyToken();
+            const idTokenResult = await auth.currentUser.getIdTokenResult();
+            const isAdmin = idTokenResult.claims.admin === true;
+            
+            const userWithRole = {
+              ...updatedProfile,
+              isAdmin,
+              role: isAdmin ? 'admin' : (updatedProfile?.userType || 'investor'),
+              emailVerified: auth.currentUser.emailVerified,
+              isEmailVerified: updatedProfile.isEmailVerified
+            };
+            
+            setUser(userWithRole);
+            FirebaseAuthService.setCurrentUser(userWithRole);
+            return userWithRole;
+          } catch (syncErr) {
+            console.error('❌ Error syncing email verification:', syncErr);
+            throw syncErr;
+          }
+        }
+      } else if (user && updatedData) {
         const updatedUser = { ...user, ...updatedData };
         setUser(updatedUser);
         FirebaseAuthService.setCurrentUser(updatedUser);

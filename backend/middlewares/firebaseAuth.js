@@ -50,7 +50,8 @@ const verifyFirebaseToken = async (req, res, next) => {
 
       // If Firebase says email is verified but MySQL doesn't, update MySQL
       if (req.emailVerified && !user.isEmailVerified) {
-        await User.update({ isEmailVerified: true }, { where: { id: user.id } });
+        await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: user.id } });
+        console.log('✅ Synced email verification from Firebase to DB for user:', user.email);
       }
 
       return next();
@@ -127,7 +128,8 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
 
         // If Firebase says email is verified but MySQL doesn't, update MySQL
         if (req.emailVerified && !user.isEmailVerified) {
-          await User.update({ isEmailVerified: true }, { where: { id: user.id } });
+          await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: user.id } });
+          console.log('✅ Synced email verification from Firebase to DB for user:', user.email);
         }
       } else {
         console.log('ℹ️ User not in database (new signup):', decodedToken.email);

@@ -137,8 +137,17 @@ const Profile = () => {
         if (auth.currentUser) {
           await auth.currentUser.reload();
           console.log('🔄 Firebase user reloaded. Email verified:', auth.currentUser.emailVerified);
-          // Update the user context with fresh data
-          await updateUserContext();
+          
+          // If Firebase says verified but DB doesn't, sync it
+          if (auth.currentUser.emailVerified && user && !user.isEmailVerified) {
+            console.log('🔄 Syncing email verification from Firebase to backend...');
+            try {
+              await updateUserContext({ syncEmailVerification: true });
+              console.log('✅ Synced');
+            } catch (err) {
+              console.error('Sync error:', err);
+            }
+          }
         }
       } catch (err) {
         console.error('Error reloading Firebase user:', err);
@@ -147,7 +156,7 @@ const Profile = () => {
     
     reloadFirebaseUser();
     fetchUserProfile();
-  }, [isAuthenticated, navigate, updateUserContext]);
+  }, [isAuthenticated, navigate, updateUserContext, user]);
 
   const fetchUserProfile = async () => {
     try {
@@ -742,7 +751,7 @@ const Profile = () => {
                   <div className="flex items-center text-sm gap-2">
                     <Mail className="h-5 w-5 text-gray-400" />
                     <span className="text-gray-600">{profileData.email}</span>
-                    {user?.emailVerified || (user?.isEmailVerified) ? (
+                    {(user?.emailVerified || user?.isEmailVerified) ? (
                       <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">Verified</span>
                     ) : (
                       <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Not verified</span>
@@ -1004,13 +1013,14 @@ const Profile = () => {
                     Email Verification
                   </h3>
                   <div className="bg-gray-50 p-4 rounded-lg">
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
+                    {/* Email & Status - stack on mobile, side-by-side on desktop */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+                      <div className="flex-1">
                         <p className="font-medium text-gray-900">
                           {profileData.email}
                         </p>
                         <p className="text-sm text-gray-500 mt-1">
-                          {user?.emailVerified ? (
+                          {(user?.emailVerified || user?.isEmailVerified) ? (
                             <span className="flex items-center text-green-600 font-medium">
                               <CheckCircle className="h-4 w-4 mr-1" />
                               Email Verified
@@ -1023,32 +1033,33 @@ const Profile = () => {
                           )}
                         </p>
                       </div>
-                      {!user?.emailVerified && (
-                        <button
-                          type="button"
-                          onClick={handleSendVerificationEmail}
-                          disabled={loading || verificationCooldown > 0}
-                          className="whitespace-nowrap px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition"
-                        >
-                          {loading ? 'Sending...' : verificationCooldown > 0 ? `Resend (${verificationCooldown}s)` : 'Send Verification Email'}
-                        </button>
-                      )}
-                      {!user?.emailVerified && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const auth = getAuth();
-                            await auth.currentUser?.reload();
-                            await updateUserContext();
-                            console.log('✅ Verification status refreshed');
-                          }}
-                          className="whitespace-nowrap px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
-                        >
-                          Refresh Status
-                        </button>
+                      {/* Action buttons - stack on mobile, side-by-side on desktop */}
+                      {!(user?.emailVerified || user?.isEmailVerified) && (
+                        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                          <button
+                            type="button"
+                            onClick={handleSendVerificationEmail}
+                            disabled={loading || verificationCooldown > 0}
+                            className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition"
+                          >
+                            {loading ? 'Sending...' : verificationCooldown > 0 ? `Resend (${verificationCooldown}s)` : 'Send Verification'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const auth = getAuth();
+                              await auth.currentUser?.reload();
+                              await updateUserContext({ syncEmailVerification: true });
+                              console.log('✅ Verification status refreshed');
+                            }}
+                            className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
+                          >
+                            Refresh
+                          </button>
+                        </div>
                       )}
                     </div>
-                    {!user?.emailVerified && (
+                    {!(user?.emailVerified || user?.isEmailVerified) && (
                       <p className="text-sm text-gray-600 mt-4">
                         A verification email will be sent to <span className="font-medium">{profileData.email}</span>. 
                         Click the link in the email to verify your account. {new URLSearchParams(window.location.search).get('returnTo') && 'You\'ll be returned to your campaign after verification.'}

@@ -280,7 +280,7 @@ exports.verifyEmail = async (req, res) => {
     }
 
     // Update email verification status
-    await User.update({ isEmailVerified: true }, { where: { id: userId } });
+    await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: userId } });
 
     // Fetch updated user
     const updatedUser = await User.findByPk(userId);

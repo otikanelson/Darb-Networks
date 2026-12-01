@@ -317,6 +317,31 @@ class FirebaseAuthService {
   }
 
   /**
+   * Sync email verification status to backend
+   * Called after user verifies email via Firebase link
+   * Updates DB and returns updated profile
+   */
+  static async verifyEmail() {
+    try {
+      console.log('📡 Calling /api/auth/verify-email to sync Firebase verification to DB');
+
+      const response = await ApiService.post(
+        API_ENDPOINTS.AUTH.VERIFY_EMAIL,
+        {}
+      );
+
+      if (response && response.success) {
+        console.log('✅ Email verification synced to backend:', response.data);
+        return response.data;
+      }
+      throw new Error('Email verification sync failed');
+    } catch (error) {
+      console.error('❌ Email verification sync error:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Log out the current user
    */
   static async logout() {
