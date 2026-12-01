@@ -14,7 +14,7 @@ import {
   ArrowLeft, Edit, Play, Star, CheckCircle, AlertTriangle,
   TrendingUp, Building, BarChart2, Shield, Lightbulb,
   Target, BookOpen, Award, ExternalLink, Check, ChevronLeft,
-  ChevronRight, Zap, Flag,
+  ChevronRight, Zap, Flag, FileText, X,
 } from "lucide-react";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
@@ -422,6 +422,7 @@ const CampaignDisplay = () => {
     { id: "market",     label: "Market & Competition" },
     { id: "business",   label: "Business & Financials" },
     { id: "team",       label: "Team & Risks" },
+    ...(activeCampaign.documents?.length ? [{ id: "documents", label: "Documents" }] : []),
     ...(activeCampaign.milestones?.length ? [{ id: "milestones", label: "Milestones" }] : []),
   ];
 
@@ -529,6 +530,22 @@ const CampaignDisplay = () => {
               <div className="text-center py-16 text-gray-400">
                 <Users className="mx-auto h-12 w-12 mb-3 opacity-40" />
                 <p>Team details not provided yet.</p>
+              </div>
+            )}
+          </div>
+        );
+
+      case "documents":
+        return (
+          <div className="space-y-6">
+            {activeCampaign.documents?.length > 0 ? (
+              <>
+                <DocumentsCard documents={activeCampaign.documents} />
+              </>
+            ) : (
+              <div className="text-center py-16 text-gray-400">
+                <FileText className="mx-auto h-12 w-12 mb-3 opacity-40" />
+                <p>No supporting documents provided yet.</p>
               </div>
             )}
           </div>
