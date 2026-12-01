@@ -339,9 +339,16 @@ class FirebaseAuthService {
         {}
       );
 
+      console.log('Backend response:', response);
+
       if (response && response.success) {
         console.log('✅ Email verification synced to backend:', response.data);
         return response.data;
+      }
+
+      // If response exists but success is false, log the actual error
+      if (response) {
+        console.error('❌ Backend returned error:', response.message || response);
       }
       throw new Error('Email verification sync failed');
     } catch (error) {
