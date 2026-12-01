@@ -1,4 +1,4 @@
-const { verifyIdToken, getUserByEmail } = require("../config/firebase");
+const { verifyIdToken, getUserByEmail, getAuth } = require("../config/firebase");
 const db = require("../models");
 const User = db.user;
 
@@ -220,19 +220,11 @@ const optionalFirebaseToken = async (req, res, next) => {
  * Middleware: Verify Firebase token AND email verification status
  * Ensures user has verified their email before accessing endpoint
  * Required middleware - returns 403 if email not verified
- * Checks both Firebase token's email_verified claim and DB column
+ * Checks Firebase directly (source of truth) and auto-fixes DB if mismatch found
  */
 const requireVerifiedEmail = async (req, res, next) => {
   try {
-    // Check if email is verified according to Firebase token
-    if (!req.emailVerified) {
-      return res.status(403).send({
-        message: "Email verification required. Please verify your email before accessing this resource."
-      });
-    }
-
-    // Also check DB column for consistency
-    if (!req.userId) {
+    if (!req.userId || !req.firebaseUid) {
       return res.status(401).send({
         message: "Authentication required. Use verifyFirebaseToken middleware first."
       });
@@ -246,12 +238,27 @@ const requireVerifiedEmail = async (req, res, next) => {
       });
     }
 
+    // If database says unverified, check Firebase directly (authoritative source)
     if (!user.isEmailVerified) {
+      try {
+        const fbUser = await getAuth().getUser(req.firebaseUid);
+        if (fbUser.emailVerified) {
+          // Firebase says verified - fix the database
+          await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: user.id } });
+          console.log('✅ Auto-fixed email verification mismatch for user:', user.email);
+          return next();
+        }
+      } catch (fbError) {
+        console.error('Error checking Firebase for email verification:', fbError.message);
+      }
+
+      // Firebase also says unverified or we couldn't check Firebase
       return res.status(403).send({
-        message: "Email verification required. Please verify your email before accessing this resource."
+        message: "Please verify your email first."
       });
     }
 
+    // Database says verified - proceed
     next();
   } catch (error) {
     console.error("Email verification check error:", error.message);

@@ -1,5 +1,5 @@
 const db = require("../models");
-const { createUser, getUserByEmail } = require("../config/firebase");
+const { createUser, getUserByEmail, getAuth } = require("../config/firebase");
 const User = db.user;
 const { sendError } = require("../utils/http");
 
@@ -256,44 +256,40 @@ exports.verifyToken = async (req, res) => {
 exports.verifyEmail = async (req, res) => {
   try {
     const userId = req.userId;
-    if (!userId) {
+    const firebaseUid = req.firebaseUid;
+
+    if (!userId || !firebaseUid) {
       return res.status(401).send({
         success: false,
         message: "Authentication required"
       });
     }
 
-    // Check if Firebase token claims email is verified
-    if (!req.emailVerified) {
+    // Ask Firebase directly; always up to date, unlike the token
+    const firebaseUser = await getAuth().getUser(firebaseUid);
+
+    if (!firebaseUser.emailVerified) {
       return res.status(400).send({
         success: false,
-        message: "Email not verified yet. Please click the verification link in your email first."
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Email not verified yet. Click the link in your inbox, then try again."
       });
     }
 
-    const user = await User.findByPk(userId);
-    if (!user) {
-      return res.status(404).send({
-        success: false,
-        message: "User not found"
-      });
-    }
+    await User.update(
+      { isEmailVerified: true, emailVerifiedAt: new Date() },
+      { where: { id: userId } }
+    );
 
-    // Update email verification status
-    await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: userId } });
-
-    // Fetch updated user
     const updatedUser = await User.findByPk(userId);
-
-    res.status(200).send({
+    return res.status(200).send({
       success: true,
-      message: "Email verified successfully!",
+      message: "Email verified",
       data: {
         id: updatedUser.id,
         email: updatedUser.email,
-        fullName: updatedUser.fullName,
         isEmailVerified: updatedUser.isEmailVerified,
-        createdAt: updatedUser.createdAt
+        emailVerifiedAt: updatedUser.emailVerifiedAt
       }
     });
   } catch (error) {
