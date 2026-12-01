@@ -122,10 +122,11 @@ export const AuthProvider = ({ children }) => {
             const idTokenResult = await auth.currentUser.getIdTokenResult();
             const isAdmin = idTokenResult.claims.admin === true;
             
+            // Use the userType from the database as the source of truth
             const userWithRole = {
               ...updatedProfile,
               isAdmin,
-              role: isAdmin ? 'admin' : (updatedProfile?.userType || 'investor'),
+              role: updatedProfile?.userType || 'investor', // Use DB userType, not Firebase claims
               emailVerified: auth.currentUser.emailVerified,
               isEmailVerified: updatedProfile.isEmailVerified
             };
