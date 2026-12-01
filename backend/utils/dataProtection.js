@@ -50,6 +50,8 @@ function formatSafeUserData(user) {
     profileImageUrl: user.profileImageUrl,
     isActive: user.isActive,
     isVerified: user.isVerified,
+    isEmailVerified: user.isEmailVerified,
+    emailVerifiedAt: user.emailVerifiedAt,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt
   };
