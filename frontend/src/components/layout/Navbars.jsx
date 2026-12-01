@@ -12,7 +12,6 @@ import {
   User,
   Heart,
   FileText,
-  Home,
   ChevronRight,
   Search,
   X,
@@ -406,7 +405,6 @@ const Navbars = ({
         break;
 
       case 'dashboard':
-        baseLinks.push({ to: '/', label: 'Home' });
         if (isFounder) {
           baseLinks.push({ to: '/my-campaigns', label: 'My Campaigns' });
         } else if (isInvestor) {
@@ -417,7 +415,6 @@ const Navbars = ({
         break;
 
       case 'profile':
-        baseLinks.push({ to: '/', label: 'Home' });
         baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         if (isFounder) {
           baseLinks.push({ to: '/my-campaigns', label: 'My Campaigns' });
@@ -429,12 +426,10 @@ const Navbars = ({
         break;
 
       case 'admin':
-        baseLinks.push({ to: '/', label: 'Home' });
         baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         break;
 
       case 'display':
-        baseLinks.push({ to: '/', label: 'Home' });
         baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         if (user?.userType !== 'admin') {
           baseLinks.push({ to: '/my-campaigns', label: 'My Campaigns' });
@@ -442,7 +437,6 @@ const Navbars = ({
         break;
 
       case 'campaigns':
-        baseLinks.push({ to: '/', label: 'Home' });
         baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         break;
 
@@ -557,8 +551,8 @@ const Navbars = ({
         <nav className={`bg-white border-b border-gray-200 ${className}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            {/* Left: Logo Only */}
-            <div className="flex items-center">
+            {/* Left: Logo + Navigation Links */}
+            <div className="flex items-center space-x-8">
               <Link to="/" className="flex-shrink-0 flex items-center">
                 <img 
                   src="/assets/Logo.png" 
@@ -566,11 +560,26 @@ const Navbars = ({
                   className="h-9 sm:h-12 md:h-14 w-auto"
                 />
               </Link>
+
+              {/* Desktop Navigation Links */}
+              {showNavLinks && navLinks.length > 0 && (
+                <div className="hidden lg:flex lg:space-x-2 xl:space-x-3">
+                  {navLinks.map((link, index) => (
+                    <Link 
+                      key={index}
+                      to={link.to} 
+                      className="px-2 xl:px-3 py-2 font-bold text-gray-500 hover:text-purple-700 text-sm whitespace-nowrap"
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Center: Search Bar (desktop only when showSearch is true) */}
             {showSearch && (
-              <div className="hidden md:flex flex-1">
+              <div className="hidden md:flex flex-1 mx-8">
                 <SearchBar 
                   searchQuery={searchQuery}
                   onSearchQueryChange={handleSearchInputChange}
@@ -581,21 +590,6 @@ const Navbars = ({
                   onSuggestionClick={handleSuggestionClick}
                   searchRef={searchRef}
                 />
-              </div>
-            )}
-
-            {/* Center/Right: Navigation Links (desktop) */}
-            {showNavLinks && navLinks.length > 0 && (
-              <div className={`hidden lg:flex lg:space-x-2 xl:space-x-3 ${showSearch ? 'lg:ml-4' : 'lg:ml-8'}`}>
-                {(showSearch ? navLinks.slice(0, 2) : navLinks).map((link, index) => (
-                  <Link 
-                    key={index}
-                    to={link.to} 
-                    className="px-2 xl:px-3 py-2 font-bold text-gray-500 hover:text-purple-700 text-sm whitespace-nowrap"
-                  >
-                    {link.label}
-                  </Link>
-                ))}
               </div>
             )}
 
@@ -787,14 +781,6 @@ const Navbars = ({
                 Navigation
               </p>
               <div className="space-y-1">
-                <Link
-                  to="/"
-                  onClick={() => setIsSidebarOpen(false)}
-                  className="flex items-center px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:text-primary-700 hover:bg-purple-50 transition-colors"
-                >
-                  <Home className="h-4 w-4 mr-3 text-gray-400" />
-                  Home
-                </Link>
                 {navLinks.map((link, index) => (
                   <Link
                     key={index}
