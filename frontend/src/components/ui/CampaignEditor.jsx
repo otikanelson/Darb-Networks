@@ -563,6 +563,16 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     return result?.imageUrl || result?.data?.imageUrl;
   };
 
+  const uploadDoc = async (file, cId, docIndex) => {
+    const formData = new FormData();
+    formData.append('documentFile', file);
+    formData.append('documentIndex', docIndex);
+    
+    const url = buildApiUrl(`/campaigns/${cId}/documents`);
+    const result = await ApiService.uploadFiles(url, formData);
+    return result?.data?.documentUrl || result?.documentUrl;
+  };
+
   const save = async (isDraft) => {
     console.log('💾 ===== CAMPAIGN EDITOR SAVE START =====');
     console.log('📝 Mode:', mode);
@@ -616,6 +626,15 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         if (cId) {
           console.log(`📸 Uploading gallery image ${i + 1}/${galleryFiles.length}...`);
           await uploadImg(f, cId, true); // Pass true for gallery images
+        }
+      }
+      
+      // Upload file documents
+      for (let i = 0; i < documents.length; i++) {
+        const doc = documents[i];
+        if (doc.type === 'file' && doc.file && cId) {
+          console.log(`📄 Uploading document ${i + 1}/${documents.length}...`);
+          await uploadDoc(doc.file, cId, i);
         }
       }
       

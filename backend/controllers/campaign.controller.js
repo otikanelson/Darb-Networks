@@ -767,6 +767,100 @@ const uploadCampaignImage = [
   }
 ];
 
+// Upload campaign document
+const uploadCampaignDocument = [
+  upload.single('documentFile'),
+  async (req, res) => {
+    try {
+      const { campaignId } = req.params;
+      const founderId = req.userId;
+      const { documentIndex } = req.body;
+
+      if (!req.file) {
+        return res.status(400).send({ success: false, message: 'No document file provided' });
+      }
+
+      const [campaign] = await db.sequelize.query(
+        'SELECT id, founder_id, documents FROM campaigns WHERE id = ?',
+        { replacements: [campaignId], type: db.sequelize.QueryTypes.SELECT }
+      );
+
+      if (!campaign) {
+        return res.status(404).send({ success: false, message: 'Campaign not found' });
+      }
+
+      const [user] = await db.sequelize.query(
+        'SELECT userType FROM users WHERE id = ?',
+        { replacements: [founderId], type: db.sequelize.QueryTypes.SELECT }
+      );
+
+      if (campaign.founder_id !== founderId && user.userType !== 'admin') {
+        return res.status(403).send({ success: false, message: 'Unauthorized to upload document for this campaign' });
+      }
+
+      // Upload to Cloudinary
+      const uploadResult = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'darb/campaigns/documents',
+            resource_type: 'auto',
+            use_filename: true,
+          },
+          (error, result) => { if (error) reject(error); else resolve(result); }
+        );
+        stream.end(req.file.buffer);
+      });
+
+      const documentUrl = uploadResult.secure_url;
+
+      // Parse existing documents
+      let documents = [];
+      if (campaign.documents) {
+        try {
+          documents = typeof campaign.documents === 'string'
+            ? JSON.parse(campaign.documents)
+            : campaign.documents;
+        } catch (e) {
+          documents = [];
+        }
+      }
+
+      // Update the specific document with the URL (if documentIndex provided)
+      if (documentIndex !== undefined && documentIndex !== null) {
+        const idx = parseInt(documentIndex);
+        if (documents[idx]) {
+          documents[idx].url = documentUrl;
+          documents[idx].size = req.file.size;
+          documents[idx].filename = req.file.originalname;
+        }
+      }
+
+      // Save updated documents to database
+      await db.sequelize.query(
+        'UPDATE campaigns SET documents = ? WHERE id = ?',
+        {
+          replacements: [JSON.stringify(documents), campaignId],
+          type: db.sequelize.QueryTypes.UPDATE
+        }
+      );
+
+      res.status(200).send({
+        success: true,
+        message: 'Document uploaded successfully',
+        data: {
+          documentUrl,
+          campaignId,
+          documentIndex,
+          document: documents[documentIndex] || {}
+        }
+      });
+    } catch (error) {
+      console.error('Error uploading document:', error);
+      res.status(500).send({ success: false, message: 'Error uploading document' });
+    }
+  }
+];
+
 // Get campaign specifically formatted for edit screen
 const getCampaignForEdit = async (req, res) => {
   try {
@@ -1279,6 +1373,7 @@ module.exports = {
   // CRUD & Editing
   createCampaign,
   uploadCampaignImage,
+  uploadCampaignDocument,
   deleteCampaignImage,
   getCampaignForEdit,
   updateCampaign,

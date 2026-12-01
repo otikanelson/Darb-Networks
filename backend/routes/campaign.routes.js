@@ -109,6 +109,19 @@ module.exports = function (app) {
   );
 
   /**
+   * STEP 3: Firebase Auth - Upload campaign document (draft or submit)
+   * Authentication required: verified email not required for drafts
+   * Request: POST /api/campaigns/:campaignId/documents
+   * Headers: Authorization: Bearer <FIREBASE_ID_TOKEN>
+   * Body: FormData with documentIndex and file
+   */
+  app.post(
+    "/api/campaigns/:campaignId/documents",
+    [firebaseAuth.verifyFirebaseToken],
+    controller.uploadCampaignDocument
+  );
+
+  /**
    * STEP 6: Firebase Auth - Toggle favorite status
    * Authentication required
    */
