@@ -437,8 +437,11 @@ const Navbars = ({
         break;
 
       case 'campaigns':
-        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
-        if (isAuthenticated()) {
+        // Don't show Campaigns link if already on campaigns page
+        if (location.pathname !== '/campaigns') {
+          baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+        }
+        if (isAuthenticated() && location.pathname !== '/dashboard') {
           baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         }
         break;

@@ -380,7 +380,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const [globalError, setGlobalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [emailVerified, setEmailVerified] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(null); // null = checking, true/false = result
   const [verificationCooldown, setVerificationCooldown] = useState(0);
 
   // Check email verification on component mount and periodically
@@ -606,7 +606,12 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     formData.append('documentIndex', docIndex);
     
     const url = buildApiUrl(`/campaigns/${cId}/documents`);
-    const result = await ApiService.uploadFiles(url, formData);
+    // Pass the FormData object directly, not via the files parameter
+    const result = await ApiService.request({ 
+      method: 'POST', 
+      url, 
+      data: formData 
+    });
     return result?.data?.documentUrl || result?.documentUrl;
   };
 
@@ -655,14 +660,32 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       
       if (mainImageFile && cId) {
         console.log('📸 Uploading main image...');
-        await uploadImg(mainImageFile, cId, false);
+        try {
+          await uploadImg(mainImageFile, cId, false);
+        } catch (imgErr) {
+          console.error('Image upload failed:', imgErr);
+          if (imgErr.response?.status === 401) {
+            setGlobalError('Your session expired. Please log in again.');
+            throw new Error('Session expired');
+          }
+          throw imgErr;
+        }
       }
       
       for (let i = 0; i < galleryFiles.length; i++) {
         const f = galleryFiles[i];
         if (cId) {
           console.log(`📸 Uploading gallery image ${i + 1}/${galleryFiles.length}...`);
-          await uploadImg(f, cId, true); // Pass true for gallery images
+          try {
+            await uploadImg(f, cId, true);
+          } catch (imgErr) {
+            console.error(`Gallery image ${i + 1} upload failed:`, imgErr);
+            if (imgErr.response?.status === 401) {
+              setGlobalError('Your session expired. Please log in again.');
+              throw new Error('Session expired');
+            }
+            throw imgErr;
+          }
         }
       }
       
@@ -671,7 +694,16 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         const doc = documents[i];
         if (doc.type === 'file' && doc.file && cId) {
           console.log(`📄 Uploading document ${i + 1}/${documents.length}...`);
-          await uploadDoc(doc.file, cId, i);
+          try {
+            await uploadDoc(doc.file, cId, i);
+          } catch (docErr) {
+            console.error(`Document ${i + 1} upload failed:`, docErr);
+            if (docErr.response?.status === 401) {
+              setGlobalError('Your session expired. Please log in again.');
+              throw new Error('Session expired');
+            }
+            throw docErr;
+          }
         }
       }
       
@@ -1012,7 +1044,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         {/* ── main content ── */}
         <main className="flex-1 flex flex-col min-h-screen">
           {/* email verification banner */}
-          {!emailVerified && (
+          {emailVerified === false && (
             <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
               <Mail className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
               <div className="flex-1 min-w-0">
