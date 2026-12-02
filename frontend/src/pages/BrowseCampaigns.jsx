@@ -98,7 +98,7 @@ const ListCard = ({ campaign, navigate, buildImageUrl, formatCurrency, calcPct }
 };
 
 // ── Main Dashboard ────────────────────────────────────────────────────────────
-const Dashboard = () => {
+const BrowseCampaigns = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [campaigns, setCampaigns] = useState([]);
   const [filteredCampaigns, setFilteredCampaigns] = useState([]);
@@ -611,4 +611,4 @@ const Dashboard = () => {
   );
 };
 
-export default Dashboard;
+export default BrowseCampaigns;

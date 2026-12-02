@@ -1,6 +1,6 @@
 // CampaignEditor
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAuth } from 'firebase/auth';
 import { buildApiUrl } from '../../config/apiUrl';
@@ -202,6 +202,7 @@ const DocumentUploadZone = ({ documents, onChange }) => {
   const [inputType, setInputType] = useState('url'); // 'url' or 'file'
   const [urlInput, setUrlInput] = useState('');
   const [nameInput, setNameInput] = useState('');
+  const fileInputRef = useRef(null);
 
   const addDocument = () => {
     if (inputType === 'url') {
@@ -220,6 +221,12 @@ const DocumentUploadZone = ({ documents, onChange }) => {
     onChange([...documents, { type: 'file', name: nameInput, file, size: file.size, uploadedAt: new Date().toISOString() }]);
     setNameInput('');
     e.target.value = ''; // Reset input
+  };
+
+  const triggerFileInput = () => {
+    if (nameInput.trim()) {
+      fileInputRef.current?.click();
+    }
   };
 
   const removeDocument = (i) => onChange(documents.filter((_, idx) => idx !== i));
@@ -340,22 +347,23 @@ const DocumentUploadZone = ({ documents, onChange }) => {
               placeholder="e.g. Pitch Deck, Financial Model"
               className={inp(false) + ' mb-3'}
             />
-            <label className="block">
-              <div className="relative">
-                <input
-                  type="file"
-                  onChange={handleFileSelect}
-                  disabled={!nameInput.trim()}
-                  className="hidden"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
-                />
-                <div className="cursor-pointer border-2 border-dashed border-blue-300 rounded-lg p-6 text-center hover:border-blue-400 hover:bg-blue-100 transition disabled:opacity-50">
-                  <Download className="h-8 w-8 text-blue-500 mx-auto mb-2" />
-                  <p className="text-sm font-medium text-gray-700">Click to select a file</p>
-                  <p className="text-xs text-gray-500 mt-1">PDF, Word, Excel, PowerPoint, TXT, CSV</p>
-                </div>
-              </div>
-            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              onChange={handleFileSelect}
+              className="hidden"
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+            />
+            <button
+              type="button"
+              onClick={triggerFileInput}
+              disabled={!nameInput.trim()}
+              className="relative w-full cursor-pointer border-2 border-dashed border-blue-300 rounded-lg p-6 text-center hover:border-blue-400 hover:bg-blue-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Download className="h-8 w-8 text-blue-500 mx-auto mb-2" />
+              <p className="text-sm font-medium text-gray-700">Click to select a file</p>
+              <p className="text-xs text-gray-500 mt-1">PDF, Word, Excel, PowerPoint, TXT, CSV</p>
+            </button>
           </div>
         )}
       </div>
@@ -475,7 +483,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     }
     if (idx === 1 && !stripHtml(form.problemStatement)) e.problemStatement = 'Required';
     if (idx === 2 && !stripHtml(form.solution)) e.solution = 'Required';
-    if (idx === 7) {
+    if (idx === 8) {
       const t = parseFloat(String(form.targetAmount).replace(/,/g, ''));
       if (!form.targetAmount || isNaN(t)) e.targetAmount = 'Required';
       else if (t < 100000) e.targetAmount = `Minimum ${country.currencySymbol}100,000`;
@@ -623,7 +631,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     
     if (!isDraft) {
       const all = {};
-      [0, 1, 2, 7].forEach(i => Object.assign(all, validate(i)));
+      [0, 1, 2, 8].forEach(i => Object.assign(all, validate(i)));
       if (Object.keys(all).length) {
         console.log('❌ Validation errors:', all);
         setErrors(all);

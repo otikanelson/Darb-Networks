@@ -17,8 +17,26 @@ export const AuthProvider = ({ children }) => {
           // Force refresh token so backend gets updated email/claims immediately
           await firebaseUser.getIdToken(true);
           
+          // Reload Firebase user to get latest email verification status
+          await firebaseUser.reload();
+          
           // User is logged in with Firebase, fetch profile from backend
           const profile = await FirebaseAuthService.verifyToken();
+          
+          // If Firebase shows email verified but DB doesn't, sync it
+          if (firebaseUser.emailVerified && profile && !profile?.isEmailVerified) {
+            try {
+              console.log('🔄 Email verified in Firebase during auth state check, syncing to backend...');
+              await FirebaseAuthService.verifyEmail();
+              // Refetch profile to get the updated isEmailVerified from DB
+              const updatedProfile = await FirebaseAuthService.verifyToken();
+              if (updatedProfile) {
+                profile.isEmailVerified = updatedProfile.isEmailVerified;
+              }
+            } catch (syncErr) {
+              console.error('Failed to sync email verification on auth state change:', syncErr);
+            }
+          }
           
           // Read admin claim from Firebase ID token
           const idTokenResult = await auth.currentUser.getIdTokenResult();
@@ -27,7 +45,8 @@ export const AuthProvider = ({ children }) => {
           const userWithRole = {
             ...(profile || FirebaseAuthService.getCurrentUser()),
             isAdmin,
-            role: isAdmin ? 'admin' : (profile?.userType || 'investor')
+            role: isAdmin ? 'admin' : (profile?.userType || 'investor'),
+            emailVerified: firebaseUser.emailVerified
           };
           
           setUser(userWithRole);
@@ -70,6 +89,25 @@ export const AuthProvider = ({ children }) => {
       // Force refresh token so backend gets updated email/claims immediately
       await auth.currentUser.getIdToken(true);
       
+      // Reload Firebase user to get latest email verification status
+      await auth.currentUser.reload();
+      
+      // If Firebase shows email verified but DB doesn't, sync it
+      if (auth.currentUser.emailVerified && !loggedInUser?.isEmailVerified) {
+        try {
+          console.log('🔄 Email verified in Firebase, syncing to backend...');
+          await FirebaseAuthService.verifyEmail();
+          // Refetch profile to get the updated isEmailVerified from DB
+          const updatedProfile = await FirebaseAuthService.verifyToken();
+          if (updatedProfile) {
+            loggedInUser.isEmailVerified = updatedProfile.isEmailVerified;
+            loggedInUser.emailVerified = auth.currentUser.emailVerified;
+          }
+        } catch (syncErr) {
+          console.error('Failed to sync email verification:', syncErr);
+        }
+      }
+      
       // Read admin claim from Firebase ID token
       const idTokenResult = await auth.currentUser.getIdTokenResult();
       const isAdmin = idTokenResult.claims.admin === true;
@@ -77,7 +115,8 @@ export const AuthProvider = ({ children }) => {
       const userWithRole = {
         ...loggedInUser,
         isAdmin,
-        role: isAdmin ? 'admin' : (loggedInUser?.userType || 'investor')
+        role: isAdmin ? 'admin' : (loggedInUser?.userType || 'investor'),
+        emailVerified: auth.currentUser.emailVerified
       };
       
       setUser(userWithRole);
