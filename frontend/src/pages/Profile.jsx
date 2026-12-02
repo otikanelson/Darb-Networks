@@ -545,11 +545,13 @@ const Profile = () => {
       // Send verification email to new email via Firebase
       await verifyBeforeUpdateEmail(user, emailData.newEmail);
 
-      toast.success(`Verification email sent to ${emailData.newEmail}! Check your inbox and click the link to confirm the change.`);
+      toast.success(`Verification email sent to ${emailData.newEmail}!\n\nCheck your inbox and click the link to confirm. After confirming, you'll need to log in again with your new email.`, {
+        duration: 6000,
+      });
       setEmailData({ newEmail: "", currentPassword: "" });
       
       // The email will be updated in Firebase once user verifies
-      // Next profile fetch will sync it to MySQL
+      // Backend middleware will auto-sync it to MySQL on next request
     } catch (error) {
       console.error("Error updating email:", error);
       let errorMessage = "Failed to update email";

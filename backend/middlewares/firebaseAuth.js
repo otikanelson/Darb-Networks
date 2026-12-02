@@ -40,6 +40,21 @@ const verifyFirebaseToken = async (req, res, next) => {
         });
       }
 
+      // Keep MySQL email in sync with Firebase (e.g. after verifyBeforeUpdateEmail)
+      if (decodedToken.email && decodedToken.email !== user.email) {
+        const taken = await User.findOne({ where: { email: decodedToken.email } });
+        if (!taken) {
+          await user.update({
+            email: decodedToken.email,
+            isEmailVerified: decodedToken.email_verified === true,
+            emailVerifiedAt: decodedToken.email_verified ? new Date() : user.emailVerifiedAt
+          });
+          console.log('✅ Auto-synced email from Firebase:', user.email, '→', decodedToken.email);
+        } else if (taken.id !== user.id) {
+          console.warn(`Email sync skipped: ${decodedToken.email} already used by user ${taken.id}`);
+        }
+      }
+
       // Attach user info to request
       req.userId = user.id;
       req.firebaseUid = firebaseUid;
@@ -125,6 +140,21 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
         req.userId = user.id;
         req.userType = user.userType;
         console.log('✅ User found in database:', user.email);
+
+        // Keep MySQL email in sync with Firebase (e.g. after verifyBeforeUpdateEmail)
+        if (decodedToken.email && decodedToken.email !== user.email) {
+          const taken = await User.findOne({ where: { email: decodedToken.email } });
+          if (!taken) {
+            await user.update({
+              email: decodedToken.email,
+              isEmailVerified: decodedToken.email_verified === true,
+              emailVerifiedAt: decodedToken.email_verified ? new Date() : user.emailVerifiedAt
+            });
+            console.log('✅ Auto-synced email from Firebase:', user.email, '→', decodedToken.email);
+          } else if (taken.id !== user.id) {
+            console.warn(`Email sync skipped: ${decodedToken.email} already used by user ${taken.id}`);
+          }
+        }
 
         // If Firebase says email is verified but MySQL doesn't, update MySQL
         if (req.emailVerified && !user.isEmailVerified) {

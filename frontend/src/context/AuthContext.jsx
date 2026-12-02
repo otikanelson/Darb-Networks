@@ -14,6 +14,9 @@ export const AuthProvider = ({ children }) => {
     const unsubscribe = FirebaseAuthService.onAuthStateChanged(async (firebaseUser) => {
       try {
         if (firebaseUser) {
+          // Force refresh token so backend gets updated email/claims immediately
+          await firebaseUser.getIdToken(true);
+          
           // User is logged in with Firebase, fetch profile from backend
           const profile = await FirebaseAuthService.verifyToken();
           
@@ -63,6 +66,9 @@ export const AuthProvider = ({ children }) => {
     try {
       setError(null);
       const loggedInUser = await FirebaseAuthService.login(credentials);
+      
+      // Force refresh token so backend gets updated email/claims immediately
+      await auth.currentUser.getIdToken(true);
       
       // Read admin claim from Firebase ID token
       const idTokenResult = await auth.currentUser.getIdTokenResult();
