@@ -3,6 +3,7 @@
  * Uses ApiService for all requests (Firebase token auto-injected via interceptor)
  */
 import ApiService from './apiService';
+import { buildApiUrl } from '../config/apiUrl';
 import toast from 'react-hot-toast';
 
 class UserService {
@@ -12,8 +13,8 @@ class UserService {
    */
   static async getProfile() {
     try {
-      const response = await ApiService.get('/users/profile');
-      return response.data?.data || response.data;
+      const response = await ApiService.get(buildApiUrl('/users/profile'));
+      return response;
     } catch (error) {
       console.error('Error fetching user profile:', error);
       toast.error(error.response?.data?.message || 'Failed to load profile');
@@ -36,9 +37,9 @@ class UserService {
         address: profileData.address
       };
 
-      const response = await ApiService.put('/users/profile', payload);
+      const response = await ApiService.put(buildApiUrl('/users/profile'), payload);
       toast.success('Profile updated successfully');
-      return response.data?.data || response.data;
+      return response;
     } catch (error) {
       console.error('Error updating profile:', error);
       toast.error(error.response?.data?.message || 'Failed to update profile');
@@ -56,14 +57,14 @@ class UserService {
       const formData = new FormData();
       formData.append('profileImage', imageFile);
 
-      const response = await ApiService.post('/users/profile-image', formData, {
+      const response = await ApiService.post(buildApiUrl('/users/profile-image'), formData, {
         headers: {
           'Content-Type': 'multipart/form-data'
         }
       });
 
       toast.success('Profile image updated');
-      return response.data?.data || response.data;
+      return response;
     } catch (error) {
       console.error('Error uploading profile image:', error);
       toast.error(error.response?.data?.message || 'Failed to upload image');
@@ -77,9 +78,9 @@ class UserService {
    */
   static async deleteProfileImage() {
     try {
-      const response = await ApiService.delete('/users/profile-image');
+      const response = await ApiService.delete(buildApiUrl('/users/profile-image'));
       toast.success('Profile image removed');
-      return response.data;
+      return response;
     } catch (error) {
       console.error('Error deleting profile image:', error);
       toast.error(error.response?.data?.message || 'Failed to delete image');

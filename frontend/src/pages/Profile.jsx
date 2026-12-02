@@ -120,58 +120,28 @@ const Profile = () => {
       return;
     }
 
-    // Clear any previous errors when component mounts
-    setErrors({});
-    
-    // Check for tab query param and set active tab
-    const params = new URLSearchParams(window.location.search);
-    const tab = params.get('tab');
-    if (tab === 'account' || tab === 'profile' || tab === 'security') {
-      setActiveTab(tab);
-    }
-    
-    // Reload Firebase user to get latest verification status
-    const reloadFirebaseUser = async () => {
+    const init = async () => {
+      // 1. Always load the profile first; never make it depend on the sync
+      await fetchUserProfile();
+
+      // 2. Then, in the background, sync verification if Firebase is ahead of the DB
       try {
         const auth = getAuth();
-        if (auth.currentUser) {
-          await auth.currentUser.reload();
-          console.log('🔄 Firebase user reloaded. Email verified:', auth.currentUser.emailVerified);
-          
-          // If Firebase says verified but DB doesn't, sync it (but don't refetch profile twice)
-          if (auth.currentUser.emailVerified && user && !user.isEmailVerified) {
-            console.log('🔄 Syncing email verification from Firebase to backend...');
-            try {
-              // Don't pass syncEmailVerification - just call the backend endpoint directly
-              // to avoid double-fetching the profile
-              const response = await fetch('/api/auth/verify-email', {
-                method: 'POST',
-                headers: {
-                  'Authorization': `Bearer ${await auth.currentUser.getIdToken()}`
-                }
-              });
-              if (response.ok) {
-                console.log('✅ Synced');
-                // Now fetch profile once to get updated data
-                await fetchUserProfile();
-              }
-            } catch (err) {
-              console.error('Sync error:', err);
-            }
-          } else {
-            // No sync needed, just fetch profile
-            await fetchUserProfile();
-          }
+        if (!auth.currentUser) return;
+        await auth.currentUser.reload();
+        if (auth.currentUser.emailVerified && !user?.isEmailVerified) {
+          await auth.currentUser.getIdToken(true);
+          await ApiService.post(buildApiUrl('/auth/verify-email'), {});
+          await fetchUserProfile(); // refresh the "Verified" badge
         }
       } catch (err) {
-        console.error('Error reloading Firebase user:', err);
-        // Still try to fetch profile even if reload fails
-        await fetchUserProfile();
+        console.error('Email verification sync failed:', err);
       }
     };
-    
-    reloadFirebaseUser();
-  }, [isAuthenticated, navigate, user]);
+
+    init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // run once on mount; depending on `user` re-runs it on every context update
 
   const fetchUserProfile = async () => {
     try {
