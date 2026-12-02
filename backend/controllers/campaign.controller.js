@@ -1205,7 +1205,7 @@ const trackCampaignView = async (req, res) => {
          (user_id = ? AND user_id IS NOT NULL) 
          OR (ip_address = ? AND user_id IS NULL)
        )
-       AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
+       AND viewed_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
        LIMIT 1`,
       {
         replacements: [campaignId, userId, ipAddress],
@@ -1219,7 +1219,7 @@ const trackCampaignView = async (req, res) => {
 
     // Insert new view
     await db.sequelize.query(
-      'INSERT INTO campaign_views (campaign_id, user_id, ip_address, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())',
+      'INSERT INTO campaign_views (campaign_id, user_id, ip_address) VALUES (?, ?, ?)',
       { replacements: [campaignId, userId, ipAddress], type: db.sequelize.QueryTypes.INSERT }
     );
 

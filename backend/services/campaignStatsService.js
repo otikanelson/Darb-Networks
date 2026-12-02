@@ -200,11 +200,11 @@ class CampaignStatsService {
       // Get views by day for last 30 days
       const viewsByDay = await db.sequelize.query(
         `SELECT 
-           DATE(created_at) as date,
+           DATE(viewed_at) as date,
            COUNT(*) as views
          FROM campaign_views 
-         WHERE campaign_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-         GROUP BY DATE(created_at)
+         WHERE campaign_id = ? AND viewed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+         GROUP BY DATE(viewed_at)
          ORDER BY date ASC`,
         {
           replacements: [campaignId],
@@ -233,12 +233,12 @@ class CampaignStatsService {
         `SELECT 
            u.fullName,
            i.amount,
-           i.confirmed_at as date,
+           i.payment_confirmed_at as date,
            u.isVerified
          FROM investments i
          JOIN users u ON i.investor_id = u.id
          WHERE i.campaign_id = ? AND i.payment_status = 'completed'
-         ORDER BY i.confirmed_at DESC
+         ORDER BY i.payment_confirmed_at DESC
          LIMIT 10`,
         {
           replacements: [campaignId],
