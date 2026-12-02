@@ -175,6 +175,11 @@ const Profile = () => {
         userType: userData.userType || '',
       });
 
+      // Update the global auth context with fresh data
+      if (updateUserContext) {
+        updateUserContext(userData);
+      }
+
       // Set image preview if available
       if (userData.profileImageUrl) {
         const imageUrl = buildImageUrl(userData.profileImageUrl);

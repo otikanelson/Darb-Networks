@@ -374,7 +374,7 @@ const Dashboard = () => {
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50">
-      <UnifiedNavbar variant="dashboard" />
+      <UnifiedNavbar variant="campaigns" />
 
       {/* ── Hero banner ── */}
       <div className="relative overflow-hidden bg-gray-900 h-48 sm:h-56 md:h-64">
