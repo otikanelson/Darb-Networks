@@ -243,7 +243,16 @@ class FirebaseAuthService {
       return false;
     } catch (error) {
       console.error('Token verification error:', error);
-      this.logout();
+
+      // Only logout on 401 (invalid token) or 403 (forbidden)
+      // Keep user signed in on 429 (rate limit), 5xx (server error), timeout, or network errors
+      const is401 = error.response?.status === 401;
+      const is403 = error.response?.status === 403;
+
+      if (is401 || is403) {
+        this.logout();
+      }
+
       return false;
     }
   }

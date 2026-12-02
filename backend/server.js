@@ -438,10 +438,10 @@ const dbReadyMiddleware = async (req, res, next) => {
 app.use(dbReadyMiddleware);
 
 // Configure rate limiters
-// General rate limiter: 100 requests per 15 minutes per IP
+// General rate limiter: 300 requests per 15 minutes per IP
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: 300,
   message: { success: false, message: 'Too many requests, please try again later' },
   standardHeaders: false,
   skip: (req) => {
@@ -449,6 +449,8 @@ const generalLimiter = rateLimit({
     if (process.env.NODE_ENV !== 'production') return true;
     // Don't rate limit webhook endpoints
     if (req.path.startsWith('/api/webhooks/')) return true;
+    // Don't rate limit GET requests to campaigns (read-only, safe to cache)
+    if (req.method === 'GET' && req.path.startsWith('/api/campaigns')) return true;
     return false;
   }
 });

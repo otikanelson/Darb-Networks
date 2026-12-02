@@ -278,13 +278,6 @@ const Navbars = ({
   }, []);
 
   // Debug: Log when user context changes
-  useEffect(() => {
-    console.log('Navbar: User context updated:', {
-      profileImageUrl: user?.profileImageUrl,
-      profileImageTimestamp: user?.profileImageTimestamp,
-      fullName: user?.fullName
-    });
-  }, [user?.profileImageUrl, user?.profileImageTimestamp]);
   
   // Close dropdowns when clicking outside
   useEffect(() => {

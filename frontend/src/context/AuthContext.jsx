@@ -1,44 +1,64 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import FirebaseAuthService from '../services/firebaseAuthService';
 import { auth } from '../config/firebaseConfig';
+import ApiService from '../services/apiService';
 import axios from 'axios';
 
 const AuthContext = createContext(null);
+
+// Module-level flag: track if we've already synced email verification for this session
+let emailSyncInProgress = false;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Sync email verification at most once per session
+  const syncEmailVerificationOnce = async (profile) => {
+    if (emailSyncInProgress || !auth.currentUser) return;
+    
+    // Check if we've already synced for this user in this session
+    const syncKey = `emailSyncDone:${auth.currentUser.uid}`;
+    if (sessionStorage.getItem(syncKey)) return;
+    
+    // Only sync if Firebase shows verified but DB doesn't
+    if (!auth.currentUser.emailVerified || profile?.isEmailVerified) return;
+    
+    emailSyncInProgress = true;
+    try {
+      await auth.currentUser.getIdToken(true);
+      await ApiService.post('/api/auth/verify-email', {});
+      sessionStorage.setItem(syncKey, 'true');
+      
+      // Update context to reflect verification
+      setUser(prev => prev ? { ...prev, isEmailVerified: true } : null);
+    } catch (err) {
+      // Don't log out on rate limit or server errors; just skip the sync
+      const is401 = err.response?.status === 401;
+      const is403 = err.response?.status === 403;
+      
+      if (is401 || is403) {
+        // Auth failed; will be handled by verifyToken
+        console.error('Email verification sync failed (auth error):', err);
+      } else {
+        // Rate limit, server error, timeout, etc. — just log and continue
+        console.debug('Email verification sync skipped (non-auth error):', err.message);
+      }
+    } finally {
+      emailSyncInProgress = false;
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = FirebaseAuthService.onAuthStateChanged(async (firebaseUser) => {
       try {
         if (firebaseUser) {
-          // Force refresh token so backend gets updated email/claims immediately
           await firebaseUser.getIdToken(true);
-          
-          // Reload Firebase user to get latest email verification status
           await firebaseUser.reload();
           
-          // User is logged in with Firebase, fetch profile from backend
           const profile = await FirebaseAuthService.verifyToken();
           
-          // If Firebase shows email verified but DB doesn't, sync it
-          if (firebaseUser.emailVerified && profile && !profile?.isEmailVerified) {
-            try {
-              console.log('🔄 Email verified in Firebase during auth state check, syncing to backend...');
-              await FirebaseAuthService.verifyEmail();
-              // Refetch profile to get the updated isEmailVerified from DB
-              const updatedProfile = await FirebaseAuthService.verifyToken();
-              if (updatedProfile) {
-                profile.isEmailVerified = updatedProfile.isEmailVerified;
-              }
-            } catch (syncErr) {
-              console.error('Failed to sync email verification on auth state change:', syncErr);
-            }
-          }
-          
-          // Read admin claim from Firebase ID token
           const idTokenResult = await auth.currentUser.getIdTokenResult();
           const isAdmin = idTokenResult.claims.admin === true;
           
@@ -50,8 +70,10 @@ export const AuthProvider = ({ children }) => {
           };
           
           setUser(userWithRole);
+          
+          // Attempt sync once per session
+          await syncEmailVerificationOnce(profile);
         } else {
-          // No Firebase user logged in
           setUser(null);
         }
       } catch (err) {
@@ -86,29 +108,9 @@ export const AuthProvider = ({ children }) => {
       setError(null);
       const loggedInUser = await FirebaseAuthService.login(credentials);
       
-      // Force refresh token so backend gets updated email/claims immediately
       await auth.currentUser.getIdToken(true);
-      
-      // Reload Firebase user to get latest email verification status
       await auth.currentUser.reload();
       
-      // If Firebase shows email verified but DB doesn't, sync it
-      if (auth.currentUser.emailVerified && !loggedInUser?.isEmailVerified) {
-        try {
-          console.log('🔄 Email verified in Firebase, syncing to backend...');
-          await FirebaseAuthService.verifyEmail();
-          // Refetch profile to get the updated isEmailVerified from DB
-          const updatedProfile = await FirebaseAuthService.verifyToken();
-          if (updatedProfile) {
-            loggedInUser.isEmailVerified = updatedProfile.isEmailVerified;
-            loggedInUser.emailVerified = auth.currentUser.emailVerified;
-          }
-        } catch (syncErr) {
-          console.error('Failed to sync email verification:', syncErr);
-        }
-      }
-      
-      // Read admin claim from Firebase ID token
       const idTokenResult = await auth.currentUser.getIdTokenResult();
       const isAdmin = idTokenResult.claims.admin === true;
       
@@ -120,6 +122,10 @@ export const AuthProvider = ({ children }) => {
       };
       
       setUser(userWithRole);
+      
+      // Attempt sync once per session
+      await syncEmailVerificationOnce(loggedInUser);
+      
       return userWithRole;
     } catch (err) {
       let errorMessage = 'Login failed';

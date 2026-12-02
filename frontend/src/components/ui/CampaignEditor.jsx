@@ -388,53 +388,15 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const [globalError, setGlobalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [emailVerified, setEmailVerified] = useState(null); // null = checking, true/false = result
+  const [emailVerified, setEmailVerified] = useState(null);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
 
-  // Check email verification on component mount and periodically
+  // Simply read the current state - no syncing in components
   useEffect(() => {
-    let syncInProgress = false;
-    let lastSyncTime = 0;
-    const MIN_SYNC_INTERVAL = 10000; // Don't sync more than once every 10 seconds
-
-    const checkEmailVerification = async () => {
-      if (auth.currentUser && !syncInProgress) {
-        try {
-          await auth.currentUser.reload();
-          
-          // If Firebase says verified but DB doesn't, sync it (but throttle it)
-          if (auth.currentUser.emailVerified && user && !user.isEmailVerified) {
-            const now = Date.now();
-            if (now - lastSyncTime > MIN_SYNC_INTERVAL) {
-              console.log('🔄 Detected Firebase verified, syncing to backend...');
-              syncInProgress = true;
-              try {
-                await updateUserContext({ syncEmailVerification: true });
-                lastSyncTime = Date.now();
-                console.log('✅ Email verification synced');
-              } catch (err) {
-                console.error('Sync error:', err);
-              } finally {
-                syncInProgress = false;
-              }
-            }
-          }
-          
-          setEmailVerified(auth.currentUser.emailVerified);
-          console.log('✅ Email verification check:', auth.currentUser.emailVerified);
-        } catch (err) {
-          console.error('Failed to reload user:', err);
-        }
-      }
-    };
-    
-    checkEmailVerification();
-    
-    // Check every 3 seconds, but only sync if 10+ seconds have passed since last sync
-    const interval = setInterval(checkEmailVerification, 3000);
-    
-    return () => clearInterval(interval);
-  }, [auth, user, updateUserContext]);
+    if (auth.currentUser) {
+      setEmailVerified(auth.currentUser.emailVerified);
+    }
+  }, [user?.isEmailVerified]);
 
   const [form, setForm] = useState({
     title: initialData.title || '',
@@ -523,20 +485,16 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
 
   const handleVerified = async () => {
     try {
-      console.log('🔄 Checking email verification status...');
       await auth.currentUser.reload();
-      console.log('📧 Current verification status:', auth.currentUser.emailVerified);
+      setEmailVerified(auth.currentUser.emailVerified);
       
       if (auth.currentUser.emailVerified) {
-        setEmailVerified(true);
-        console.log('✅ Email verified successfully!');
         toast.success('✅ Email verified! You can now submit campaigns.');
       } else {
-        console.log('⏳ Email not yet verified');
-        toast.error('⏳ Email not yet verified. Please check your inbox and click the verification link.');
+        toast.error('Email not yet verified. Please check your inbox.');
       }
     } catch (err) {
-      console.error('❌ Error checking verification:', err);
+      console.error('Error checking verification:', err);
       toast.error('Failed to check verification status');
     }
   };
@@ -624,16 +582,10 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   };
 
   const save = async (isDraft) => {
-    console.log('💾 ===== CAMPAIGN EDITOR SAVE START =====');
-    console.log('📝 Mode:', mode);
-    console.log('📝 Campaign ID:', campaignId);
-    console.log('📝 Is Draft:', isDraft);
-    
     if (!isDraft) {
       const all = {};
       [0, 1, 2, 8].forEach(i => Object.assign(all, validate(i)));
       if (Object.keys(all).length) {
-        console.log('❌ Validation errors:', all);
         setErrors(all);
         setGlobalError('Some required fields are missing. Please review all steps before submitting.');
         toast.error('Please fill in all required fields.');
@@ -647,15 +599,9 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     try {
       const p = payload(isDraft);
       
-      console.log('📦 Payload:', JSON.stringify(p, null, 2));
-      
       const url = mode === 'create' ? buildApiUrl('/campaigns') : buildApiUrl(`/campaigns/${campaignId}`);
-      console.log('🌐 Request URL:', url);
-      console.log('🌐 Request Method:', mode === 'create' ? 'POST' : 'PUT');
       
       const result = await ApiService[mode === 'create' ? 'post' : 'put'](url, p);
-      
-      console.log('📡 Response data:', JSON.stringify(result, null, 2));
       
       if (!result.success && !result.data?.id && !result.id) {
         console.log('❌ Request failed!');
@@ -667,7 +613,6 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       console.log('📸 Gallery files to upload:', galleryFiles.length);
       
       if (mainImageFile && cId) {
-        console.log('📸 Uploading main image...');
         try {
           await uploadImg(mainImageFile, cId, false);
         } catch (imgErr) {
@@ -683,7 +628,6 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       for (let i = 0; i < galleryFiles.length; i++) {
         const f = galleryFiles[i];
         if (cId) {
-          console.log(`📸 Uploading gallery image ${i + 1}/${galleryFiles.length}...`);
           try {
             await uploadImg(f, cId, true);
           } catch (imgErr) {
@@ -697,11 +641,9 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         }
       }
       
-      // Upload file documents
       for (let i = 0; i < documents.length; i++) {
         const doc = documents[i];
         if (doc.type === 'file' && doc.file && cId) {
-          console.log(`📄 Uploading document ${i + 1}/${documents.length}...`);
           try {
             await uploadDoc(doc.file, cId, i);
           } catch (docErr) {

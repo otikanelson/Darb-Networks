@@ -125,31 +125,7 @@ const Profile = () => {
     }
 
     const init = async () => {
-      // 1. Always load the profile first; never make it depend on the sync
       await fetchUserProfile();
-
-      // 2. Then, in the background, sync verification if Firebase is ahead of the DB
-      try {
-        const auth = getAuth();
-        if (!auth.currentUser) return;
-        await auth.currentUser.reload();
-        
-        // Sync email if changed in Firebase
-        if (auth.currentUser.email && user && auth.currentUser.email !== user.email) {
-          console.log('📧 Email changed in Firebase. Syncing from', user.email, 'to', auth.currentUser.email);
-          await FirebaseAuthService.syncEmailChange();
-          await fetchUserProfile(); // refresh with new email
-        }
-        
-        // Sync email verification status if Firebase is ahead of the DB
-        if (auth.currentUser.emailVerified && !user?.isEmailVerified) {
-          await auth.currentUser.getIdToken(true);
-          await ApiService.post(buildApiUrl('/auth/verify-email'), {});
-          await fetchUserProfile(); // refresh the "Verified" badge
-        }
-      } catch (err) {
-        console.error('Profile sync failed:', err);
-      }
     };
 
     init();
@@ -180,7 +156,6 @@ const Profile = () => {
         updateUserContext(userData);
       }
 
-      // Set image preview if available
       if (userData.profileImageUrl) {
         const imageUrl = buildImageUrl(userData.profileImageUrl);
         setImagePreview(imageUrl);
