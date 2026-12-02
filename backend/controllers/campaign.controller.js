@@ -1176,7 +1176,7 @@ const toggleFavorite = async (req, res) => {
   }
 };
 
-// Track view count
+// Track view count - optional auth, de-duplicated per 24 hours
 const trackCampaignView = async (req, res) => {
   try {
     const { campaignId } = req.params;
@@ -1184,7 +1184,7 @@ const trackCampaignView = async (req, res) => {
     const ipAddress = req.ip || req.headers['x-forwarded-for'] || '0.0.0.0';
 
     const [campaign] = await db.sequelize.query(
-      'SELECT id FROM campaigns WHERE id = ?',
+      'SELECT founder_id FROM campaigns WHERE id = ?',
       { replacements: [campaignId], type: db.sequelize.QueryTypes.SELECT }
     );
 
@@ -1192,11 +1192,38 @@ const trackCampaignView = async (req, res) => {
       return res.status(404).send({ success: false, message: 'Campaign not found' });
     }
 
+    // Don't count the campaign owner's own views
+    if (userId && userId === campaign.founder_id) {
+      return res.status(200).send({ success: true, message: 'View not tracked (campaign owner)' });
+    }
+
+    // Check for duplicate views (at most one per user/IP per campaign per 24 hours)
+    const [recentView] = await db.sequelize.query(
+      `SELECT id FROM campaign_views 
+       WHERE campaign_id = ? 
+       AND (
+         (user_id = ? AND user_id IS NOT NULL) 
+         OR (ip_address = ? AND user_id IS NULL)
+       )
+       AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
+       LIMIT 1`,
+      {
+        replacements: [campaignId, userId, ipAddress],
+        type: db.sequelize.QueryTypes.SELECT
+      }
+    );
+
+    if (recentView) {
+      return res.status(200).send({ success: true, message: 'View already tracked today' });
+    }
+
+    // Insert new view
     await db.sequelize.query(
-      'INSERT INTO campaign_views (campaign_id, user_id, ip_address) VALUES (?, ?, ?)',
+      'INSERT INTO campaign_views (campaign_id, user_id, ip_address, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())',
       { replacements: [campaignId, userId, ipAddress], type: db.sequelize.QueryTypes.INSERT }
     );
 
+    // Only increment view_count when a new view is inserted
     await db.sequelize.query(
       'UPDATE campaigns SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ?',
       { replacements: [campaignId], type: db.sequelize.QueryTypes.UPDATE }

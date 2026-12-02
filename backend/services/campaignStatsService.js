@@ -102,7 +102,7 @@ class CampaignStatsService {
   static async recalculateAllCampaignStats() {
     try {
       console.log('🔄 Recalculating all campaign statistics...');
-      
+
       const campaigns = await db.sequelize.query(
         'SELECT id FROM campaigns',
         { type: db.sequelize.QueryTypes.SELECT }
@@ -114,7 +114,7 @@ class CampaignStatsService {
 
       console.log(`✅ Recalculated stats for ${campaigns.length} campaigns`);
       return { success: true, campaignsUpdated: campaigns.length };
-      
+
     } catch (error) {
       console.error('❌ Error recalculating all campaign stats:', error);
       throw error;
@@ -152,6 +152,118 @@ class CampaignStatsService {
       };
     } catch (error) {
       console.error('❌ Error getting campaign stats:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Get detailed campaign analytics with views chart and recent investors
+   */
+  static async getCampaignAnalytics(campaignId) {
+    try {
+      // Get basic campaign stats
+      const [campaign] = await db.sequelize.query(
+        `SELECT 
+           view_count as totalViews,
+           favorite_count as favorites,
+           investor_count as investorCount,
+           current_amount as amountRaised,
+           target_amount as targetAmount
+         FROM campaigns 
+         WHERE id = ?`,
+        {
+          replacements: [campaignId],
+          type: db.sequelize.QueryTypes.SELECT
+        }
+      );
+
+      if (!campaign) {
+        return null;
+      }
+
+      // Calculate unique viewers (from campaign_views table if it exists)
+      const [viewStats] = await db.sequelize.query(
+        `SELECT COUNT(DISTINCT user_id) as uniqueViewers
+         FROM campaign_views 
+         WHERE campaign_id = ?`,
+        {
+          replacements: [campaignId],
+          type: db.sequelize.QueryTypes.SELECT
+        }
+      ).catch(() => [{ uniqueViewers: campaign.totalViews }]);
+
+      // Calculate conversion rate
+      const conversionRate = campaign.totalViews > 0
+        ? Math.round((campaign.investorCount / campaign.totalViews) * 100 * 100) / 100
+        : 0;
+
+      // Get views by day for last 30 days
+      const viewsByDay = await db.sequelize.query(
+        `SELECT 
+           DATE(created_at) as date,
+           COUNT(*) as views
+         FROM campaign_views 
+         WHERE campaign_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+         GROUP BY DATE(created_at)
+         ORDER BY date ASC`,
+        {
+          replacements: [campaignId],
+          type: db.sequelize.QueryTypes.SELECT
+        }
+      ).catch(() => []);
+
+      // Fill missing days with 0 views
+      const last30Days = [];
+      for (let i = 29; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        const dateStr = date.toISOString().split('T')[0];
+        const dayData = viewsByDay.find(d => {
+          const dDate = new Date(d.date).toISOString().split('T')[0];
+          return dDate === dateStr;
+        });
+        last30Days.push({
+          date: dateStr,
+          views: dayData?.views || 0
+        });
+      }
+
+      // Get recent investors (last 10 completed investments)
+      const recentInvestors = await db.sequelize.query(
+        `SELECT 
+           u.fullName,
+           i.amount,
+           i.confirmed_at as date,
+           u.isVerified
+         FROM investments i
+         JOIN users u ON i.investor_id = u.id
+         WHERE i.campaign_id = ? AND i.payment_status = 'completed'
+         ORDER BY i.confirmed_at DESC
+         LIMIT 10`,
+        {
+          replacements: [campaignId],
+          type: db.sequelize.QueryTypes.SELECT
+        }
+      ).catch(() => []);
+
+      return {
+        totalViews: campaign.totalViews,
+        uniqueViewers: viewStats.uniqueViewers || campaign.totalViews,
+        favorites: campaign.favorites,
+        investorCount: campaign.investorCount,
+        amountRaised: campaign.amountRaised,
+        targetAmount: campaign.targetAmount,
+        conversionRate,
+        viewsByDay: last30Days,
+        recentInvestors: recentInvestors.map(inv => ({
+          fullName: inv.fullName,
+          amount: inv.amount,
+          date: inv.date,
+          isVerified: inv.isVerified || false
+        }))
+      };
+    } catch (error) {
+      console.error('❌ Error getting campaign analytics:', error);
       return null;
     }
   }

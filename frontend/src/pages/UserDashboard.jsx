@@ -1,19 +1,24 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
-import { buildApiUrl } from "../config/apiUrl";
+import { buildApiUrl, buildImageUrl } from "../config/apiUrl";
 import CampaignCard from "../components/ui/CampaignCard";
 import CampaignService from "../services/CampaignService";
 import ApiService from "../services/apiService";
 import toast from "react-hot-toast";
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from "chart.js";
+import { Line } from "react-chartjs-2";
 import {
   Eye, Heart, PenLine, DollarSign, Bookmark, Plus, FileText,
   Clock, AlertTriangle, RefreshCw, CheckCircle, XCircle,
-  Edit, Trash2, Sparkles, TrendingUp, LayoutGrid,
+  Edit, Trash2, Sparkles, TrendingUp, LayoutGrid, Copy, ExternalLink,
+  Users, Target, Calendar, AlertCircle, ChevronDown,
 } from "lucide-react";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -27,8 +32,8 @@ const StatusBadge = ({ status }) => {
   const s = STATUS_STYLES[status] || STATUS_STYLES.draft;
   const Icon = s.icon;
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1   text-xs font-semibold ${s.bg}`}>
-      <span className={`w-1.5 h-1.5   ${s.dot}`} />
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold ${s.bg}`}>
+      <span className={`w-1.5 h-1.5 ${s.dot}`} />
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   );
@@ -51,51 +56,114 @@ const AnimCount = ({ value }) => {
   return <span>{display}</span>;
 };
 
+// Format currency
+const formatCurrency = (amount) => {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0 }).format(amount);
+};
+
+// Format percentage
+const formatPercent = (value) => {
+  return `${(value || 0).toFixed(1)}%`;
+};
+
 const MyCampaigns = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuth();
 
+  const isFounder = user?.userType?.toLowerCase() === "founder";
+  const isInvestor = user?.userType?.toLowerCase() === "investor";
+
+  // ── FOUNDER STATE ──
+  const [founderCampaigns, setFounderCampaigns] = useState([]);
+  const [selectedCampaignId, setSelectedCampaignId] = useState(null);
+  const [campaignAnalytics, setCampaignAnalytics] = useState(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+
+  // ── INVESTOR STATE ──
   const [campaignData, setCampaignData] = useState({
     viewed: [], favorites: [],
-    created: { drafts: [], submitted: [], approved: [], rejected: [], all: [] },
     funded: [],
   });
   const [activeTab, setActiveTab] = useState("viewed");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const isFounder = user?.userType?.toLowerCase() === "founder";
-  const isInvestor = user?.userType?.toLowerCase() === "investor";
-
+  // ── REDIRECT if not authenticated ──
   useEffect(() => {
     if (!isAuthenticated()) navigate("/login", { state: { from: "/my-campaigns" } });
   }, [isAuthenticated, navigate]);
 
+  // ── REDIRECT if not founder or investor ──
   useEffect(() => {
-    if (location.state?.tab) { setActiveTab(location.state.tab); window.history.replaceState({}, document.title); }
-    else if (isFounder) setActiveTab("created");
-    else if (isInvestor) setActiveTab("funded");
-  }, [location, user]);
-
-  useEffect(() => {
-    if (isAuthenticated() && user) loadAll();
-  }, [user, isAuthenticated]);
-
-  useEffect(() => {
-    if (location.state?.refresh && isAuthenticated()) {
-      window.history.replaceState({}, document.title);
-      loadAll(true);
+    if (isAuthenticated() && user && !isFounder && !isInvestor) {
+      navigate("/dashboard");
     }
-  }, [location.state?.refresh]);
+  }, [user, isAuthenticated, isFounder, isInvestor, navigate]);
 
-  const loadAll = async (force = false) => {
+  // ── LOAD DATA ──
+  useEffect(() => {
+    if (!isAuthenticated() || !user) return;
+
+    if (isFounder) {
+      loadFounderCampaigns();
+    } else if (isInvestor) {
+      loadInvestorData();
+    }
+  }, [user, isAuthenticated, isFounder, isInvestor]);
+
+  // ── LOAD FOUNDER CAMPAIGNS ──
+  const loadFounderCampaigns = async () => {
+    try {
+      setLoading(true);
+      const data = await CampaignService.getCreatedCampaigns();
+      const all = data.all || [];
+      setFounderCampaigns(all);
+
+      // Auto-select first campaign if available
+      if (all.length > 0 && !selectedCampaignId) {
+        const firstId = all[0].id;
+        setSelectedCampaignId(firstId);
+        loadCampaignAnalytics(firstId);
+      }
+    } catch (error) {
+      console.error("Error loading founder campaigns:", error);
+      toast.error("Failed to load campaigns");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ── LOAD CAMPAIGN ANALYTICS ──
+  const loadCampaignAnalytics = async (campaignId) => {
+    if (!campaignId) return;
+    try {
+      setLoadingAnalytics(true);
+      const response = await ApiService.get(`/api/campaigns/${campaignId}/analytics`);
+      setCampaignAnalytics(response);
+    } catch (error) {
+      console.error("Error loading campaign analytics:", error);
+      setCampaignAnalytics(null);
+    } finally {
+      setLoadingAnalytics(false);
+    }
+  };
+
+  // ── HANDLE CAMPAIGN SELECTION ──
+  const handleSelectCampaign = (campaignId) => {
+    setSelectedCampaignId(campaignId);
+    loadCampaignAnalytics(campaignId);
+  };
+
+  // ── LOAD INVESTOR DATA ──
+  const loadInvestorData = async (force = false) => {
     try {
       setLoading(true);
       if (force) setRefreshing(true);
       const data = await CampaignService.getAllMyCampaignsData(user);
       setCampaignData(data);
-    } catch {
+    } catch (error) {
+      console.error("Error loading investor data:", error);
       toast.error("Some data could not be loaded. Please refresh.");
     } finally {
       setLoading(false);
@@ -103,6 +171,19 @@ const MyCampaigns = () => {
     }
   };
 
+  // ── REFRESH ──
+  const handleRefresh = async () => {
+    if (isFounder) {
+      await loadFounderCampaigns();
+      if (selectedCampaignId) {
+        await loadCampaignAnalytics(selectedCampaignId);
+      }
+    } else {
+      await loadInvestorData(true);
+    }
+  };
+
+  // ── DELETE CAMPAIGN ──
   const handleDelete = async (id, title) => {
     if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
     try {
@@ -111,45 +192,445 @@ const MyCampaigns = () => {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) { loadAll(true); toast.success("Campaign deleted"); }
-      else { const r = await res.json(); toast.error(r.message || "Delete failed"); }
-    } catch { toast.error("Delete failed"); }
+      if (res.ok) {
+        await loadFounderCampaigns();
+        toast.success("Campaign deleted");
+      } else {
+        const r = await res.json();
+        toast.error(r.message || "Delete failed");
+      }
+    } catch (error) {
+      console.error("Delete error:", error);
+      toast.error("Delete failed");
+    }
   };
 
+  // ── FAVORITE TOGGLE (INVESTOR) ──
   const handleFavoriteToggle = async (campaignId) => {
     try {
-      const result = await CampaignService.toggleFavoriteCampaign(campaignId, user.id);
-      const updated = await CampaignService.getFavoriteCampaigns(user.id);
+      const result = await CampaignService.toggleFavoriteCampaign(campaignId);
+      const updated = await CampaignService.getFavoriteCampaigns();
       setCampaignData(p => ({ ...p, favorites: updated }));
       return result;
-    } catch { return false; }
+    } catch (error) {
+      console.error("Favorite toggle error:", error);
+      return false;
+    }
   };
 
-  // ── tabs ──────────────────────────────────────────────────────────────────
+  // ── COPY LINK ──
+  const handleCopyLink = (campaignId) => {
+    const link = `${window.location.origin}/campaign/${campaignId}`;
+    navigator.clipboard.writeText(link);
+    toast.success("Link copied to clipboard");
+  };
+
+  if (!isAuthenticated()) return null;
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // ░░░░░░░░░░░░░░░░░ FOUNDER VIEW ░░░░░░░░░░░░░░░░░
+  // ══════════════════════════════════════════════════════════════════════════════
+
+  if (isFounder) {
+    const selectedCampaign = founderCampaigns.find(c => c.id === selectedCampaignId);
+
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <UnifiedNavbar variant="campaigns" />
+
+        {/* ── Hero banner ── */}
+        <div className="relative overflow-hidden bg-gray-900 h-40 md:h-52">
+          <div className="absolute inset-0 bg-gradient-to-r from-gray-900 via-gray-900/85 to-primary-900/60" />
+          <motion.div
+            animate={{ y: [0, -12, 0], opacity: [0.12, 0.22, 0.12] }}
+            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute top-6 right-24 w-56 h-56 bg-primary-500 blur-3xl pointer-events-none"
+          />
+          <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 h-full flex items-center justify-between">
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.55 }}>
+              <div className="flex items-center gap-2 mb-2">
+                <Sparkles className="h-4 w-4 text-primary-400" />
+                <span className="text-primary-400 text-xs font-semibold uppercase tracking-widest">Founder Hub</span>
+              </div>
+              <h1 className="text-2xl md:text-3xl font-bold text-white">My Campaigns</h1>
+            </motion.div>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs md:text-sm font-medium border border-white/20 transition-all disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 md:h-4 md:w-4 ${refreshing ? "animate-spin" : ""}`} />
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {loading ? (
+            <div className="flex justify-center py-24">
+              <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-600 border-t-transparent" />
+            </div>
+          ) : founderCampaigns.length === 0 ? (
+            // Empty state
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="bg-white rounded-2xl border border-gray-100 shadow-sm p-16 text-center"
+            >
+              <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
+                <PenLine className="h-8 w-8 text-gray-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">No campaigns yet</h3>
+              <p className="text-sm text-gray-500 max-w-sm mx-auto mb-6">
+                Start creating your first campaign to raise funds.
+              </p>
+              <button
+                onClick={() => navigate("/pages/CreateCampaign")}
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-all hover:scale-105"
+              >
+                <Plus className="h-4 w-4" />
+                Create Campaign
+              </button>
+            </motion.div>
+          ) : (
+            <>
+              {/* Campaign dropdown selector */}
+              {founderCampaigns.length > 1 && (
+                <div className="mb-8">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Select Campaign</label>
+                  <div className="relative">
+                    <select
+                      value={selectedCampaignId || ""}
+                      onChange={(e) => handleSelectCampaign(e.target.value)}
+                      className="w-full md:w-80 px-4 py-2.5 border border-gray-300 rounded-lg bg-white text-gray-900 font-medium appearance-none cursor-pointer hover:border-gray-400 transition-colors"
+                    >
+                      <option value="">Choose a campaign...</option>
+                      {founderCampaigns.map((campaign) => (
+                        <option key={campaign.id} value={campaign.id}>
+                          {campaign.title} ({campaign.status})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="absolute right-3 top-3 h-5 w-5 text-gray-400 pointer-events-none" />
+                  </div>
+                </div>
+              )}
+
+              {selectedCampaign ? (
+                <motion.div
+                  key={selectedCampaign.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {/* ──────────────────────────────────────────────────────────────────
+                      CAMPAIGN HEADER
+                      ────────────────────────────────────────────────────────────────── */}
+                  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-8">
+                    <div className="relative h-72 md:h-96 overflow-hidden">
+                      {selectedCampaign.main_image_url ? (
+                        <img
+                          src={buildImageUrl(selectedCampaign.main_image_url)}
+                          alt={selectedCampaign.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center">
+                          <FileText className="h-12 w-12 text-gray-400" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+
+                      {/* Status badge */}
+                      <div className="absolute top-4 left-4 z-10">
+                        <StatusBadge status={selectedCampaign.status} />
+                      </div>
+
+                      {/* Campaign info overlay */}
+                      <div className="absolute bottom-6 left-6 right-6 z-10">
+                        <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{selectedCampaign.title}</h1>
+                        {selectedCampaign.admin_comments && selectedCampaign.status === "rejected" && (
+                          <div className="bg-red-500/90 backdrop-blur-sm rounded-lg px-4 py-3 mb-3 max-w-2xl">
+                            <div className="flex gap-3">
+                              <AlertCircle className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
+                              <div>
+                                <p className="font-semibold text-white text-sm">Admin Feedback</p>
+                                <p className="text-red-50 text-sm mt-1">{selectedCampaign.admin_comments}</p>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Action buttons */}
+                    <div className="px-6 py-4 border-t border-gray-100 flex flex-wrap gap-3">
+                      <button
+                        onClick={() => navigate(`/campaign/${selectedCampaign.id}`)}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        View Public Page
+                      </button>
+                      <button
+                        onClick={() => handleCopyLink(selectedCampaign.id)}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-900 text-sm font-medium transition-colors"
+                      >
+                        <Copy className="h-4 w-4" />
+                        Copy Link
+                      </button>
+                      {["draft", "rejected"].includes(selectedCampaign.status) && (
+                        <button
+                          onClick={() => navigate(`/edit-campaign/${selectedCampaign.id}`)}
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition-colors"
+                        >
+                          <Edit className="h-4 w-4" />
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* ──────────────────────────────────────────────────────────────────
+                      FUNDING SECTION
+                      ────────────────────────────────────────────────────────────────── */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    {/* Funding progress */}
+                    <div className="md:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-lg font-semibold text-gray-900">Funding Progress</h3>
+                        <DollarSign className="h-5 w-5 text-primary-600" />
+                      </div>
+                      {loadingAnalytics ? (
+                        <div className="h-32 flex items-center justify-center">
+                          <div className="animate-spin rounded-full h-8 w-8 border-4 border-primary-600 border-t-transparent" />
+                        </div>
+                      ) : (
+                        <>
+                          <div className="mb-4">
+                            <div className="flex items-baseline justify-between mb-2">
+                              <span className="text-2xl font-bold text-gray-900">
+                                {formatCurrency(campaignAnalytics?.amountRaised || 0)}
+                              </span>
+                              <span className="text-sm text-gray-500">
+                                of {formatCurrency(selectedCampaign.target_amount || 0)}
+                              </span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                              <div
+                                className="bg-gradient-to-r from-primary-500 to-primary-600 h-full transition-all duration-500"
+                                style={{
+                                  width: `${Math.min(
+                                    ((campaignAnalytics?.amountRaised || 0) / (selectedCampaign.target_amount || 1)) * 100,
+                                    100
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                            <p className="text-xs text-gray-500 mt-2">
+                              {Math.round(
+                                ((campaignAnalytics?.amountRaised || 0) / (selectedCampaign.target_amount || 1)) * 100
+                              )}% funded
+                            </p>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Key metrics */}
+                    <div className="space-y-4">
+                      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                        <p className="text-xs text-gray-500 font-medium mb-1">Investors</p>
+                        <p className="text-2xl font-bold text-gray-900">
+                          {loadingAnalytics ? "—" : campaignAnalytics?.investorCount || 0}
+                        </p>
+                      </div>
+                      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                        <p className="text-xs text-gray-500 font-medium mb-1">Min Investment</p>
+                        <p className="text-sm font-semibold text-gray-900">
+                          {formatCurrency(selectedCampaign.minimum_investment || 0)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ──────────────────────────────────────────────────────────────────
+                      ENGAGEMENT METRICS
+                      ────────────────────────────────────────────────────────────────── */}
+                  {campaignAnalytics && (
+                    <>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                          <p className="text-xs text-gray-500 font-medium mb-2">Total Views</p>
+                          <p className="text-3xl font-bold text-gray-900">
+                            <AnimCount value={campaignAnalytics.totalViews} />
+                          </p>
+                        </div>
+                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                          <p className="text-xs text-gray-500 font-medium mb-2">Unique Viewers</p>
+                          <p className="text-3xl font-bold text-gray-900">
+                            <AnimCount value={campaignAnalytics.uniqueViewers} />
+                          </p>
+                        </div>
+                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                          <p className="text-xs text-gray-500 font-medium mb-2">Saves</p>
+                          <p className="text-3xl font-bold text-gray-900">
+                            <AnimCount value={campaignAnalytics.favorites} />
+                          </p>
+                        </div>
+                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                          <p className="text-xs text-gray-500 font-medium mb-2">Conversion Rate</p>
+                          <p className="text-3xl font-bold text-primary-600">
+                            {formatPercent(campaignAnalytics.conversionRate)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* ──────────────────────────────────────────────────────────────────
+                          VIEWS CHART (Last 30 days)
+                          ────────────────────────────────────────────────────────────────── */}
+                      {campaignAnalytics.viewsByDay && campaignAnalytics.viewsByDay.length > 0 && (
+                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
+                          <h3 className="text-lg font-semibold text-gray-900 mb-6">Views Over Time (Last 30 Days)</h3>
+                          <div className="h-80">
+                            <Line
+                              data={{
+                                labels: campaignAnalytics.viewsByDay.map(d => d.date),
+                                datasets: [
+                                  {
+                                    label: "Views",
+                                    data: campaignAnalytics.viewsByDay.map(d => d.views),
+                                    borderColor: "#3b82f6",
+                                    backgroundColor: "rgba(59, 130, 246, 0.1)",
+                                    borderWidth: 3,
+                                    pointBackgroundColor: "#3b82f6",
+                                    pointBorderColor: "#fff",
+                                    pointBorderWidth: 2,
+                                    pointRadius: 4,
+                                    pointHoverRadius: 6,
+                                    tension: 0.4,
+                                  },
+                                ]
+                              }}
+                              options={{
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                  legend: {
+                                    display: false,
+                                  },
+                                  tooltip: {
+                                    backgroundColor: "rgba(31, 41, 55, 0.95)",
+                                    borderColor: "#374151",
+                                    borderWidth: 1,
+                                    padding: 12,
+                                    titleColor: "#fff",
+                                    bodyColor: "#fff",
+                                    borderRadius: 8,
+                                  },
+                                },
+                                scales: {
+                                  x: {
+                                    grid: {
+                                      color: "rgba(229, 231, 235, 0.5)",
+                                      drawBorder: false,
+                                    },
+                                    ticks: {
+                                      color: "#9ca3af",
+                                      font: { size: 12 },
+                                    },
+                                  },
+                                  y: {
+                                    grid: {
+                                      color: "rgba(229, 231, 235, 0.5)",
+                                      drawBorder: false,
+                                    },
+                                    ticks: {
+                                      color: "#9ca3af",
+                                      font: { size: 12 },
+                                    },
+                                    beginAtZero: true,
+                                  },
+                                },
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* ──────────────────────────────────────────────────────────────────
+                          RECENT INVESTORS
+                          ────────────────────────────────────────────────────────────────── */}
+                      {campaignAnalytics.recentInvestors && campaignAnalytics.recentInvestors.length > 0 && (
+                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
+                          <h3 className="text-lg font-semibold text-gray-900 mb-6">Recent Investors</h3>
+                          <div className="space-y-3">
+                            {campaignAnalytics.recentInvestors.map((investor, idx) => (
+                              <div key={idx} className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-10 h-10 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center">
+                                    <Users className="h-5 w-5 text-white" />
+                                  </div>
+                                  <div>
+                                    <p className="font-medium text-gray-900 flex items-center gap-2">
+                                      {investor.fullName}
+                                      {investor.isVerified && <CheckCircle className="h-4 w-4 text-green-500" />}
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      {new Date(investor.date).toLocaleDateString()}
+                                    </p>
+                                  </div>
+                                </div>
+                                <p className="font-semibold text-gray-900">{formatCurrency(investor.amount)}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {/* Start another campaign link */}
+                  {founderCampaigns.length > 0 && (
+                    <div className="text-center py-6 border-t border-gray-100">
+                      <button
+                        onClick={() => navigate("/pages/CreateCampaign")}
+                        className="text-primary-600 hover:text-primary-700 font-medium text-sm transition-colors"
+                      >
+                        Start another campaign →
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              ) : founderCampaigns.length > 0 ? (
+                <div className="text-center py-24 text-gray-500">
+                  <p>Select a campaign from the dropdown above</p>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <Footer />
+      </div>
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  // ░░░░░░░░░░░░░░░░░ INVESTOR VIEW (unchanged) ░░░░░░░░░░░░░░░░░
+  // ══════════════════════════════════════════════════════════════════════════════
+
   const TABS = [
     { id: "viewed", label: "Recently Viewed", icon: Eye, count: campaignData.viewed?.length },
     { id: "favorites", label: "Favorites", icon: Heart, count: campaignData.favorites?.length },
-    ...(isFounder ? [
-      { id: "created", label: "All Campaigns", icon: LayoutGrid, count: campaignData.created?.all?.length },
-      { id: "drafts", label: "Drafts", icon: FileText, count: campaignData.created?.drafts?.length },
-      { id: "submitted", label: "Under Review", icon: Clock, count: campaignData.created?.submitted?.length },
-      { id: "approved", label: "Published", icon: CheckCircle, count: campaignData.created?.approved?.length },
-      { id: "rejected", label: "Rejected", icon: XCircle, count: campaignData.created?.rejected?.length },
-    ] : []),
-    ...(isInvestor ? [
-      { id: "funded", label: "Funded", icon: DollarSign, count: campaignData.funded?.length },
-    ] : []),
+    { id: "funded", label: "Funded", icon: DollarSign, count: campaignData.funded?.length },
   ];
 
   const getActiveCampaigns = () => {
     switch (activeTab) {
       case "viewed": return campaignData.viewed;
       case "favorites": return campaignData.favorites;
-      case "created": return campaignData.created?.all || [];
-      case "drafts": return campaignData.created?.drafts || [];
-      case "submitted": return campaignData.created?.submitted || [];
-      case "approved": return campaignData.created?.approved || [];
-      case "rejected": return campaignData.created?.rejected || [];
       case "funded": return campaignData.funded;
       default: return [];
     }
@@ -158,85 +639,62 @@ const MyCampaigns = () => {
   const EMPTY = {
     viewed: { icon: Eye, title: "No viewed campaigns yet", msg: "Browse campaigns to keep track of ones you've seen.", cta: "Browse Campaigns", to: "/dashboard" },
     favorites: { icon: Bookmark, title: "No favourites yet", msg: "Save campaigns you're interested in for later.", cta: "Browse Campaigns", to: "/dashboard" },
-    created: { icon: PenLine, title: "No campaigns yet", msg: "Start creating your first campaign to raise funds.", cta: "Create Campaign", to: "/pages/CreateCampaign" },
-    drafts: { icon: FileText, title: "No drafts", msg: "Your saved drafts will appear here.", cta: "Create Campaign", to: "/pages/CreateCampaign" },
-    submitted: { icon: Clock, title: "Nothing under review", msg: "Campaigns you've submitted for approval will appear here.", cta: null },
-    approved: { icon: CheckCircle, title: "No published campaigns", msg: "Your approved campaigns will appear here.", cta: null },
-    rejected: { icon: XCircle, title: "No rejected campaigns", msg: "Rejected campaigns with admin feedback will appear here.", cta: null },
     funded: { icon: DollarSign, title: "No funded campaigns yet", msg: "Invest in campaigns you believe in.", cta: "Find Campaigns", to: "/dashboard" },
   };
 
-  const stats = isFounder
-    ? [
-      { label: "Total", value: campaignData.created?.all?.length || 0, color: "text-gray-900" },
-      { label: "Under Review", value: campaignData.created?.submitted?.length || 0, color: "text-amber-600" },
-      { label: "Published", value: campaignData.created?.approved?.length || 0, color: "text-primary-600" },
-      { label: "Drafts", value: campaignData.created?.drafts?.length || 0, color: "text-gray-500" },
-    ]
-    : [
-      { label: "Viewed", value: campaignData.viewed?.length || 0, color: "text-blue-600" },
-      { label: "Favourites", value: campaignData.favorites?.length || 0, color: "text-red-500" },
-      { label: "Funded", value: campaignData.funded?.length || 0, color: "text-primary-600" },
-      { label: "Portfolio", value: "—", color: "text-gray-400" },
-    ];
+  const stats = [
+    { label: "Viewed", value: campaignData.viewed?.length || 0, color: "text-blue-600" },
+    { label: "Favourites", value: campaignData.favorites?.length || 0, color: "text-red-500" },
+    { label: "Funded", value: campaignData.funded?.length || 0, color: "text-primary-600" },
+    { label: "Portfolio", value: "—", color: "text-gray-400" },
+  ];
 
   const campaigns = getActiveCampaigns();
   const empty = EMPTY[activeTab] || EMPTY.viewed;
-
-  if (!isAuthenticated()) return null;
 
   return (
     <div className="min-h-screen bg-gray-50">
       <UnifiedNavbar variant="campaigns" />
 
       {/* ── Hero banner ── */}
-      <div className="relative overflow-hidden bg-gray-900 h-52">
+      <div className="relative overflow-hidden bg-gray-900 h-40 md:h-52">
         <div className="absolute inset-0 bg-gradient-to-r from-gray-900 via-gray-900/85 to-primary-900/60" />
         <motion.div
           animate={{ y: [0, -12, 0], opacity: [0.12, 0.22, 0.12] }}
           transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-6 right-24 w-56 h-56 bg-primary-500   blur-3xl pointer-events-none"
+          className="absolute top-6 right-24 w-56 h-56 bg-primary-500 blur-3xl pointer-events-none"
         />
         <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 h-full flex items-center justify-between">
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.55 }}>
             <div className="flex items-center gap-2 mb-2">
               <Sparkles className="h-4 w-4 text-primary-400" />
-              <span className="text-primary-400 text-xs font-semibold uppercase tracking-widest">
-                {isFounder ? "Founder Hub" : "Investor Hub"}
-              </span>
+              <span className="text-primary-400 text-xs font-semibold uppercase tracking-widest">Investor Hub</span>
             </div>
-            <h1 className="text-3xl font-bold text-white">My Campaigns</h1>
-            <p className="text-gray-400 text-sm mt-1">
-              {isFounder ? "Manage your campaigns and track their progress" : "Track your investment activity and saved campaigns"}
+            <h1 className="text-2xl md:text-3xl font-bold text-white">My Campaigns</h1>
+            <p className="text-gray-400 text-xs md:text-sm mt-1">
+              Track your investment activity and saved campaigns
             </p>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.55, delay: 0.1 }}
-            className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 w-full"
+          <button
+            onClick={() => loadInvestorData(true)}
+            disabled={refreshing}
+            className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs md:text-sm font-medium border border-white/20 transition-all disabled:opacity-50"
           >
-              <button onClick={() => loadAll(true)} disabled={refreshing}
-                className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs md:text-sm font-medium border border-white/20 transition-all disabled:opacity-50 w-full md:w-auto">
-                <RefreshCw className={`h-3.5 w-3.5 md:h-4 md:w-4 ${refreshing ? "animate-spin" : ""}`} />
-                {refreshing ? "Refreshing…" : "Refresh"}
-              </button>
-              {isFounder && (
-                <button onClick={() => navigate("/pages/CreateCampaign")}
-                  className="flex items-center justify-center gap-2 px-4 py-2 md:px-5 md:py-2.5 bg-primary-500 hover:bg-primary-400 text-white text-xs md:text-sm font-bold transition-all hover:scale-105 shadow-lg shadow-primary-900/30 w-full md:w-auto">
-                  <Plus className="h-3.5 w-3.5 md:h-4 md:w-4" /> New Campaign
-                </button>
-              )}
-          </motion.div>
+            <RefreshCw className={`h-3.5 w-3.5 md:h-4 md:w-4 ${refreshing ? "animate-spin" : ""}`} />
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
         </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-
         {/* ── Stat cards ── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {stats.map((s, i) => (
-            <motion.div key={s.label}
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+            <motion.div
+              key={s.label}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: i * 0.08 }}
               className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm"
             >
@@ -254,16 +712,19 @@ const MyCampaigns = () => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2   text-sm font-medium transition-all ${active
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all ${
+                  active
                     ? "bg-primary-600 text-white shadow-md shadow-primary-200"
                     : "bg-white text-gray-600 border border-gray-200 hover:border-primary-300 hover:text-primary-700"
-                  }`}
+                }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {tab.label}
                 {tab.count > 0 && (
-                  <span className={`text-xs px-1.5 py-0.5   font-semibold ${active ? "bg-white/25 text-white" : "bg-gray-100 text-gray-500"}`}>
+                  <span className={`text-xs px-1.5 py-0.5 font-semibold ${active ? "bg-white/25 text-white" : "bg-gray-100 text-gray-500"}`}>
                     {tab.count}
                   </span>
                 )}
@@ -275,57 +736,30 @@ const MyCampaigns = () => {
         {/* ── Content ── */}
         {loading ? (
           <div className="flex justify-center py-24">
-            <div className="animate-spin rounded-full  h-12 w-12 border-4 border-primary-600 border-t-transparent" />
+            <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-600 border-t-transparent" />
           </div>
         ) : campaigns.length > 0 ? (
           <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <AnimatePresence mode="popLayout">
               {campaigns.map((campaign, i) => (
-                <motion.div key={campaign.id} layout
-                  initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
+                <motion.div
+                  key={campaign.id}
+                  layout
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.3, delay: i * 0.05 }}
-                  className="relative group"
                 >
                   <CampaignCard campaign={campaign} onFavoriteToggle={handleFavoriteToggle} showActions />
-
-                  {/* Status badge */}
-                  {isFounder && campaign.status && (
-                    <div className="absolute top-3 left-3 z-10">
-                      <StatusBadge status={campaign.status} />
-                    </div>
-                  )}
-
-                  {/* Edit / delete actions */}
-                  {isFounder && ["draft", "rejected"].includes(campaign.status) && (
-                    <div className="absolute bottom-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                      <button onClick={e => { e.stopPropagation(); navigate(`/edit-campaign/${campaign.id}`); }}
-                        className="p-2 bg-blue-600 text-white   shadow-lg hover:bg-blue-700 transition-colors" title="Edit">
-                        <Edit className="h-4 w-4" />
-                      </button>
-                      {campaign.status === "draft" && (
-                        <button onClick={e => { e.stopPropagation(); handleDelete(campaign.id, campaign.title); }}
-                          className="p-2 bg-red-600 text-white   shadow-lg hover:bg-red-700 transition-colors" title="Delete">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Admin feedback chip for rejected */}
-                  {isFounder && campaign.status === "rejected" && campaign.adminComments && (
-                    <div className="absolute top-12 left-3 z-10 max-w-[200px]">
-                      <div className="bg-red-50 border border-red-200 text-red-700 px-2.5 py-1.5 text-xs rounded-xl shadow-sm">
-                        <span className="font-semibold block mb-0.5">Admin feedback</span>
-                        <span className="line-clamp-2">{campaign.adminComments}</span>
-                      </div>
-                    </div>
-                  )}
                 </motion.div>
               ))}
             </AnimatePresence>
           </motion.div>
         ) : (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
             className="bg-white rounded-2xl border border-gray-100 shadow-sm p-16 text-center"
           >
             <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
@@ -334,9 +768,11 @@ const MyCampaigns = () => {
             <h3 className="text-lg font-semibold text-gray-900 mb-2">{empty.title}</h3>
             <p className="text-sm text-gray-500 max-w-sm mx-auto mb-6">{empty.msg}</p>
             {empty.cta && (
-              <button onClick={() => navigate(empty.to)}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold   transition-all hover:scale-105">
-                {empty.to?.includes("Create") && <Plus className="h-4 w-4" />}
+              <button
+                onClick={() => navigate(empty.to)}
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-all hover:scale-105"
+              >
+                {empty.to?.includes("Browse") && <Eye className="h-4 w-4" />}
                 {empty.cta}
               </button>
             )}

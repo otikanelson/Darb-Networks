@@ -135,11 +135,12 @@ module.exports = function (app) {
 
   /**
    * STEP 6: Firebase Auth - Track campaign view
-   * Authentication required
+   * Optional authentication: allows both logged-in and logged-out visitors
+   * De-duplicates views: at most one per user/IP per campaign per 24 hours
    */
   app.post(
     "/api/campaigns/:campaignId/view",
-    [firebaseAuth.verifyFirebaseToken],
+    [firebaseAuth.optionalFirebaseToken],
     controller.trackCampaignView || ((req, res) => {
       res.status(200).send({ success: true, message: "View tracked" });
     })
