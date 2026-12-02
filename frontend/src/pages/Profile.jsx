@@ -5,6 +5,7 @@ import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import ApiService from '../services/apiService';
+import FirebaseAuthService from '../services/firebaseAuthService';
 import { getInitials } from '../utils/getInitials';
 import { compressImage } from '../utils/imageCompression';
 import toast from 'react-hot-toast';
@@ -129,13 +130,22 @@ const Profile = () => {
         const auth = getAuth();
         if (!auth.currentUser) return;
         await auth.currentUser.reload();
+        
+        // Sync email if changed in Firebase
+        if (auth.currentUser.email && user && auth.currentUser.email !== user.email) {
+          console.log('📧 Email changed in Firebase. Syncing from', user.email, 'to', auth.currentUser.email);
+          await FirebaseAuthService.syncEmailChange();
+          await fetchUserProfile(); // refresh with new email
+        }
+        
+        // Sync email verification status if Firebase is ahead of the DB
         if (auth.currentUser.emailVerified && !user?.isEmailVerified) {
           await auth.currentUser.getIdToken(true);
           await ApiService.post(buildApiUrl('/auth/verify-email'), {});
           await fetchUserProfile(); // refresh the "Verified" badge
         }
       } catch (err) {
-        console.error('Email verification sync failed:', err);
+        console.error('Profile sync failed:', err);
       }
     };
 

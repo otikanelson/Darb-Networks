@@ -35,6 +35,7 @@ export const API_ENDPOINTS = {
     LOGIN_ADMIN: `${API_BASE_URL}/auth/login-admin`,
     PROFILE: `${API_BASE_URL}/auth/profile`,
     VERIFY_EMAIL: `${API_BASE_URL}/auth/verify-email`,
+    SYNC_EMAIL: `${API_BASE_URL}/auth/sync-email`,
     FORGOT_PASSWORD: `${API_BASE_URL}/auth/forgot-password`,
     RESET_PASSWORD: `${API_BASE_URL}/auth/reset-password`
   },

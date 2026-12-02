@@ -91,6 +91,24 @@ module.exports = function (app) {
   );
 
   /**
+   * STEP 4: Firebase Auth - Sync email change route
+   * 
+   * Syncs email change from Firebase to MySQL after user verifies new email
+   * 
+   * Request:
+   * POST /api/auth/sync-email
+   * Headers: Authorization: Bearer <FIREBASE_ID_TOKEN>
+   * Body: {} (empty)
+   * 
+   * Response: Updated user profile
+   */
+  app.post(
+    "/api/auth/sync-email",
+    [firebaseAuth.verifyFirebaseToken],
+    controller.syncEmailChange
+  );
+
+  /**
    * STEP 4: Firebase Auth - Logout route
    * 
    * Note: Frontend handles token cleanup in localStorage

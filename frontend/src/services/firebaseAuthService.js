@@ -249,79 +249,8 @@ class FirebaseAuthService {
   }
 
   /**
-   * Send email verification to current user
-   * @returns {Promise<void>}
-   */
-  static async sendEmailVerification() {
-    try {
-      const firebaseUser = auth.currentUser;
-      if (!firebaseUser) {
-        throw new Error('No user logged in');
-      }
-
-      await sendEmailVerification(firebaseUser);
-      console.log('Email verification sent');
-    } catch (error) {
-      console.error('Email verification error:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Verify email after user clicks email link
-   * Flow:
-   * 1. User clicks email verification link from Firebase
-   * 2. Frontend calls auth.currentUser.reload() to sync Firebase Auth state
-   * 3. Frontend calls getIdToken(true) to get fresh token with updated claims
-   * 4. Frontend sends fresh token to backend /verify-email
-   * 5. Backend verifies email_verified claim in token
-   * 
-   * @returns {Promise<void>}
-   */
-  static async verifyEmail() {
-    try {
-      const firebaseUser = auth.currentUser;
-      if (!firebaseUser) {
-        throw new Error('Not authenticated');
-      }
-
-      // Reload user to sync Firebase Auth state after email verification
-      await firebaseUser.reload();
-
-      // Get fresh ID token with updated email_verified claim
-      const firebaseIdToken = await firebaseUser.getIdToken(true);
-
-      const headers = {
-        'Authorization': `Bearer ${firebaseIdToken}`
-      };
-
-      const response = await ApiService.post(
-        API_ENDPOINTS.AUTH.VERIFY_EMAIL,
-        {},
-        { headers }
-      );
-
-      if (response && response.success) {
-        // Update local user data
-        const currentUser = this.getCurrentUser();
-        if (currentUser) {
-          currentUser.isEmailVerified = true;
-          this.setCurrentUser(currentUser);
-        }
-        return response.data;
-      }
-      throw new Error('Email verification failed');
-    } catch (error) {
-      console.error('Email verification error:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Sync email verification status to backend
-   * Called after user verifies email via Firebase link
-   * Updates DB and returns updated profile
-   * Gets fresh Firebase token before calling backend (forces email_verified claim update)
+   * Verify email after user clicks email link from Firebase
+   * @returns {Promise<Object>} Updated user profile
    */
   static async verifyEmail() {
     try {
@@ -331,7 +260,7 @@ class FirebaseAuthService {
       // This forces Firebase to issue a new token with the latest email_verified claim
       if (auth.currentUser) {
         await auth.currentUser.reload(); // Reload to get latest user data from Firebase
-        const newToken = await auth.currentUser.getIdToken(true); // Force refresh token
+        await auth.currentUser.getIdToken(true); // Force refresh token
         console.log('🔄 Fresh Firebase token obtained. Email verified in token:', auth.currentUser.emailVerified);
       }
 
@@ -343,20 +272,64 @@ class FirebaseAuthService {
       console.log('Backend response:', response);
 
       // ApiService.handleResponse unwraps the response, so we get the data directly
-      // Backend returns { success: true, data: { id, email, ... } }
-      // but ApiService extracts just the data part
       if (response && (response.id || response.email)) {
         console.log('✅ Email verification synced to backend:', response);
         return response;
       }
 
-      // If response exists but doesn't have expected fields, log it
       if (response) {
         console.error('❌ Unexpected backend response format:', response);
       }
       throw new Error('Email verification sync failed');
     } catch (error) {
       console.error('❌ Email verification sync error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Sync email change to backend after Firebase verifies new email
+   * Called after user clicks verification link in verifyBeforeUpdateEmail flow
+   * @returns {Promise<Object>} Updated user profile
+   */
+  static async syncEmailChange() {
+    try {
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser) {
+        throw new Error('Not authenticated');
+      }
+
+      // Reload to get the latest email from Firebase
+      await firebaseUser.reload();
+      const firebaseIdToken = await firebaseUser.getIdToken();
+
+      const headers = {
+        'Authorization': `Bearer ${firebaseIdToken}`
+      };
+
+      const response = await ApiService.post(API_ENDPOINTS.AUTH.SYNC_EMAIL, {}, { headers });
+
+      if (response && response.id && response.email) {
+        const user = {
+          id: response.id,
+          email: response.email,
+          fullName: response.fullName,
+          userType: response.userType,
+          companyName: response.companyName,
+          phoneNumber: response.phoneNumber,
+          address: response.address,
+          profileImageUrl: response.profileImageUrl,
+          isActive: response.isActive,
+          isVerified: response.isVerified,
+          isEmailVerified: response.isEmailVerified,
+          createdAt: response.createdAt
+        };
+        this.setCurrentUser(user);
+        return user;
+      }
+      throw new Error('Failed to sync email change');
+    } catch (error) {
+      console.error('Email sync error:', error);
       throw error;
     }
   }

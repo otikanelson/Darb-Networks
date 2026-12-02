@@ -2,6 +2,7 @@ const db = require("../models");
 const { createUser, getUserByEmail, getAuth } = require("../config/firebase");
 const User = db.user;
 const { sendError } = require("../utils/http");
+const { Op } = require("sequelize");
 
 /**
  * STEP 4: Firebase Auth - Signup endpoint
@@ -298,6 +299,80 @@ exports.verifyEmail = async (req, res) => {
 };
 
 /**
+ * STEP 4: Firebase Auth - Sync email change endpoint
+ * 
+ * Syncs email change from Firebase Auth to MySQL after user verifies new email
+ * Called after verifyBeforeUpdateEmail() completes on the frontend
+ * 
+ * Flow:
+ * 1. User changes email and verifies it in Firebase (via verifyBeforeUpdateEmail link)
+ * 2. Firebase Auth updates the email address
+ * 3. Frontend calls this endpoint to sync the new email to MySQL
+ * 4. Backend reads email from Firebase token and updates MySQL user record
+ * 
+ * Request:
+ * POST /api/auth/sync-email
+ * Headers: Authorization: Bearer <FIREBASE_ID_TOKEN_WITH_NEW_EMAIL>
+ * Body: {} (empty)
+ * 
+ * Response: Updated user profile
+ */
+exports.syncEmailChange = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const firebaseUid = req.firebaseUid;
+    const newEmail = req.userEmail; // From Firebase token (always up to date)
+
+    if (!userId || !firebaseUid || !newEmail) {
+      return res.status(401).send({
+        success: false,
+        message: "Authentication required"
+      });
+    }
+
+    // Check if email already exists for another user
+    const existingUser = await User.findOne({
+      where: { email: newEmail, firebase_uid: { [Op.ne]: firebaseUid } }
+    });
+
+    if (existingUser) {
+      return res.status(400).send({
+        success: false,
+        message: "Email already in use by another account"
+      });
+    }
+
+    // Update the email in MySQL
+    await User.update(
+      { email: newEmail },
+      { where: { id: userId } }
+    );
+
+    const updatedUser = await User.findByPk(userId);
+    return res.status(200).send({
+      success: true,
+      message: "Email updated successfully",
+      data: {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        fullName: updatedUser.fullName,
+        userType: updatedUser.userType,
+        companyName: updatedUser.companyName,
+        phoneNumber: updatedUser.phoneNumber,
+        address: updatedUser.address,
+        profileImageUrl: updatedUser.profileImageUrl,
+        isActive: updatedUser.isActive,
+        isVerified: updatedUser.isVerified,
+        isEmailVerified: updatedUser.isEmailVerified,
+        createdAt: updatedUser.createdAt
+      }
+    });
+  } catch (error) {
+    return sendError(res, 500, "Error syncing email change.", error);
+  }
+};
+
+/**
  * STEP 4: Firebase Auth - Logout endpoint
  * 
  * Note: Firebase logout is handled on frontend (clear token from localStorage)
@@ -327,5 +402,6 @@ module.exports = {
   signin: exports.signin,
   verifyToken: exports.verifyToken,
   verifyEmail: exports.verifyEmail,
+  syncEmailChange: exports.syncEmailChange,
   logout: exports.logout
 };
