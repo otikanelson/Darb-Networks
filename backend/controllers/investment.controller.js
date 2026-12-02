@@ -49,6 +49,46 @@ exports.initiateInvestmentWithPayment = async (req, res) => {
       });
     }
 
+    // Get investor details and check user type
+    const [investor] = await db.sequelize.query(
+      'SELECT id, fullName, email, userType, isEmailVerified, investorType, linkedinUrl FROM users WHERE id = ?',
+      {
+        replacements: [investorId],
+        type: db.sequelize.QueryTypes.SELECT
+      }
+    );
+
+    if (!investor) {
+      return res.status(404).send({
+        success: false,
+        message: 'Investor not found'
+      });
+    }
+
+    // Only investor accounts can invest
+    if (investor.userType !== 'investor') {
+      return res.status(403).send({
+        success: false,
+        message: 'Only investor accounts can invest.'
+      });
+    }
+
+    // Check if email is verified
+    if (!investor.isEmailVerified) {
+      return res.status(400).send({
+        success: false,
+        message: 'Please verify your email before investing'
+      });
+    }
+
+    // Check if investor profile is complete (investorType and linkedinUrl)
+    if (!investor.investorType || !investor.linkedinUrl) {
+      return res.status(400).send({
+        success: false,
+        message: 'Please complete your investor profile before investing'
+      });
+    }
+
     // Get campaign details
     const [campaign] = await db.sequelize.query(
       `SELECT c.*, u.fullName as founder_name 
@@ -81,22 +121,6 @@ exports.initiateInvestmentWithPayment = async (req, res) => {
       return res.status(400).send({
         success: false,
         message: 'Campaign founders cannot invest in their own campaigns'
-      });
-    }
-
-    // Get investor details
-    const [investor] = await db.sequelize.query(
-      'SELECT fullName, email FROM users WHERE id = ?',
-      {
-        replacements: [investorId],
-        type: db.sequelize.QueryTypes.SELECT
-      }
-    );
-
-    if (!investor) {
-      return res.status(404).send({
-        success: false,
-        message: 'Investor not found'
       });
     }
 

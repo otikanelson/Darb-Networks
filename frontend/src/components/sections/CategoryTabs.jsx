@@ -70,11 +70,11 @@ const CategoryTabs = () => {
   };
 
   const handleCategoryClick = (categoryValue) => {
-    // Navigate to dashboard with category filter
+    // Navigate to campaigns with category filter
     if (categoryValue) {
-      navigate(`/dashboard?category=${encodeURIComponent(categoryValue)}`);
+      navigate(`/campaigns?category=${encodeURIComponent(categoryValue)}`);
     } else {
-      navigate('/dashboard');
+      navigate('/campaigns');
     }
   };
 

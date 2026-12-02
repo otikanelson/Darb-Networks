@@ -78,6 +78,9 @@ const Profile = () => {
     phoneNumber: "",
     address: "",
     companyName: "",
+    investorType: "",
+    organizationName: "",
+    linkedinUrl: "",
   });
 
   // Password change state - simplified (no longer used for backend password update)
@@ -166,6 +169,9 @@ const Profile = () => {
         phoneNumber: userData.phoneNumber || '',
         address: userData.address || '',
         companyName: userData.companyName || '',
+        investorType: userData.investorType || '',
+        organizationName: userData.organizationName || '',
+        linkedinUrl: userData.linkedinUrl || '',
         userType: userData.userType || '',
       });
 
@@ -778,6 +784,22 @@ const Profile = () => {
                       </span>
                     </div>
                   )}
+                  {user?.userType === 'investor' && profileData.investorType && (
+                    <div className="flex items-center text-sm">
+                      <CreditCard className="h-5 w-5 text-gray-400 mr-3" />
+                      <span className="text-gray-600">
+                        {profileData.investorType.charAt(0).toUpperCase() + profileData.investorType.slice(1)} Investor
+                      </span>
+                    </div>
+                  )}
+                  {user?.userType === 'investor' && profileData.linkedinUrl && (
+                    <div className="flex items-center text-sm">
+                      <Globe className="h-5 w-5 text-gray-400 mr-3" />
+                      <a href={profileData.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline">
+                        LinkedIn Profile
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -856,6 +878,60 @@ const Profile = () => {
                         placeholder="Your company name"
                       />
                     </div>
+
+                    {user?.userType === 'investor' && (
+                      <>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Investor Type
+                          </label>
+                          <select
+                            name="investorType"
+                            value={profileData.investorType}
+                            onChange={handleProfileChange}
+                            disabled={!isEditing}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
+                          >
+                            <option value="">Select investor type</option>
+                            <option value="individual">Individual</option>
+                            <option value="angel">Angel investor</option>
+                            <option value="organization">Organization</option>
+                          </select>
+                        </div>
+
+                        {profileData.investorType === 'organization' && (
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Organization Name
+                            </label>
+                            <input
+                              type="text"
+                              name="organizationName"
+                              value={profileData.organizationName}
+                              onChange={handleProfileChange}
+                              disabled={!isEditing}
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
+                              placeholder="Your organization name"
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            LinkedIn Profile URL
+                          </label>
+                          <input
+                            type="url"
+                            name="linkedinUrl"
+                            value={profileData.linkedinUrl}
+                            onChange={handleProfileChange}
+                            disabled={!isEditing}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:bg-gray-50"
+                            placeholder="https://www.linkedin.com/in/yourprofile"
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div className="mb-6">

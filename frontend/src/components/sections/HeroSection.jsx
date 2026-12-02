@@ -213,7 +213,7 @@ const HeroSection = () => {
                     <ChevronRight size={18} className="sm:w-5 sm:h-5" />
                   </button>
                   <button
-                    onClick={() => navigate('/dashboard')}
+                    onClick={() => navigate('/campaigns')}
                     className="bg-white/8 backdrop-blur-sm hover:bg-secondary-600/20 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 transition-all flex items-center justify-center space-x-2 text-sm sm:text-base"
                   >
                     <Play size={14} className="sm:w-4 sm:h-4 fill-white" />
@@ -286,14 +286,14 @@ const HeroSection = () => {
                           transition={{ duration: 0.5, delay: 0.2 }}
                         >
                           <button
-                            onClick={() => navigate(hasCampaigns ? `/campaign/${currentCampaign?.id}` : '/dashboard')}
+                            onClick={() => navigate(hasCampaigns ? `/campaign/${currentCampaign?.id}` : '/campaigns')}
                             className="bg-primary-600 hover:bg-primary-700 text-white font-bold px-6 sm:px-8 py-3 sm:py-4 flex items-center justify-center space-x-2 transition-all transform hover:scale-105 shadow-lg shadow-primary-500/25 text-sm sm:text-base"
                           >
                             <span>{hasCampaigns ? "View Campaign" : "Explore Startups"}</span>
                             <ChevronRight size={18} className="sm:w-5 sm:h-5" />
                           </button>
                           <button
-                            onClick={() => navigate('/dashboard')}
+                            onClick={() => navigate(hasCampaigns ? '/campaigns' : '/create-campaign')}
                             className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 border border-white/20 transition-all flex items-center justify-center space-x-2 text-sm sm:text-base"
                           >
                             <span>{hasCampaigns ? "Explore More" : "Start a Campaign"}</span>

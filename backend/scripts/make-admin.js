@@ -41,7 +41,7 @@ async function main() {
     // 1. Look up Firebase user
     console.log('📱 Looking up Firebase user...');
     const firebaseUser = await getUserByEmail(email);
-    
+
     if (!firebaseUser) {
       console.error('❌ User not found in Firebase');
       console.error('   → Sign up on the site first: https://darb-network.com/signup\n');
@@ -80,7 +80,7 @@ async function main() {
     // 4. Get current claims
     const auth = getAuth();
     const idTokenResult = await auth.createCustomToken(firebaseUser.uid);
-    
+
     // Get current claims by creating a session and reading them
     // For now, we'll handle claims in both directions
     let existingClaims = {};
@@ -181,4 +181,7 @@ async function main() {
   }
 }
 
-main();
+main().finally(() => {
+  // Force exit after script completes (Firebase keeps connections open)
+  process.exit(0);
+});

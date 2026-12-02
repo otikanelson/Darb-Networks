@@ -521,13 +521,13 @@ const Dashboard = () => {
                   <h3 className="font-bold text-gray-900 mb-3 text-sm uppercase tracking-wider">Quick Links</h3>
                   <div className="space-y-1">
                     {[
-                      { to: "/my-campaigns?tab=favorites", icon: <Heart className="h-4 w-4" />, label: "Favorites" },
+                      { to: "/dashboard?tab=favorites", icon: <Heart className="h-4 w-4" />, label: "Favorites" },
                       ...(isFounder ? [
-                        { to: "/my-campaigns?tab=created", icon: <PenLine className="h-4 w-4" />, label: "My Campaigns" },
-                        { to: "/my-campaigns?tab=drafts", icon: <FileText className="h-4 w-4" />, label: "Drafts" },
+                        { to: "/dashboard?tab=created", icon: <PenLine className="h-4 w-4" />, label: "My Campaigns" },
+                        { to: "/dashboard?tab=drafts", icon: <FileText className="h-4 w-4" />, label: "Drafts" },
                       ] : []),
                       ...(isInvestor ? [
-                        { to: "/my-campaigns?tab=funded", icon: <DollarSign className="h-4 w-4" />, label: "Funded Projects" },
+                        { to: "/dashboard?tab=funded", icon: <DollarSign className="h-4 w-4" />, label: "Funded Projects" },
                       ] : []),
                     ].map(({ to, icon, label }) => (
                       <Link key={to} to={to}

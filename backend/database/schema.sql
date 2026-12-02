@@ -44,6 +44,10 @@ CREATE TABLE users (
   linkedinUrl VARCHAR(255) NULL,
   twitterUrl VARCHAR(255) NULL,
   
+  -- Investor-specific fields
+  investorType ENUM('individual', 'angel', 'organization') NULL,
+  organizationName VARCHAR(150) NULL,
+  
   -- Status and Verification
   isActive BOOLEAN DEFAULT TRUE,
   isVerified BOOLEAN DEFAULT FALSE,

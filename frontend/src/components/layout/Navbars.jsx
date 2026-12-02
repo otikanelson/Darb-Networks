@@ -340,7 +340,7 @@ const Navbars = ({
     e.preventDefault();
     console.log('🔍 Navbar: Search submitted:', searchQuery);
     if (searchQuery.trim()) {
-      const searchUrl = `/dashboard?search=${encodeURIComponent(searchQuery.trim())}`;
+      const searchUrl = `/campaigns?search=${encodeURIComponent(searchQuery.trim())}`;
       console.log('  - Navigating to:', searchUrl);
       setIsSidebarOpen(false);
       navigate(searchUrl);
@@ -367,7 +367,7 @@ const Navbars = ({
     setSearchQuery(suggestion.text);
     setShowSearchSuggestions(false);
     setIsSidebarOpen(false);
-    const searchUrl = `/dashboard?search=${encodeURIComponent(suggestion.text)}`;
+    const searchUrl = `/campaigns?search=${encodeURIComponent(suggestion.text)}`;
     console.log('  - Navigating to:', searchUrl);
     navigate(searchUrl);
   }, [navigate]);
@@ -398,46 +398,49 @@ const Navbars = ({
 
     switch (variant) {
       case 'default':
-        baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
-        if (user?.userType !== 'admin') {
-          baseLinks.push({ to: '/my-campaigns', label: 'My Campaigns' });
+        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+        if (isAuthenticated()) {
+          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         }
         break;
 
       case 'dashboard':
+        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
         if (isFounder) {
-          baseLinks.push({ to: '/my-campaigns', label: 'My Campaigns' });
+          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         } else if (isInvestor) {
-          baseLinks.push({ to: '/my-campaigns', label: 'Funded Campaigns' });
+          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         } else if (isAdmin) {
           baseLinks.push({ to: '/admin', label: 'Admin Panel' });
         }
         break;
 
       case 'profile':
-        baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
-        if (isFounder) {
-          baseLinks.push({ to: '/my-campaigns', label: 'My Campaigns' });
-        } else if (isInvestor) {
-          baseLinks.push({ to: '/my-campaigns', label: 'Funded Campaigns' });
-        } else if (isAdmin) {
-          baseLinks.push({ to: '/admin', label: 'Admin Panel' });
+        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+        if (isAuthenticated()) {
+          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         }
         break;
 
       case 'admin':
-        baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
+        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+        if (isAuthenticated()) {
+          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
+        }
         break;
 
       case 'display':
-        baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
-        if (user?.userType !== 'admin') {
-          baseLinks.push({ to: '/my-campaigns', label: 'My Campaigns' });
+        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+        if (isAuthenticated()) {
+          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
         }
         break;
 
       case 'campaigns':
-        baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
+        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+        if (isAuthenticated()) {
+          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
+        }
         break;
 
       default:
@@ -506,20 +509,12 @@ const Navbars = ({
             {user?.userType !== 'admin' && (
               <>
                 <Link
-                  to="/my-campaigns"
+                  to="/dashboard"
                   className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
                   onClick={() => setIsDropdownOpen(false)}
                 >
                   <Heart className="mr-3 h-4 w-4 text-gray-500" />
-                  My Favorites
-                </Link>
-                <Link
-                  to="/my-campaigns"
-                  className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
-                  onClick={() => setIsDropdownOpen(false)}
-                >
-                  <FileText className="mr-3 h-4 w-4 text-gray-500" />
-                  My Campaigns
+                  Dashboard
                 </Link>
               </>
             )}
@@ -814,20 +809,12 @@ const Navbars = ({
                   {user?.userType !== 'admin' && (
                     <>
                       <Link
-                        to="/my-campaigns"
+                        to="/dashboard"
                         onClick={() => setIsSidebarOpen(false)}
                         className="flex items-center px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:text-primary-700 hover:bg-purple-50 transition-colors"
                       >
                         <Heart className="h-4 w-4 mr-3 text-gray-400" />
-                        My Favorites
-                      </Link>
-                      <Link
-                        to="/my-campaigns"
-                        onClick={() => setIsSidebarOpen(false)}
-                        className="flex items-center px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:text-primary-700 hover:bg-purple-50 transition-colors"
-                      >
-                        <FileText className="h-4 w-4 mr-3 text-gray-400" />
-                        My Campaigns
+                        Dashboard
                       </Link>
                     </>
                   )}

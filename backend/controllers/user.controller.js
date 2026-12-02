@@ -80,71 +80,90 @@ exports.getProfile = async (req, res) => {
  * STEP 5: Firebase Auth - Update user profile
  * 
  * Updates user profile fields (fullName, companyName, phoneNumber, address, BVN, etc.)
+ * For investors: investorType, organizationName, linkedinUrl
  * Note: userType is NOT updated via this endpoint (set manually in DB only)
  * Authentication verified by firebaseAuth.verifyFirebaseToken middleware
  * req.userId already set by middleware
  */
-exports.updateProfile = (req, res) => {
-  const userId = req.userId;
+exports.updateProfile = async (req, res) => {
+  try {
+    const userId = req.userId;
 
-  // Define which fields can be updated
-  const allowedFields = [
-    'fullName',
-    'companyName',
-    'phoneNumber',
-    'address',
-    'bvn',
-    'cacNumber',
-    'accountNumber',
-    'bankName'
-  ];
-
-  // Build update object with only allowed fields that are present
-  const updateData = {};
-
-  allowedFields.forEach(field => {
-    if (req.body[field] !== undefined) {
-      updateData[field] = req.body[field];
+    // Get user to check their type
+    const user = await User.findByPk(userId);
+    if (!user) {
+      return res.status(404).send({ success: false, message: "User not found" });
     }
-  });
 
-  // Validation
-  const errors = validateProfileData(updateData);
-  if (errors.length > 0) {
-    return res.status(400).send({
-      success: false,
-      message: "Validation failed",
-      errors: errors
+    // Define which fields can be updated based on user type
+    let allowedFields = [
+      'fullName',
+      'companyName',
+      'phoneNumber',
+      'address',
+      'bvn',
+      'cacNumber',
+      'accountNumber',
+      'bankName'
+    ];
+
+    // Add investor-specific fields for investors
+    if (user.userType === 'investor') {
+      allowedFields.push('investorType', 'organizationName', 'linkedinUrl');
+    }
+
+    // Build update object with only allowed fields that are present
+    const updateData = {};
+
+    allowedFields.forEach(field => {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
     });
-  }
 
-  // Update user
-  User.update(updateData, {
-    where: { id: userId }
-  })
-    .then(([affectedRows]) => {
-      if (affectedRows === 0) {
-        return res.status(404).send({
-          success: false,
-          message: "User not found or no changes made."
-        });
+    // Investor-specific validation
+    if (user.userType === 'investor') {
+      if (updateData.investorType && !['individual', 'angel', 'organization'].includes(updateData.investorType)) {
+        return res.status(400).send({ success: false, message: "Invalid investorType" });
       }
 
-      // Fetch updated user data
-      return User.findByPk(userId, {
-        attributes: { exclude: ['password'] }
+      if (updateData.investorType === 'organization' && !updateData.organizationName?.trim()) {
+        return res.status(400).send({ success: false, message: "Organization name is required when investorType is 'organization'" });
+      }
+
+      if (updateData.linkedinUrl && !/^https:\/\/(www\.)?linkedin\.com\//.test(updateData.linkedinUrl)) {
+        return res.status(400).send({ success: false, message: "LinkedIn URL must start with https://linkedin.com or https://www.linkedin.com" });
+      }
+    }
+
+    // Generic validation
+    const errors = validateProfileData(updateData);
+    if (errors.length > 0) {
+      return res.status(400).send({
+        success: false,
+        message: "Validation failed",
+        errors: errors
       });
-    })
-    .then(updatedUser => {
-      res.status(200).send({
-        success: true,
-        message: "Profile updated successfully.",
-        data: formatSafeUserData(updatedUser)
-      });
-    })
-    .catch(err => {
-      return sendError(res, 500, "Error updating profile.", err);
+    }
+
+    // Update user
+    await User.update(updateData, {
+      where: { id: userId }
     });
+
+    // Fetch updated user data
+    const updatedUser = await User.findByPk(userId, {
+      attributes: { exclude: ['password'] }
+    });
+
+    res.status(200).send({
+      success: true,
+      message: "Profile updated successfully.",
+      data: formatSafeUserData(updatedUser)
+    });
+  } catch (err) {
+    return sendError(res, 500, "Error updating profile.", err);
+  }
 };
 
 

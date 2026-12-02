@@ -79,6 +79,18 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.DATE,
       allowNull: true
     },
+    investorType: {
+      type: Sequelize.ENUM('individual', 'angel', 'organization'),
+      allowNull: true
+    },
+    organizationName: {
+      type: Sequelize.STRING(150),
+      allowNull: true
+    },
+    linkedinUrl: {
+      type: Sequelize.STRING(255),
+      allowNull: true
+    },
     createdAt: {
       type: Sequelize.DATE,
       defaultValue: Sequelize.NOW,

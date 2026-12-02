@@ -107,4 +107,19 @@ module.exports = function (app) {
     [firebaseAuth.verifyFirebaseToken, verifyAdmin],
     controller.getAllUsers
   );
+
+  /**
+   * Admin - Verify or unverify an investor
+   * PUT /api/admin/users/:id/verify
+   * 
+   * Body:
+   *   - isVerified: boolean (true to verify, false to unverify)
+   * 
+   * Note: Only works on investor accounts
+   */
+  app.put(
+    "/api/admin/users/:id/verify",
+    [firebaseAuth.verifyFirebaseToken, verifyAdmin],
+    controller.verifyInvestor
+  );
 };

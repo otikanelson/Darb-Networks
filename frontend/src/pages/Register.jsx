@@ -83,6 +83,9 @@ const RegisterForm = () => {
       address: '',
       password: '',
       confirmPassword: '',
+      investorType: '',
+      organizationName: '',
+      linkedinUrl: '',
     };
 
     if (googleData) {
@@ -160,6 +163,20 @@ const RegisterForm = () => {
     if (s === 2) {
       if (formData.userType === 'founder' && !formData.companyName.trim())
         errs.companyName = 'Company name is required for founders';
+
+      if (formData.userType === 'investor') {
+        if (!formData.investorType) {
+          errs.investorType = 'Investor type is required';
+        }
+        if (formData.investorType === 'organization' && !formData.organizationName.trim()) {
+          errs.organizationName = 'Organization name is required when type is Organization';
+        }
+        if (!formData.linkedinUrl) {
+          errs.linkedinUrl = 'LinkedIn profile URL is required for investors';
+        } else if (!/^https:\/\/(www\.)?linkedin\.com\//.test(formData.linkedinUrl)) {
+          errs.linkedinUrl = 'LinkedIn URL must start with https://linkedin.com or https://www.linkedin.com';
+        }
+      }
 
       if (!formData.bvn) {
         errs.bvn = 'BVN is required';
@@ -302,6 +319,49 @@ const RegisterForm = () => {
           </div>
           <FieldError msg={fieldErrors.companyName} />
         </div>
+      )}
+
+      {formData.userType === 'investor' && (
+        <>
+          {/* Investor Type */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Investor Type <span className="text-red-500">*</span></label>
+            <select name="investorType" value={formData.investorType} onChange={handleInputChange}
+              className={`block w-full px-3 py-3 border rounded-lg shadow-sm focus:ring-primary-500 focus:border-primary-500 ${fieldErrors.investorType ? 'border-red-400' : 'border-gray-300'}`}>
+              <option value="">Select investor type</option>
+              <option value="individual">Individual</option>
+              <option value="angel">Angel investor</option>
+              <option value="organization">Organization</option>
+            </select>
+            <FieldError msg={fieldErrors.investorType} />
+          </div>
+
+          {/* Organization Name (shown only when type is Organization) */}
+          {formData.investorType === 'organization' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Organization Name <span className="text-red-500">*</span></label>
+              <div className="relative">
+                <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
+                <input type="text" name="organizationName" value={formData.organizationName} onChange={handleInputChange}
+                  className={`block w-full pl-10 pr-3 py-3 border rounded-lg shadow-sm focus:ring-primary-500 focus:border-primary-500 ${fieldErrors.organizationName ? 'border-red-400' : 'border-gray-300'}`}
+                  placeholder="Your organization name" />
+              </div>
+              <FieldError msg={fieldErrors.organizationName} />
+            </div>
+          )}
+
+          {/* LinkedIn Profile URL */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn Profile URL <span className="text-red-500">*</span></label>
+            <div className="relative">
+              <input type="url" name="linkedinUrl" value={formData.linkedinUrl} onChange={handleInputChange}
+                className={`block w-full px-3 py-3 border rounded-lg shadow-sm focus:ring-primary-500 focus:border-primary-500 ${fieldErrors.linkedinUrl ? 'border-red-400' : 'border-gray-300'}`}
+                placeholder="https://www.linkedin.com/in/yourprofile" />
+            </div>
+            <p className="mt-1 text-xs text-gray-400">Helps founders trust who's investing</p>
+            <FieldError msg={fieldErrors.linkedinUrl} />
+          </div>
+        </>
       )}
 
       {/* BVN */}

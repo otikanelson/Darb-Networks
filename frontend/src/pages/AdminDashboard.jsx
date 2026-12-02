@@ -39,12 +39,16 @@ const AdminDashboard = () => {
 
   const [stats, setStats] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [campaignsLoading, setCampaignsLoading] = useState(false);
+  const [usersLoading, setUsersLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState("submitted");
+  const [userTypeFilter, setUserTypeFilter] = useState("investor");
   const [searchTerm, setSearchTerm] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [activeTab, setActiveTab] = useState("campaigns");
 
   // Load dashboard stats
   useEffect(() => {
@@ -55,6 +59,13 @@ const AdminDashboard = () => {
   useEffect(() => {
     fetchCampaigns();
   }, [statusFilter, searchTerm]);
+
+  // Load users when filter changes
+  useEffect(() => {
+    if (activeTab === "users") {
+      fetchUsers();
+    }
+  }, [userTypeFilter, activeTab]);
 
   const fetchDashboardStats = async () => {
     try {
@@ -158,6 +169,57 @@ const AdminDashboard = () => {
     } catch (error) {
       console.error("❌ Error rejecting campaign:", error);
       setError(error.response?.data?.message || "Failed to reject campaign");
+    }
+  };
+
+  const fetchUsers = async () => {
+    try {
+      setUsersLoading(true);
+      setError("");
+
+      const params = new URLSearchParams({
+        userType: userTypeFilter,
+      });
+
+      const result = await ApiService.get(
+        `${buildApiUrl('/admin/users')}?${params}`
+      );
+
+      if (result.success && result.data) {
+        setUsers(result.data);
+      } else if (Array.isArray(result)) {
+        setUsers(result);
+      } else {
+        setUsers([]);
+      }
+    } catch (error) {
+      console.error("❌ Error fetching users:", error);
+      setError(error.response?.data?.message || "Failed to fetch users");
+      setUsers([]);
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const handleVerifyInvestor = async (userId, isVerified) => {
+    try {
+      const result = await ApiService.put(
+        buildApiUrl(`/admin/users/${userId}/verify`),
+        { isVerified }
+      );
+
+      if (result.success) {
+        setSuccess(
+          `Investor ${isVerified ? "verified" : "unverified"} successfully`
+        );
+        fetchUsers();
+        setTimeout(() => setSuccess(""), 3000);
+      } else {
+        setError(result.message || "Failed to update verification status");
+      }
+    } catch (error) {
+      console.error("❌ Error updating verification:", error);
+      setError(error.response?.data?.message || "Failed to update verification");
     }
   };
 
@@ -333,7 +395,32 @@ const AdminDashboard = () => {
           )
         )}
 
+        {/* Tabs */}
+        <div className="flex gap-4 mb-6 border-b border-gray-200">
+          <button
+            onClick={() => setActiveTab("campaigns")}
+            className={`px-4 py-3 font-medium transition-colors ${
+              activeTab === "campaigns"
+                ? "text-primary-600 border-b-2 border-primary-600"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            Campaigns
+          </button>
+          <button
+            onClick={() => setActiveTab("users")}
+            className={`px-4 py-3 font-medium transition-colors ${
+              activeTab === "users"
+                ? "text-primary-600 border-b-2 border-primary-600"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            Users
+          </button>
+        </div>
+
         {/* Campaign Management */}
+        {activeTab === "campaigns" && (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200">
           <div className="p-6 border-b border-gray-200">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -439,6 +526,134 @@ const AdminDashboard = () => {
             )}
           </div>
         </div>
+        )}
+
+        {/* Users Management */}
+        {activeTab === "users" && (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+          <div className="p-6 border-b border-gray-200">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <h2 className="text-xl font-semibold text-gray-900">
+                User Management
+              </h2>
+
+              <div className="flex flex-col sm:flex-row gap-4">
+                {/* User Type Filter */}
+                <select
+                  value={userTypeFilter}
+                  onChange={(e) => setUserTypeFilter(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                >
+                  <option value="all">All Users</option>
+                  <option value="founder">Founders</option>
+                  <option value="investor">Investors</option>
+                </select>
+
+                {/* Refresh Button */}
+                <button
+                  onClick={fetchUsers}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Users List */}
+          <div className="p-6">
+            {usersLoading ? (
+              <div className="space-y-4">
+                {[...Array(3)].map((_, i) => (
+                  <div
+                    key={i}
+                    className="border border-gray-200 rounded-lg p-4 animate-pulse"
+                  >
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+                        <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                      </div>
+                      <div className="h-8 bg-gray-200 rounded w-20"></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : users.length === 0 ? (
+              <div className="text-center py-12">
+                <Users className="mx-auto h-12 w-12 text-gray-400" />
+                <h3 className="mt-2 text-sm font-medium text-gray-900">
+                  No users found
+                </h3>
+                <p className="mt-1 text-sm text-gray-500">
+                  No users match the current filter
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {users.map((u) => (
+                  <div key={u.id} className="border border-gray-200 rounded-lg p-6">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="text-lg font-semibold text-gray-900">
+                            {u.fullName}
+                          </h3>
+                          <span className="text-sm font-medium px-2.5 py-0.5 bg-blue-100 text-blue-800 rounded">
+                            {u.userType}
+                          </span>
+                          {u.userType === 'investor' && u.isVerified && (
+                            <span className="text-sm font-medium px-2.5 py-0.5 bg-green-100 text-green-800 rounded flex items-center gap-1">
+                              <CheckCircle className="h-3 w-3" />
+                              Verified
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="text-sm text-gray-600 space-y-1">
+                          <p><span className="font-medium">Email:</span> {u.email}</p>
+                          <p><span className="font-medium">Phone:</span> {u.phoneNumber || '—'}</p>
+                          {u.companyName && (
+                            <p><span className="font-medium">Company:</span> {u.companyName}</p>
+                          )}
+                          {u.userType === 'investor' && u.investorType && (
+                            <p><span className="font-medium">Investor Type:</span> {u.investorType}</p>
+                          )}
+                          {u.userType === 'investor' && u.organizationName && (
+                            <p><span className="font-medium">Organization:</span> {u.organizationName}</p>
+                          )}
+                          {u.userType === 'investor' && u.linkedinUrl && (
+                            <p>
+                              <span className="font-medium">LinkedIn:</span>{' '}
+                              <a href={u.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline">
+                                View Profile
+                              </a>
+                            </p>
+                          )}
+                          <p className="text-gray-500">Joined: {new Date(u.createdAt).toLocaleDateString()}</p>
+                        </div>
+                      </div>
+
+                      {u.userType === 'investor' && (
+                        <button
+                          onClick={() => handleVerifyInvestor(u.id, !u.isVerified)}
+                          className={`px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${
+                            u.isVerified
+                              ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                              : 'bg-green-100 text-green-700 hover:bg-green-200'
+                          }`}
+                        >
+                          {u.isVerified ? 'Unverify' : 'Verify'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        )}
       </div>
 
       <Footer />

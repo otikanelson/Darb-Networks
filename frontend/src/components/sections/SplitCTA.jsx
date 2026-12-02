@@ -85,7 +85,7 @@ const SplitCTA = () => {
               </motion.p>
             </div>
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate('/campaigns')}
               className="mt-6 sm:mt-8 self-start inline-flex items-center space-x-2 bg-white hover:bg-primary-50 text-primary-700 font-bold px-6 sm:px-7 py-3 sm:py-3.5   transition-all transform hover:scale-105 text-sm sm:text-base"
             >
               <span>Explore Startups</span>

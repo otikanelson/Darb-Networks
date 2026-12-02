@@ -34,7 +34,7 @@ const { Op } = require("sequelize");
 exports.signup = async (req, res) => {
   try {
     // firebaseAuth middleware already verified token and set req.firebaseUid, req.userEmail
-    const { fullName, companyName, phoneNumber, address, bvn, nin, cacNumber, accountNumber, bankName, userType } = req.body;
+    const { fullName, companyName, phoneNumber, address, bvn, nin, cacNumber, accountNumber, bankName, userType, investorType, organizationName, linkedinUrl } = req.body;
     const firebaseUid = req.firebaseUid;
     const email = req.userEmail;
 
@@ -56,6 +56,25 @@ exports.signup = async (req, res) => {
         finalUserType = userType;
       } else {
         return res.status(400).send({ success: false, message: "Invalid user type" });
+      }
+    }
+
+    // Investor-specific validation
+    if (finalUserType === "investor") {
+      if (!investorType || !['individual', 'angel', 'organization'].includes(investorType)) {
+        return res.status(400).send({ success: false, message: "Valid investorType is required for investors" });
+      }
+
+      if (investorType === "organization" && !organizationName?.trim()) {
+        return res.status(400).send({ success: false, message: "Organization name is required when investorType is 'organization'" });
+      }
+
+      if (!linkedinUrl) {
+        return res.status(400).send({ success: false, message: "LinkedIn URL is required for investors" });
+      }
+
+      if (!/^https:\/\/(www\.)?linkedin\.com\//.test(linkedinUrl)) {
+        return res.status(400).send({ success: false, message: "LinkedIn URL must start with https://linkedin.com or https://www.linkedin.com" });
       }
     }
 
@@ -85,6 +104,9 @@ exports.signup = async (req, res) => {
       cacNumber: cacNumber || null,
       accountNumber: accountNumber || null,
       bankName: bankName || null,
+      investorType: finalUserType === "investor" ? investorType : null,
+      organizationName: finalUserType === "investor" && investorType === "organization" ? organizationName : null,
+      linkedinUrl: finalUserType === "investor" ? linkedinUrl : null,
       isActive: true,
       isVerified: false,
       isEmailVerified: false  // Set by email verification flow
@@ -99,6 +121,9 @@ exports.signup = async (req, res) => {
         fullName: user.fullName,
         userType: user.userType,
         companyName: user.companyName,
+        investorType: user.investorType,
+        organizationName: user.organizationName,
+        linkedinUrl: user.linkedinUrl,
         isActive: user.isActive,
         isVerified: user.isVerified,
         isEmailVerified: user.isEmailVerified,

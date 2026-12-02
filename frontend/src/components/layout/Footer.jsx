@@ -5,10 +5,10 @@ const Footer = () => {
 
   const links = {
     Explore: [
-      { label: 'Browse Campaigns', to: '/dashboard' },
-      { label: 'Tech & Innovation', to: '/dashboard' },
-      { label: 'Health & Fitness', to: '/dashboard' },
-      { label: 'Creative Works', to: '/dashboard' },
+      { label: 'Browse Campaigns', to: '/campaigns' },
+      { label: 'Tech & Innovation', to: '/campaigns' },
+      { label: 'Health & Fitness', to: '/campaigns' },
+      { label: 'Creative Works', to: '/campaigns' },
     ],
     Company: [
       { label: 'About Us', to: '/about' },
@@ -21,7 +21,7 @@ const Footer = () => {
       { label: 'Sign Up', to: '/register' },
       { label: 'Log In', to: '/login' },
       { label: 'Start a Campaign', to: '/pages/CreateCampaign' },
-      { label: 'My Campaigns', to: '/my-campaigns' },
+      { label: 'My Campaigns', to: '/dashboard' },
     ],
   };
 

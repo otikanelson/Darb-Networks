@@ -451,8 +451,9 @@ exports.getAllUsers = async (req, res) => {
 
     const users = await db.sequelize.query(
       `SELECT 
-         id, email, fullName, userType, companyName, 
-         phoneNumber, isActive, isVerified, createdAt,
+         id, email, fullName, userType, companyName, phoneNumber,
+         investorType, organizationName, linkedinUrl,
+         isActive, isVerified, createdAt,
          (SELECT COUNT(*) FROM campaigns WHERE founder_id = users.id) as campaign_count
        FROM users 
        ${whereClause}
@@ -492,6 +493,62 @@ exports.getAllUsers = async (req, res) => {
   }
 };
 
+// Verify or unverify an investor
+exports.verifyInvestor = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isVerified } = req.body;
+
+    if (typeof isVerified !== 'boolean') {
+      return res.status(400).send({
+        success: false,
+        message: 'isVerified must be a boolean'
+      });
+    }
+
+    // Get user to verify it's an investor
+    const User = db.user;
+    const user = await User.findByPk(id);
+
+    if (!user) {
+      return res.status(404).send({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    if (user.userType !== 'investor') {
+      return res.status(400).send({
+        success: false,
+        message: 'Only investor accounts can be verified'
+      });
+    }
+
+    // Update verification status
+    await User.update(
+      { isVerified },
+      { where: { id } }
+    );
+
+    // Get updated user
+    const updatedUser = await User.findByPk(id, {
+      attributes: { exclude: ['password'] }
+    });
+
+    res.status(200).send({
+      success: true,
+      message: `Investor ${isVerified ? 'verified' : 'unverified'} successfully`,
+      data: updatedUser
+    });
+
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: 'Error updating investor verification status'
+    });
+  }
+};
+
 module.exports = {
   getAllCampaignsForReview: exports.getAllCampaignsForReview,
   getCampaignForReview: exports.getCampaignForReview,
@@ -499,5 +556,6 @@ module.exports = {
   rejectCampaign: exports.rejectCampaign,
   toggleFeaturedStatus: exports.toggleFeaturedStatus,
   getDashboardStats: exports.getDashboardStats,
-  getAllUsers: exports.getAllUsers
+  getAllUsers: exports.getAllUsers,
+  verifyInvestor: exports.verifyInvestor
 };

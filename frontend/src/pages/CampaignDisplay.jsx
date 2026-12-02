@@ -352,6 +352,7 @@ const CampaignDisplay = () => {
 
   const canInvest = () =>
     isAuthenticated() &&
+    user?.userType === 'investor' &&
     user?.id !== activeCampaign?.creator?.id &&
     activeCampaign?.status === "approved" &&
     progress < 100 &&
@@ -880,6 +881,8 @@ const CampaignDisplay = () => {
               ) : (
                 <div className="w-full py-3 sm:py-3.5 rounded-xl font-semibold text-center bg-gray-100 text-gray-400 text-xs sm:text-sm">
                   {!isAuthenticated() ? "Log in to Invest"
+                    : user?.userType === 'founder' ? "Manage Campaign"
+                    : user?.userType === 'admin' ? "Admins Cannot Invest"
                     : user?.id === activeCampaign?.creator?.id ? "Your Campaign"
                     : progress >= 100 ? "Fully Funded"
                     : daysLeft <= 0 ? "Campaign Ended"

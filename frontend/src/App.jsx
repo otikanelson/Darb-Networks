@@ -5,7 +5,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 
 // Import pages
 import Home from './pages/Home';
-import Dashboard from './pages/Dashboard';
+import BrowseCampaigns from './pages/BrowseCampaigns';
+import UserDashboard from './pages/UserDashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import About from './pages/About';
@@ -19,7 +20,6 @@ import ResetPassword from './pages/ResetPassword';
 import AdminDashboard from './pages/AdminDashboard';
 
 // Campaign related pages
-import MyCampaigns from './pages/MyCampaigns';
 import CreateCampaign from './pages/CreateCampaign';
 import EditCampaign from './pages/EditCampaign';
 import CampaignDisplay from './pages/CampaignDisplay';
@@ -46,8 +46,8 @@ function App() {
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-of-service" element={<TermsOfService />} />
 
-          {/* Dashboard - Public but shows different content based on auth */}
-          <Route path="/dashboard" element={<Dashboard />} />
+          {/* Public Campaigns Browse Page */}
+          <Route path="/campaigns" element={<BrowseCampaigns />} />
 
           {/* Campaign Display - Public route */}
           <Route path="/campaign/:id" element={<CampaignDisplay />} />
@@ -62,9 +62,17 @@ function App() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
 
+          {/* User Dashboard - Protected, logged-in users only */}
+          <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <UserDashboard />
+            </ProtectedRoute>
+          } />
+
+          {/* Redirect legacy /my-campaigns to /dashboard */}
           <Route path="/my-campaigns" element={
             <ProtectedRoute>
-              <MyCampaigns />
+              <UserDashboard />
             </ProtectedRoute>
           } />
 
@@ -93,7 +101,7 @@ function App() {
             </ProtectedRoute>
           } />
 
-          {/* Investment Routes - NEW */}
+          {/* Investment Routes */}
           
           {/* Payment Verification - Protected Route */}
           <Route path="/investment/verify/:paymentReference" element={
@@ -113,13 +121,6 @@ function App() {
           <Route path="/payment/failed/:paymentReference" element={
             <ProtectedRoute>
               <PaymentVerification />
-            </ProtectedRoute>
-          } />
-
-          {/* Alternative routes for better UX */}
-          <Route path="/create-campaign" element={
-            <ProtectedRoute>
-              <CreateCampaign />
             </ProtectedRoute>
           } />
 
