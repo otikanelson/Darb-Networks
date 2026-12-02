@@ -7,7 +7,6 @@ import {
   sendEmailVerification,
   applyActionCode,
   checkActionCode,
-  currentUser,
   deleteUser as firebaseDeleteUser,
   updateProfile
 } from 'firebase/auth';
@@ -167,20 +166,21 @@ class FirebaseAuthService {
 
       const response = await ApiService.post(API_ENDPOINTS.AUTH.LOGIN, {}, { headers });
 
-      if (response && response.success && response.data) {
+      // ApiService.handleResponse extracts just the data, so response is the user object
+      if (response && response.id && response.email) {
         const user = {
-          id: response.data.id,
-          email: response.data.email,
-          fullName: response.data.fullName,
-          userType: response.data.userType,
-          companyName: response.data.companyName,
-          phoneNumber: response.data.phoneNumber,
-          address: response.data.address,
-          profileImageUrl: response.data.profileImageUrl,
-          isActive: response.data.isActive,
-          isVerified: response.data.isVerified,
-          isEmailVerified: response.data.isEmailVerified,
-          createdAt: response.data.createdAt
+          id: response.id,
+          email: response.email,
+          fullName: response.fullName,
+          userType: response.userType,
+          companyName: response.companyName,
+          phoneNumber: response.phoneNumber,
+          address: response.address,
+          profileImageUrl: response.profileImageUrl,
+          isActive: response.isActive,
+          isVerified: response.isVerified,
+          isEmailVerified: response.isEmailVerified,
+          createdAt: response.createdAt
         };
         this.setCurrentUser(user);
         return user;
@@ -221,20 +221,21 @@ class FirebaseAuthService {
 
       const response = await ApiService.get(API_ENDPOINTS.AUTH.PROFILE, { headers });
 
-      if (response && response.success && response.data) {
+      // ApiService.handleResponse extracts just the data, so response is the user object
+      if (response && response.id && response.email) {
         const user = {
-          id: response.data.id,
-          email: response.data.email,
-          fullName: response.data.fullName,
-          userType: response.data.userType,
-          companyName: response.data.companyName,
-          phoneNumber: response.data.phoneNumber,
-          address: response.data.address,
-          profileImageUrl: response.data.profileImageUrl,
-          isActive: response.data.isActive,
-          isVerified: response.data.isVerified,
-          isEmailVerified: response.data.isEmailVerified,
-          createdAt: response.data.createdAt
+          id: response.id,
+          email: response.email,
+          fullName: response.fullName,
+          userType: response.userType,
+          companyName: response.companyName,
+          phoneNumber: response.phoneNumber,
+          address: response.address,
+          profileImageUrl: response.profileImageUrl,
+          isActive: response.isActive,
+          isVerified: response.isVerified,
+          isEmailVerified: response.isEmailVerified,
+          createdAt: response.createdAt
         };
         this.setCurrentUser(user);
         return user;
@@ -425,20 +426,21 @@ class FirebaseAuthService {
           { headers }
         );
 
-        if (response && response.success && response.data) {
+        // ApiService.handleResponse extracts just the data, so response is the user object
+        if (response && response.id && response.email) {
           const user = {
-            id: response.data.id,
-            email: response.data.email,
-            fullName: response.data.fullName,
-            userType: response.data.userType,
-            companyName: response.data.companyName,
-            phoneNumber: response.data.phoneNumber,
-            address: response.data.address,
-            profileImageUrl: response.data.profileImageUrl,
-            isActive: response.data.isActive,
-            isVerified: response.data.isVerified,
-            isEmailVerified: response.data.isEmailVerified,
-            createdAt: response.data.createdAt
+            id: response.id,
+            email: response.email,
+            fullName: response.fullName,
+            userType: response.userType,
+            companyName: response.companyName,
+            phoneNumber: response.phoneNumber,
+            address: response.address,
+            profileImageUrl: response.profileImageUrl,
+            isActive: response.isActive,
+            isVerified: response.isVerified,
+            isEmailVerified: response.isEmailVerified,
+            createdAt: response.createdAt
           };
           this.setCurrentUser(user);
           return user;
@@ -489,20 +491,21 @@ class FirebaseAuthService {
         { headers }
       );
 
-      if (response && response.success && response.data) {
+      // ApiService.handleResponse extracts just the data, so response is the user object
+      if (response && response.id && response.email) {
         const user = {
-          id: response.data.id,
-          email: response.data.email,
-          fullName: response.data.fullName,
-          userType: response.data.userType,
-          companyName: response.data.companyName,
-          phoneNumber: response.data.phoneNumber,
-          address: response.data.address,
-          profileImageUrl: response.data.profileImageUrl,
-          isActive: response.data.isActive,
-          isVerified: response.data.isVerified,
-          isEmailVerified: response.data.isEmailVerified,
-          createdAt: response.data.createdAt
+          id: response.id,
+          email: response.email,
+          fullName: response.fullName,
+          userType: response.userType,
+          companyName: response.companyName,
+          phoneNumber: response.phoneNumber,
+          address: response.address,
+          profileImageUrl: response.profileImageUrl,
+          isActive: response.isActive,
+          isVerified: response.isVerified,
+          isEmailVerified: response.isEmailVerified,
+          createdAt: response.createdAt
         };
         this.setCurrentUser(user);
         return user;

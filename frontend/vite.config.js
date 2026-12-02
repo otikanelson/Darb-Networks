@@ -7,6 +7,11 @@ export default defineConfig({
     include: ['fast-equals'],
     exclude: []
   },
+  build: {
+    rollupOptions: {
+      external: ['tippy.js']
+    }
+  },
   server: {
     proxy: {
       '/api': {
