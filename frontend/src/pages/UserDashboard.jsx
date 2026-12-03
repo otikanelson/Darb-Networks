@@ -15,10 +15,42 @@ import {
   Eye, Heart, PenLine, DollarSign, Bookmark, Plus, FileText,
   Clock, AlertTriangle, RefreshCw, CheckCircle, XCircle,
   Edit, Trash2, Sparkles, TrendingUp, LayoutGrid, Copy, ExternalLink,
-  Users, Target, Calendar, AlertCircle, ChevronDown,
+  Users, Target, Calendar, AlertCircle, ChevronDown, Zap,
 } from "lucide-react";
+import { CountUp, FadeIn, Stagger, useReducedMotion } from "../animations";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
+
+// ── Pulsing dot component ──────────────────────────────────────────────────────
+const PulsingDot = () => {
+  const prefersReduced = useReducedMotion();
+  
+  // Create styles dynamically
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.4; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pulse-dot {
+          animation: none !important;
+          opacity: 1;
+        }
+      }
+      .pulse-dot {
+        animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+    `;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, []);
+  
+  return (
+    <span className="pulse-dot inline-block w-2 h-2 bg-green-500 rounded-full" title="Activity indicator" />
+  );
+};
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 const STATUS_STYLES = {
@@ -272,28 +304,24 @@ const MyCampaigns = () => {
             </div>
           ) : founderCampaigns.length === 0 ? (
             // Empty state
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="bg-white rounded-2xl border border-gray-100 shadow-sm p-16 text-center"
-            >
-              <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
-                <PenLine className="h-8 w-8 text-gray-400" />
+            <FadeIn variant="scaleUp" duration={600}>
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-16 text-center">
+                <div className="w-16 h-16 bg-gradient-to-br from-primary-100 to-primary-200 rounded-2xl flex items-center justify-center mx-auto mb-5">
+                  <Zap className="h-8 w-8 text-primary-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Your campaign starts here</h3>
+                <p className="text-sm text-gray-500 max-w-sm mx-auto mb-6">
+                  Create your first campaign to track performance
+                </p>
+                <button
+                  onClick={() => navigate("/pages/CreateCampaign")}
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-all hover:scale-105"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create your campaign
+                </button>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">No campaigns yet</h3>
-              <p className="text-sm text-gray-500 max-w-sm mx-auto mb-6">
-                Start creating your first campaign to raise funds.
-              </p>
-              <button
-                onClick={() => navigate("/pages/CreateCampaign")}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-all hover:scale-105"
-              >
-                <Plus className="h-4 w-4" />
-                Create Campaign
-              </button>
-            </motion.div>
-          ) : (
+            </FadeIn> : (
             <>
               {/* Campaign dropdown selector */}
               {founderCampaigns.length > 1 && (
@@ -460,133 +488,166 @@ const MyCampaigns = () => {
                       ────────────────────────────────────────────────────────────────── */}
                   {campaignAnalytics && (
                     <>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                          <p className="text-xs text-gray-500 font-medium mb-2">Total Views</p>
-                          <p className="text-3xl font-bold text-gray-900">
-                            <AnimCount value={campaignAnalytics.totalViews} />
-                          </p>
-                        </div>
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                          <p className="text-xs text-gray-500 font-medium mb-2">Unique Viewers</p>
-                          <p className="text-3xl font-bold text-gray-900">
-                            <AnimCount value={campaignAnalytics.uniqueViewers} />
-                          </p>
-                        </div>
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                          <p className="text-xs text-gray-500 font-medium mb-2">Saves</p>
-                          <p className="text-3xl font-bold text-gray-900">
-                            <AnimCount value={campaignAnalytics.favorites} />
-                          </p>
-                        </div>
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                          <p className="text-xs text-gray-500 font-medium mb-2">Conversion Rate</p>
-                          <p className="text-3xl font-bold text-primary-600">
-                            {formatPercent(campaignAnalytics.conversionRate)}
-                          </p>
-                        </div>
-                      </div>
+                      <Stagger staggerDelay={0.1} variant="fadeIn">
+                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <p className="text-xs text-gray-500 font-medium">Total Views</p>
+                              {campaignAnalytics.totalViews > 0 && <PulsingDot />}
+                            </div>
+                            <p className="text-3xl font-bold text-gray-900">
+                              <CountUp from={0} to={campaignAnalytics.totalViews} duration={1.2} format="plain" />
+                            </p>
+                          </div>
+                        </FadeIn>
+                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                            <p className="text-xs text-gray-500 font-medium mb-2">Unique Viewers</p>
+                            <p className="text-3xl font-bold text-gray-900">
+                              <CountUp from={0} to={campaignAnalytics.uniqueViewers} duration={1.2} format="plain" />
+                            </p>
+                          </div>
+                        </FadeIn>
+                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                            <p className="text-xs text-gray-500 font-medium mb-2">Saves</p>
+                            <p className="text-3xl font-bold text-gray-900">
+                              <CountUp from={0} to={campaignAnalytics.favorites} duration={1.2} format="plain" />
+                            </p>
+                          </div>
+                        </FadeIn>
+                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                            <p className="text-xs text-gray-500 font-medium mb-2">Investors</p>
+                            <p className="text-3xl font-bold text-primary-600">
+                              <CountUp from={0} to={campaignAnalytics.investorCount || 0} duration={1.2} format="plain" />
+                            </p>
+                          </div>
+                        </FadeIn>
+                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                            <p className="text-xs text-gray-500 font-medium mb-2">Conversion Rate</p>
+                            <p className="text-3xl font-bold text-primary-600">
+                              {formatPercent(campaignAnalytics.conversionRate)}
+                            </p>
+                          </div>
+                        </FadeIn>
+                      </Stagger>
 
                       {/* ──────────────────────────────────────────────────────────────────
                           VIEWS CHART (Last 30 days)
                           ────────────────────────────────────────────────────────────────── */}
                       {campaignAnalytics.viewsByDay && campaignAnalytics.viewsByDay.length > 0 && (
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
-                          <h3 className="text-lg font-semibold text-gray-900 mb-6">Views Over Time (Last 30 Days)</h3>
-                          <div className="h-80">
-                            <Line
-                              data={{
-                                labels: campaignAnalytics.viewsByDay.map(d => d.date),
-                                datasets: [
-                                  {
-                                    label: "Views",
-                                    data: campaignAnalytics.viewsByDay.map(d => d.views),
-                                    borderColor: "#3b82f6",
-                                    backgroundColor: "rgba(59, 130, 246, 0.1)",
-                                    borderWidth: 3,
-                                    pointBackgroundColor: "#3b82f6",
-                                    pointBorderColor: "#fff",
-                                    pointBorderWidth: 2,
-                                    pointRadius: 4,
-                                    pointHoverRadius: 6,
-                                    tension: 0.4,
-                                  },
-                                ]
-                              }}
-                              options={{
-                                responsive: true,
-                                maintainAspectRatio: false,
-                                plugins: {
-                                  legend: {
-                                    display: false,
-                                  },
-                                  tooltip: {
-                                    backgroundColor: "rgba(31, 41, 55, 0.95)",
-                                    borderColor: "#374151",
-                                    borderWidth: 1,
-                                    padding: 12,
-                                    titleColor: "#fff",
-                                    bodyColor: "#fff",
-                                    borderRadius: 8,
-                                  },
-                                },
-                                scales: {
-                                  x: {
-                                    grid: {
-                                      color: "rgba(229, 231, 235, 0.5)",
-                                      drawBorder: false,
+                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-6">Views Over Time (Last 30 Days)</h3>
+                            <div className="h-80">
+                              <Line
+                                data={{
+                                  labels: campaignAnalytics.viewsByDay.map(d => d.date),
+                                  datasets: [
+                                    {
+                                      label: "Views",
+                                      data: campaignAnalytics.viewsByDay.map(d => d.views),
+                                      borderColor: "#3b82f6",
+                                      backgroundColor: "rgba(59, 130, 246, 0.1)",
+                                      borderWidth: 3,
+                                      pointBackgroundColor: "#3b82f6",
+                                      pointBorderColor: "#fff",
+                                      pointBorderWidth: 2,
+                                      pointRadius: 4,
+                                      pointHoverRadius: 6,
+                                      tension: 0.4,
                                     },
-                                    ticks: {
-                                      color: "#9ca3af",
-                                      font: { size: 12 },
+                                  ]
+                                }}
+                                options={{
+                                  responsive: true,
+                                  maintainAspectRatio: false,
+                                  animation: {
+                                    duration: 800,
+                                  },
+                                  plugins: {
+                                    legend: {
+                                      display: false,
+                                    },
+                                    tooltip: {
+                                      backgroundColor: "rgba(31, 41, 55, 0.95)",
+                                      borderColor: "#374151",
+                                      borderWidth: 1,
+                                      padding: 12,
+                                      titleColor: "#fff",
+                                      bodyColor: "#fff",
+                                      borderRadius: 8,
                                     },
                                   },
-                                  y: {
-                                    grid: {
-                                      color: "rgba(229, 231, 235, 0.5)",
-                                      drawBorder: false,
+                                  scales: {
+                                    x: {
+                                      grid: {
+                                        color: "rgba(229, 231, 235, 0.5)",
+                                        drawBorder: false,
+                                      },
+                                      ticks: {
+                                        color: "#9ca3af",
+                                        font: { size: 12 },
+                                      },
                                     },
-                                    ticks: {
-                                      color: "#9ca3af",
-                                      font: { size: 12 },
+                                    y: {
+                                      grid: {
+                                        color: "rgba(229, 231, 235, 0.5)",
+                                        drawBorder: false,
+                                      },
+                                      ticks: {
+                                        color: "#9ca3af",
+                                        font: { size: 12 },
+                                      },
+                                      beginAtZero: true,
                                     },
-                                    beginAtZero: true,
                                   },
-                                },
-                              }}
-                            />
+                                }}
+                              />
+                            </div>
                           </div>
-                        </div>
+                        </FadeIn>
                       )}
 
                       {/* ──────────────────────────────────────────────────────────────────
                           RECENT INVESTORS
                           ────────────────────────────────────────────────────────────────── */}
                       {campaignAnalytics.recentInvestors && campaignAnalytics.recentInvestors.length > 0 && (
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
-                          <h3 className="text-lg font-semibold text-gray-900 mb-6">Recent Investors</h3>
-                          <div className="space-y-3">
-                            {campaignAnalytics.recentInvestors.map((investor, idx) => (
-                              <div key={idx} className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center">
-                                    <Users className="h-5 w-5 text-white" />
+                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-6">Recent Investors</h3>
+                            <div className="space-y-3">
+                              {campaignAnalytics.recentInvestors.map((investor, idx) => (
+                                <motion.div
+                                  key={idx}
+                                  initial={{ opacity: 0, x: -10 }}
+                                  whileInView={{ opacity: 1, x: 0 }}
+                                  viewport={{ once: true, margin: "-50px" }}
+                                  transition={{ delay: idx * 0.05 }}
+                                  className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center">
+                                      <Users className="h-5 w-5 text-white" />
+                                    </div>
+                                    <div>
+                                      <p className="font-medium text-gray-900 flex items-center gap-2">
+                                        {investor.fullName}
+                                        {investor.isVerified && <CheckCircle className="h-4 w-4 text-green-500" />}
+                                      </p>
+                                      <p className="text-xs text-gray-500">
+                                        {new Date(investor.date).toLocaleDateString()}
+                                      </p>
+                                    </div>
                                   </div>
-                                  <div>
-                                    <p className="font-medium text-gray-900 flex items-center gap-2">
-                                      {investor.fullName}
-                                      {investor.isVerified && <CheckCircle className="h-4 w-4 text-green-500" />}
-                                    </p>
-                                    <p className="text-xs text-gray-500">
-                                      {new Date(investor.date).toLocaleDateString()}
-                                    </p>
-                                  </div>
-                                </div>
-                                <p className="font-semibold text-gray-900">{formatCurrency(investor.amount)}</p>
-                              </div>
-                            ))}
+                                  <p className="font-semibold text-gray-900">{formatCurrency(investor.amount)}</p>
+                                </motion.div>
+                              ))}
+                            </div>
                           </div>
-                        </div>
+                        </FadeIn>
                       )}
                     </>
                   )}
@@ -756,27 +817,24 @@ const MyCampaigns = () => {
             </AnimatePresence>
           </motion.div>
         ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="bg-white rounded-2xl border border-gray-100 shadow-sm p-16 text-center"
-          >
-            <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
-              {React.createElement(empty.icon, { className: "h-8 w-8 text-gray-400" })}
+          <FadeIn variant="scaleUp" duration={600}>
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-16 text-center">
+              <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
+                {React.createElement(empty.icon, { className: "h-8 w-8 text-gray-400" })}
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{empty.title}</h3>
+              <p className="text-sm text-gray-500 max-w-sm mx-auto mb-6">{empty.msg}</p>
+              {empty.cta && (
+                <button
+                  onClick={() => navigate(empty.to)}
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-all hover:scale-105"
+                >
+                  {empty.to?.includes("Browse") && <Eye className="h-4 w-4" />}
+                  {empty.cta}
+                </button>
+              )}
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">{empty.title}</h3>
-            <p className="text-sm text-gray-500 max-w-sm mx-auto mb-6">{empty.msg}</p>
-            {empty.cta && (
-              <button
-                onClick={() => navigate(empty.to)}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-all hover:scale-105"
-              >
-                {empty.to?.includes("Browse") && <Eye className="h-4 w-4" />}
-                {empty.cta}
-              </button>
-            )}
-          </motion.div>
+          </FadeIn>
         )}
       </div>
 
