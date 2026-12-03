@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { TransitionProvider } from './context/TransitionContext';
+import { TransitionProvider as MotionTransitionProvider } from './animations/context';
 import ErrorBoundary from './components/ErrorBoundary';
 
 // Import pages
@@ -33,10 +34,11 @@ import ProtectedRoute from './components/ProtectedRoute';
 function App() {
   return (
     <ErrorBoundary>
-      <Router>
-        <AuthProvider>
-          <TransitionProvider>
-            <Routes>
+      <MotionTransitionProvider>
+        <Router>
+          <AuthProvider>
+            <TransitionProvider>
+              <Routes>
           {/* Public Routes */}
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -127,11 +129,12 @@ function App() {
           {/* Catch-all route for 404 */}
           <Route path="*" element={<NotFound />} />
         </Routes>
-          </TransitionProvider>
-        </AuthProvider>
-      </Router>
-    </ErrorBoundary>
-  );
-}
+              </TransitionProvider>
+            </AuthProvider>
+          </Router>
+        </MotionTransitionProvider>
+      </ErrorBoundary>
+    );
+  }
 
 export default App;
