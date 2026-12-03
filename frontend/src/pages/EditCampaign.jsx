@@ -5,6 +5,7 @@ import { buildApiUrl } from '../config/apiUrl';
 import ApiService from '../services/apiService';
 import UnifiedNavbar from '../components/layout/Navbars';
 import CampaignEditor from '../components/ui/CampaignEditor';
+import { PageTransition } from '../animations/components/PageTransition';
 import { AlertTriangle } from 'lucide-react';
 
 const EditCampaign = () => {
@@ -68,10 +69,10 @@ const EditCampaign = () => {
   );
 
   return (
-    <>
+    <PageTransition>
       <UnifiedNavbar variant="dashboard" />
       <CampaignEditor mode="edit" initialData={initialData} campaignId={id} />
-    </>
+    </PageTransition>
   );
 };
 

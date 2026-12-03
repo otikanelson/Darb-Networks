@@ -3,6 +3,8 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAuth } from 'firebase/auth';
+import { AnimatePresence, motion } from 'framer-motion';
+import Confetti from 'react-confetti';
 import { buildApiUrl } from '../../config/apiUrl';
 import { useCountry } from '../../context/CountryContext';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +12,7 @@ import ApiService from '../../services/apiService';
 import RichEditor from './RichEditor';
 import toast from 'react-hot-toast';
 import { saveDraftToLocalStorage } from '../../utils/draftManager';
+import { FadeIn, Stagger, LottiePlayer } from '../../animations/components';
 import {
   ChevronLeft, ChevronRight, Check, AlertCircle, Save, Mail,
   Send, X, Plus, Trash2, Image as ImageIcon,
@@ -388,6 +391,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const [globalError, setGlobalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
   const [emailVerified, setEmailVerified] = useState(null);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
 
@@ -660,7 +664,13 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       console.log('✅ Save successful!');
       toast.success(isDraft ? 'Draft saved!' : 'Campaign submitted for review!');
       
-      const navUrl = isDraft ? '/my-campaigns' : `/campaign/${cId}`;
+      // For non-draft (submission), show success screen instead of immediate navigation
+      if (!isDraft) {
+        setShowSuccess(true);
+        return;
+      }
+      
+      const navUrl = '/my-campaigns';
       console.log('🧭 Navigating to:', navUrl);
       navigate(navUrl);
       
@@ -946,158 +956,236 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* ── top progress bar ── */}
-      <div className="h-1 bg-gray-100 fixed top-0 left-0 right-0 z-50">
-        <div className="h-full bg-primary-500 transition-all duration-500" style={{ width: `${pct}%` }} />
-      </div>
+    <AnimatePresence mode="wait">
+      {showSuccess ? (
+        <motion.div
+          key="success"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3 }}
+          className="min-h-screen bg-gradient-to-b from-primary-50 via-white to-gray-50 flex flex-col items-center justify-center px-4 py-10 relative overflow-hidden"
+        >
+          {/* Confetti */}
+          <Confetti
+            width={typeof window !== 'undefined' ? window.innerWidth : 400}
+            height={typeof window !== 'undefined' ? window.innerHeight : 600}
+            numberOfPieces={150}
+            recycle={false}
+            colors={['#16a34a', '#22c55e', '#86efac', '#dcfce7', '#f0fdf4']}
+          />
 
-      <div className="flex flex-1 pt-1">
-        {/* ── left sidebar ── */}
-        <aside className="hidden lg:flex flex-col w-64 xl:w-72 flex-shrink-0 bg-white border-r border-gray-100 min-h-screen px-5 py-10 sticky top-0 h-screen overflow-y-auto">
-          <div className="mb-8">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-0.5">
-              {mode === 'edit' ? 'Editing Campaign' : 'New Campaign'}
-            </p>
-            <p className="text-xs text-gray-400">{pct}% complete</p>
-          </div>
+          <div className="max-w-md w-full text-center space-y-6 relative z-10">
+            {/* Lottie Animation */}
+            <FadeIn variant="scaleIn" duration={0.6}>
+              <div className="h-32 flex items-center justify-center">
+                <LottiePlayer
+                  src="/animations/success-check.json"
+                  autoPlay={true}
+                  loop={false}
+                  className="w-full h-full"
+                />
+              </div>
+            </FadeIn>
 
-          <nav className="space-y-0.5 flex-1">
-            {STEPS.map((st, i) => {
-              const done = i < step;
-              const active = i === step;
-              return (
-                <button key={st.id} type="button"
-                  onClick={() => { if (i < step) { setStep(i); window.scrollTo({ top: 0 }); } }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all
-                    ${active ? 'bg-primary-50 text-primary-800' : done ? 'text-gray-600 hover:bg-gray-50 cursor-pointer' : 'text-gray-300 cursor-default'}`}>
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold transition-all
-                    ${done ? 'bg-primary-500 text-white' : active ? 'bg-primary-700 text-white' : 'bg-gray-100 text-gray-300'}`}>
-                    {done ? <Check className="h-3 w-3" /> : i + 1}
-                  </div>
-                  <span className={`text-sm font-medium ${active ? 'text-primary-800' : ''}`}>{st.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* save draft shortcut */}
-          <div className="mt-8 pt-6 border-t border-gray-100">
-            <button type="button" onClick={() => save(true)} disabled={saving}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-gray-200 text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition disabled:opacity-40">
-              {saving ? <span className="h-3.5 w-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              Save draft
-            </button>
-          </div>
-        </aside>
-
-        {/* ── main content ── */}
-        <main className="flex-1 flex flex-col min-h-screen">
-          {/* email verification banner */}
-          {emailVerified === false && (
-            <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
-              <Mail className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-amber-900">
-                  Verify your email to submit this campaign. You can keep writing and saving drafts in the meantime.
+            {/* Success Message */}
+            <FadeIn variant="fadeIn" duration={0.6} delay={0.2}>
+              <div>
+                <h2 className="text-3xl font-bold text-gray-900 mb-2">Submitted for review</h2>
+                <p className="text-gray-600 leading-relaxed">
+                  We'll let you know once an admin approves it.
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleResendVerification}
-                  disabled={verificationCooldown > 0}
-                  className="whitespace-nowrap px-3 py-2 text-xs font-medium text-amber-700 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 disabled:opacity-50 transition"
-                >
-                  {verificationCooldown > 0 ? `Resend (${verificationCooldown}s)` : 'Resend'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleVerified}
-                  className="whitespace-nowrap px-3 py-2 text-xs font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
-                >
-                  I've verified
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveDraftAndVerify}
-                  disabled={saving}
-                  className="whitespace-nowrap px-3 py-2 text-xs font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition"
-                >
-                  {saving ? 'Saving...' : 'Save & verify'}
-                </button>
-              </div>
-            </div>
-          )}
+            </FadeIn>
 
-          {/* mobile step bar */}
-          <div className="lg:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-100 sticky top-1 z-40">
-            <span className="text-xs text-gray-400 font-medium whitespace-nowrap">{step + 1}/{STEPS.length}</span>
-            <div className="flex-1 bg-gray-100 rounded-full h-1.5 overflow-hidden">
-              <div className="bg-primary-500 h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <span className="text-xs font-semibold text-gray-600 whitespace-nowrap">{s.label}</span>
-          </div>
-
-          <div className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-10 lg:py-14">
-            {/* step heading */}
-            <div className="mb-8">
-              <p className="text-xs font-semibold text-primary-600 uppercase tracking-widest mb-2">
-                Step {step + 1} of {STEPS.length} · {s.label}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">{s.title}</h1>
-              <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-lg">{s.description}</p>
-            </div>
-
-            {/* global error */}
-            {globalError && (
-              <div className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-100 rounded-2xl text-red-700">
-                <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
-                <p className="text-sm font-medium">{globalError}</p>
-              </div>
-            )}
-
-            {/* step content */}
-            <div>{content()}</div>
-
-            {/* navigation */}
-            <div className="flex items-center justify-between mt-10 pt-6 border-t border-gray-100">
-              <button type="button" onClick={goBack} disabled={step === 0}
-                className="flex items-center gap-2 px-5 py-3 rounded-xl text-gray-500 hover:text-gray-800 hover:bg-gray-100 disabled:opacity-0 transition text-sm font-medium">
-                <ChevronLeft className="h-4 w-4" /> Back
+            {/* CTA Button */}
+            <FadeIn variant="slideUp" duration={0.6} delay={0.4}>
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="w-full px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 transition shadow-md"
+              >
+                Go to dashboard
               </button>
-
-              <div className="flex items-center gap-3">
-                {/* mobile save draft */}
-                <button type="button" onClick={() => save(true)} disabled={saving}
-                  className="lg:hidden flex items-center gap-1.5 px-4 py-3 rounded-xl border border-gray-200 text-gray-500 text-sm font-medium hover:bg-gray-50 disabled:opacity-40 transition">
-                  {saving ? <span className="h-3.5 w-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                  Draft
-                </button>
-
-                {isLast ? (
-                  <button type="button" onClick={() => save(false)} 
-                    disabled={submitting || saving || !emailVerified}
-                    title={!emailVerified ? 'Verify your email to submit' : ''}
-                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm text-sm"
-                  >
-                    {submitting
-                      ? <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      : <Send className="h-4 w-4" />}
-                    {mode === 'edit' ? 'Submit for Approval' : 'Submit Campaign'}
-                  </button>
-                ) : (
-                  <button type="button" onClick={goNext}
-                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 transition shadow-sm text-sm">
-                    Continue <ArrowRight className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            </div>
+            </FadeIn>
           </div>
-        </main>
-      </div>
-    </div>
+        </motion.div>
+      ) : (
+        <div key={`step-${s.id}`} className="min-h-screen bg-gray-50 flex flex-col">
+          {/* ── top progress bar ── */}
+          <div className="h-1 bg-gray-100 fixed top-0 left-0 right-0 z-50">
+            <div className="h-full bg-primary-500 transition-all duration-500" style={{ width: `${pct}%` }} />
+          </div>
+
+          <div className="flex flex-1 pt-1">
+            {/* ── left sidebar ── */}
+            <aside className="hidden lg:flex flex-col w-64 xl:w-72 flex-shrink-0 bg-white border-r border-gray-100 min-h-screen px-5 py-10 sticky top-0 h-screen overflow-y-auto">
+              <div className="mb-8">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-0.5">
+                  {mode === 'edit' ? 'Editing Campaign' : 'New Campaign'}
+                </p>
+                <p className="text-xs text-gray-400">{pct}% complete</p>
+              </div>
+
+              <nav className="space-y-0.5 flex-1">
+                {STEPS.map((st, i) => {
+                  const done = i < step;
+                  const active = i === step;
+                  return (
+                    <button key={st.id} type="button"
+                      onClick={() => { if (i < step) { setStep(i); window.scrollTo({ top: 0 }); } }}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all
+                        ${active ? 'bg-primary-50 text-primary-800' : done ? 'text-gray-600 hover:bg-gray-50 cursor-pointer' : 'text-gray-300 cursor-default'}`}>
+                      <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold transition-all
+                        ${done ? 'bg-primary-500 text-white' : active ? 'bg-primary-700 text-white' : 'bg-gray-100 text-gray-300'}`}>
+                        {done ? <Check className="h-3 w-3" /> : i + 1}
+                      </div>
+                      <span className={`text-sm font-medium ${active ? 'text-primary-800' : ''}`}>{st.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* save draft shortcut */}
+              <div className="mt-8 pt-6 border-t border-gray-100">
+                <button type="button" onClick={() => save(true)} disabled={saving}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-gray-200 text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition disabled:opacity-40">
+                  {saving ? <span className="h-3.5 w-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                  Save draft
+                </button>
+              </div>
+            </aside>
+
+            {/* ── main content ── */}
+            <main className="flex-1 flex flex-col min-h-screen">
+              {/* email verification banner */}
+              {emailVerified === false && (
+                <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
+                  <Mail className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-amber-900">
+                      Verify your email to submit this campaign. You can keep writing and saving drafts in the meantime.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={verificationCooldown > 0}
+                      className="whitespace-nowrap px-3 py-2 text-xs font-medium text-amber-700 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 disabled:opacity-50 transition"
+                    >
+                      {verificationCooldown > 0 ? `Resend (${verificationCooldown}s)` : 'Resend'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleVerified}
+                      className="whitespace-nowrap px-3 py-2 text-xs font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
+                    >
+                      I've verified
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveDraftAndVerify}
+                      disabled={saving}
+                      className="whitespace-nowrap px-3 py-2 text-xs font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition"
+                    >
+                      {saving ? 'Saving...' : 'Save & verify'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* mobile step bar */}
+              <div className="lg:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-100 sticky top-1 z-40">
+                <span className="text-xs text-gray-400 font-medium whitespace-nowrap">{step + 1}/{STEPS.length}</span>
+                <div className="flex-1 bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                  <div className="bg-primary-500 h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="text-xs font-semibold text-gray-600 whitespace-nowrap">{s.label}</span>
+              </div>
+
+              <div className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-10 lg:py-14">
+                {/* step heading with animation */}
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`heading-${s.id}`}
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -24 }}
+                    transition={{ duration: 0.3, ease: 'easeOut' }}
+                    className="mb-8"
+                  >
+                    <p className="text-xs font-semibold text-primary-600 uppercase tracking-widest mb-2">
+                      Step {step + 1} of {STEPS.length} · {s.label}
+                    </p>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">{s.title}</h1>
+                    <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-lg">{s.description}</p>
+                  </motion.div>
+                </AnimatePresence>
+
+                {/* global error */}
+                {globalError && (
+                  <div className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-100 rounded-2xl text-red-700">
+                    <AlertCircle className="h-5 w-5 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm font-medium">{globalError}</p>
+                  </div>
+                )}
+
+                {/* step content with stagger animation */}
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`content-${s.id}`}
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -24 }}
+                    transition={{ duration: 0.3, ease: 'easeOut' }}
+                  >
+                    <FadeIn variant="fadeIn" duration={0.4}>
+                      {content()}
+                    </FadeIn>
+                  </motion.div>
+                </AnimatePresence>
+
+                {/* navigation */}
+                <div className="flex items-center justify-between mt-10 pt-6 border-t border-gray-100">
+                  <button type="button" onClick={goBack} disabled={step === 0}
+                    className="flex items-center gap-2 px-5 py-3 rounded-xl text-gray-500 hover:text-gray-800 hover:bg-gray-100 disabled:opacity-0 transition text-sm font-medium">
+                    <ChevronLeft className="h-4 w-4" /> Back
+                  </button>
+
+                  <div className="flex items-center gap-3">
+                    {/* mobile save draft */}
+                    <button type="button" onClick={() => save(true)} disabled={saving}
+                      className="lg:hidden flex items-center gap-1.5 px-4 py-3 rounded-xl border border-gray-200 text-gray-500 text-sm font-medium hover:bg-gray-50 disabled:opacity-40 transition">
+                      {saving ? <span className="h-3.5 w-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                      Draft
+                    </button>
+
+                    {isLast ? (
+                      <button type="button" onClick={() => save(false)} 
+                        disabled={submitting || saving || !emailVerified}
+                        title={!emailVerified ? 'Verify your email to submit' : ''}
+                        className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm text-sm"
+                      >
+                        {submitting
+                          ? <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          : <Send className="h-4 w-4" />}
+                        {mode === 'edit' ? 'Submit for Approval' : 'Submit Campaign'}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={goNext}
+                        className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 transition shadow-sm text-sm">
+                        Continue <ArrowRight className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 };
 
