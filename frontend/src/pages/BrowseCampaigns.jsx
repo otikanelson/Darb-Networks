@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import Skeleton from "react-loading-skeleton";
+import "react-loading-skeleton/dist/skeleton.css";
 import { useAuth } from "../context/AuthContext";
 import { buildApiUrl, buildImageUrl } from "../config/apiUrl";
 import UnifiedNavbar from "../components/layout/Navbars";
@@ -18,21 +20,29 @@ import {
 
 // ── Skeleton ─────────────────────────────────────────────────────────────────
 const CampaignSkeleton = () => (
-  <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 animate-pulse">
-    <div className="h-48 bg-gradient-to-r from-gray-100 to-gray-200 w-full" />
+  <motion.div
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    exit={{ opacity: 0 }}
+    transition={{ duration: 0.3 }}
+    className="bg-white rounded-2xl overflow-hidden border border-gray-100"
+  >
+    <div className="h-48 bg-gray-100 w-full">
+      <Skeleton height="100%" />
+    </div>
     <div className="p-5 space-y-3">
       <div className="flex justify-between">
-        <div className="h-5 bg-gray-100   w-1/4" />
-        <div className="h-4 bg-gray-100   w-1/5" />
+        <Skeleton width="80px" />
+        <Skeleton width="60px" />
       </div>
-      <div className="h-6 bg-gray-100 rounded w-3/4" />
-      <div className="h-4 bg-gray-100 rounded w-full" />
-      <div className="h-2 bg-gray-100  " />
+      <Skeleton height="24px" />
+      <Skeleton height="16px" />
+      <Skeleton height="8px" />
       <div className="grid grid-cols-3 gap-3 pt-1">
-        {[0, 1, 2].map(i => <div key={i} className="h-8 bg-gray-100 rounded" />)}
+        {[0, 1, 2].map(i => <Skeleton key={i} height="32px" />)}
       </div>
     </div>
-  </div>
+  </motion.div>
 );
 
 // ── List-view card ────────────────────────────────────────────────────────────
@@ -50,21 +60,19 @@ const ListCard = ({ campaign, navigate, buildImageUrl, formatCurrency, calcPct }
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
-      whileHover={{ y: -2 }}
+      whileHover={{ y: -4, boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1)" }}
       transition={{ duration: 0.25 }}
       onClick={() => navigate(`/campaign/${campaign.id}`)}
       className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:border-primary-200 hover:shadow-lg shadow-sm cursor-pointer flex transition-all duration-200"
     >
-      <div className="w-52 h-44 flex-shrink-0 relative overflow-hidden">
+      <motion.div 
+        className="w-52 h-44 flex-shrink-0 relative overflow-hidden"
+        whileHover={{ scale: 1.02 }}
+      >
         <img src={imgSrc} alt={campaign.title}
-          className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+          className="w-full h-full object-cover"
           onError={e => { e.target.src = "/assets/placeholder-campaign.jpg"; }} />
-        {campaign.is_featured && (
-          <div className="absolute top-2 left-2 flex items-center gap-1 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5  ">
-            <Star className="h-3 w-3 fill-current" /> Featured
-          </div>
-        )}
-      </div>
+      </motion.div>
       <div className="flex-1 p-5">
         <div className="flex items-start justify-between gap-3 mb-2">
           <div>
@@ -553,12 +561,27 @@ const BrowseCampaigns = () => {
             )}
 
             {loading ? (
-              /* Updated for 2 columns on mobile: grid-cols-2 */
-              <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5">
-                {[...Array(6)].map((_, i) => <CampaignSkeleton key={i} />)}
-              </div>
+              /* Skeleton loaders with staggered fade animation */
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5"
+              >
+                {[...Array(6)].map((_, i) => (
+                  <motion.div
+                    key={i}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.08 }}
+                  >
+                    <CampaignSkeleton />
+                  </motion.div>
+                ))}
+              </motion.div>
             ) : error ? (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+              <motion.div 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
                 className="text-center py-20 bg-white rounded-2xl border border-gray-100">
                 <SlidersHorizontal className="h-10 w-10 text-red-300 mx-auto mb-3" />
                 <h3 className="text-lg font-semibold text-gray-800 mb-1">Couldn't load campaigns</h3>
@@ -568,7 +591,10 @@ const BrowseCampaigns = () => {
                 </button>
               </motion.div>
             ) : paginated.length === 0 ? (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 100, damping: 20 }}
                 className="text-center py-20 bg-white rounded-2xl border border-gray-100">
                 <Filter className="h-10 w-10 text-gray-300 mx-auto mb-3" />
                 <h3 className="text-lg font-semibold text-gray-800 mb-1">No campaigns match</h3>
@@ -580,26 +606,108 @@ const BrowseCampaigns = () => {
                 )}
               </motion.div>
             ) : viewMode === "grid" ? (
-              /* Updated for 2 columns on mobile: grid-cols-2 */
-              <motion.div layout className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5">
+              /* Grid layout with layout animations and stagger */
+              <motion.div
+                layout
+                className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5"
+                variants={{
+                  hidden: { opacity: 0 },
+                  visible: {
+                    opacity: 1,
+                    transition: {
+                      staggerChildren: 0.05,
+                      delayChildren: 0.1,
+                    }
+                  }
+                }}
+                initial="hidden"
+                animate="visible"
+              >
                 <AnimatePresence mode="popLayout">
-                  {paginated.map((campaign, i) => (
-                    <motion.div key={campaign.id} layout
-                      initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
-                      transition={{ duration: 0.3, delay: i * 0.04 }}>
-                      <CampaignCard campaign={campaign} onFavoriteToggle={handleFavoriteToggle} onViewClick={handleViewClick} />
+                  {paginated.map((campaign) => (
+                    <motion.div
+                      key={campaign.id}
+                      layout
+                      variants={{
+                        hidden: { opacity: 0, scale: 0.9, y: 20 },
+                        visible: {
+                          opacity: 1,
+                          scale: 1,
+                          y: 0,
+                          transition: {
+                            type: "spring",
+                            stiffness: 120,
+                            damping: 20,
+                          }
+                        }
+                      }}
+                      exit={{
+                        opacity: 0,
+                        scale: 0.95,
+                        transition: { duration: 0.2 }
+                      }}
+                      whileHover={{
+                        y: -4,
+                        transition: { duration: 0.2, ease: "easeOut" }
+                      }}
+                    >
+                      <motion.div
+                        whileHover={{ scale: 1.02 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <CampaignCard campaign={campaign} onFavoriteToggle={handleFavoriteToggle} onViewClick={handleViewClick} />
+                      </motion.div>
                     </motion.div>
                   ))}
                 </AnimatePresence>
               </motion.div>
             ) : (
-              <div className="space-y-4">
+              /* List layout with layout animations */
+              <motion.div
+                layout
+                className="space-y-4"
+                variants={{
+                  hidden: { opacity: 0 },
+                  visible: {
+                    opacity: 1,
+                    transition: {
+                      staggerChildren: 0.06,
+                      delayChildren: 0.05,
+                    }
+                  }
+                }}
+                initial="hidden"
+                animate="visible"
+              >
                 <AnimatePresence mode="popLayout">
-                  {paginated.map((campaign, i) => (
-                    <ListCard key={campaign.id} campaign={campaign} navigate={navigate} buildImageUrl={buildImageUrl} formatCurrency={fmt} calcPct={calcPct} />
+                  {paginated.map((campaign) => (
+                    <motion.div
+                      key={campaign.id}
+                      layout
+                      variants={{
+                        hidden: { opacity: 0, x: -20, y: 10 },
+                        visible: {
+                          opacity: 1,
+                          x: 0,
+                          y: 0,
+                          transition: {
+                            type: "spring",
+                            stiffness: 100,
+                            damping: 18,
+                          }
+                        }
+                      }}
+                      exit={{
+                        opacity: 0,
+                        x: 20,
+                        transition: { duration: 0.2 }
+                      }}
+                    >
+                      <ListCard campaign={campaign} navigate={navigate} buildImageUrl={buildImageUrl} formatCurrency={fmt} calcPct={calcPct} />
+                    </motion.div>
                   ))}
                 </AnimatePresence>
-              </div>
+              </motion.div>
             )}
 
             <Pagination />
