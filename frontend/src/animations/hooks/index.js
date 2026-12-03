@@ -1,7 +1,4 @@
-/**
- * Animation Hooks Barrel Export
- * Re-exports custom hooks for animation logic
- * This file will be populated with hook modules in subsequent tasks
- */
-
-// Hooks will be added in task 3
+export { useCountUp } from './useCountUp';
+export { useInView } from './useInView';
+export { useReducedMotion } from './useReducedMotion';
+export { usePageTransition } from './usePageTransition';
