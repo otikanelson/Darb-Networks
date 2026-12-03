@@ -1,7 +1,25 @@
 /**
  * Animation Utilities Barrel Export
  * Re-exports utility functions for animation operations
- * This file will be populated with utility modules in subsequent tasks
  */
 
-// Utilities will be added in task 2
+// Reduced Motion Detection
+export { detectReducedMotion, shouldReduceMotion } from './reducedMotion';
+
+// Easing Functions
+export {
+    easeInOut,
+    easeOut,
+    easeIn,
+    bounce,
+    elasticOut,
+    smoothEase,
+    linear,
+    spring,
+} from './easing';
+
+// Spring Presets
+export { springGentle, springDefault, springBouncy } from './spring';
+
+// GPU Acceleration
+export { useGPUAcceleration, shouldUseGPU } from './gpu';

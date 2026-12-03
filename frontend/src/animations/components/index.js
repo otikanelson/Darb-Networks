@@ -8,3 +8,4 @@ export { FadeIn } from './FadeIn';
 export { LottiePlayer } from './LottiePlayer';
 export { Stagger } from './Stagger';
 export { MilestonePath } from './MilestonePath';
+export { PageTransition } from './PageTransition';
