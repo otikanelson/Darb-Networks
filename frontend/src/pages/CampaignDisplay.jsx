@@ -9,6 +9,7 @@ import { useTransition } from "../context/TransitionContext";
 import { buildImageUrl, buildApiUrl } from "../config/apiUrl";
 import ApiService from "../services/apiService";
 import DOMPurify from "dompurify";
+import { CountUp, MilestonePath } from "../animations";
 import {
   Heart, Share2, MapPin, Eye, Users, DollarSign,
   ArrowLeft, Edit, Play, Star, CheckCircle, AlertTriangle,
@@ -557,13 +558,31 @@ const CampaignDisplay = () => {
           <div className="space-y-4">
             {activeCampaign.milestones?.length ? (
               <>
-                {/* Progress summary */}
-                <div className="flex items-center justify-between text-sm text-gray-500 mb-2">
+                {/* Progress summary with MilestonePath visualization */}
+                <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
                   <span>{activeCampaign.milestones.filter(m => m.status === 'completed').length} of {activeCampaign.milestones.length} milestones completed</span>
                   <span className="font-medium text-primary-600">
                     {Math.round((activeCampaign.milestones.filter(m => m.status === 'completed').length / activeCampaign.milestones.length) * 100)}%
                   </span>
                 </div>
+
+                {/* MilestonePath visualization */}
+                <motion.div
+                  className="flex justify-center py-6 px-4 bg-gradient-to-r from-primary-50 to-blue-50 rounded-2xl border border-primary-100"
+                  initial={{ opacity: 0, y: 10 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, ease: "easeOut" }}
+                  viewport={{ once: false, amount: 0.2 }}>
+                  <div className="text-primary-600">
+                    <MilestonePath
+                      milestones={activeCampaign.milestones}
+                      progress={(activeCampaign.currentAmount || activeCampaign.current_amount) / (activeCampaign.targetAmount || activeCampaign.target_amount)}
+                      orientation="horizontal"
+                      mode="load"
+                      className="w-full h-24"
+                    />
+                  </div>
+                </motion.div>
 
                 {activeCampaign.milestones.map((m, i) => {
                   const isCompleted = m.status === 'completed';
@@ -573,13 +592,16 @@ const CampaignDisplay = () => {
                     : 0;
 
                   return (
-                    <div key={m.id}
+                    <motion.div key={m.id}
                       className={`rounded-2xl border p-5 transition-all ${
                         isCompleted ? 'bg-primary-50 border-primary-200' :
                         isActive    ? 'bg-blue-50 border-blue-200' :
                                       'bg-white border-gray-100'
                       }`}
-                    >
+                      initial={{ opacity: 0, x: -10 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.4, delay: i * 0.1, ease: "easeOut" }}
+                      viewport={{ once: false, amount: 0.2 }}>
                       <div className="flex items-start gap-4">
                         {/* Step indicator */}
                         <div className={`w-8 h-8   flex items-center justify-center flex-shrink-0 text-sm font-bold mt-0.5 ${
@@ -610,9 +632,12 @@ const CampaignDisplay = () => {
                           {m.targetAmount > 0 && (
                             <div className="mb-3">
                               <div className="w-full bg-gray-200   h-1.5 overflow-hidden">
-                                <div
-                                  className={`h-full   transition-all duration-700 ${isCompleted ? 'bg-primary-500' : 'bg-blue-500'}`}
-                                  style={{ width: `${pctFunded}%` }}
+                                <motion.div
+                                  className={`h-full   ${isCompleted ? 'bg-primary-500' : 'bg-blue-500'}`}
+                                  initial={{ width: 0 }}
+                                  whileInView={{ width: `${pctFunded}%` }}
+                                  transition={{ duration: 0.7, ease: "easeOut" }}
+                                  viewport={{ once: false, amount: 0.2 }}
                                 />
                               </div>
                               <div className="flex justify-between text-xs text-gray-500 mt-1">
@@ -639,7 +664,7 @@ const CampaignDisplay = () => {
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
               </>
@@ -832,7 +857,11 @@ const CampaignDisplay = () => {
           <div className="space-y-4">
 
             {/* funding card */}
-            <div ref={fundingCardRef} className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100">
+            <motion.div ref={fundingCardRef} className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100"
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: "easeOut" }}
+              viewport={{ once: false, amount: 0.2 }}>
               <div className="mb-1">
                 <span className="text-2xl sm:text-3xl font-bold text-gray-900">{fmt(activeCampaign.currentAmount)}</span>
               </div>
@@ -841,15 +870,52 @@ const CampaignDisplay = () => {
               </p>
 
               <div className="w-full bg-gray-100 h-2 sm:h-2.5 mb-1 overflow-hidden rounded-full">
-                <div className="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-600 transition-all duration-700"
-                  style={{ width: `${progress}%` }} />
+                <motion.div className="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-600"
+                  initial={{ width: 0 }}
+                  whileInView={{ width: `${progress}%` }}
+                  transition={{ duration: 0.6, ease: "easeOut" }}
+                  viewport={{ once: false, amount: 0.2 }} />
               </div>
               <p className="text-xs text-gray-400 mb-4 sm:mb-5">{Math.round(progress)}% funded</p>
 
               <div className="grid grid-cols-3 gap-2 mb-4 sm:mb-5 py-3 sm:py-4 border-y border-gray-50">
-                <Stat value={activeCampaign.investorCount || 0} label="Investors" />
-                <Stat value={daysLeft} label="Days Left" />
-                <Stat value={activeCampaign.favoriteCount || 0} label="Saves" />
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-gray-900">
+                    <CountUp 
+                      from={0} 
+                      to={activeCampaign.investorCount || 0} 
+                      duration={1.2} 
+                      format="plain" 
+                      threshold={0.2} 
+                    />
+                  </div>
+                  {activeCampaign.investorCount !== undefined && <div className="text-xs text-gray-400">{Math.min(1, activeCampaign.investorCount) ? "" : ""}</div>}
+                  <div className="text-xs text-gray-500 mt-0.5">Investors</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-gray-900">
+                    <CountUp 
+                      from={0} 
+                      to={daysLeft} 
+                      duration={1} 
+                      format="plain" 
+                      threshold={0.2} 
+                    />
+                  </div>
+                  <div className="text-xs text-gray-500 mt-0.5">Days Left</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-gray-900">
+                    <CountUp 
+                      from={0} 
+                      to={activeCampaign.favoriteCount || 0} 
+                      duration={1.2} 
+                      format="plain" 
+                      threshold={0.2} 
+                    />
+                  </div>
+                  <div className="text-xs text-gray-500 mt-0.5">Saves</div>
+                </div>
               </div>
 
               <div className="space-y-2 sm:space-y-2.5 text-xs sm:text-sm mb-4 sm:mb-5">
@@ -991,7 +1057,11 @@ const CampaignDisplay = () => {
 
       {/* ── Sticky invest bar — appears when funding card scrolls out of view ── */}
       {showInvestBar && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-lg">
+        <motion.div 
+          className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-lg"
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.4, ease: "easeOut" }}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-gray-900 truncate">{activeCampaign.title}</p>
@@ -1008,7 +1078,7 @@ const CampaignDisplay = () => {
               Invest Now
             </button>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {showInvestmentModal && (
