@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { ChevronRight, Play, ChevronLeft, Pause } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MilestonePath } from '../../animations';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import { useAuth } from '../../context/AuthContext';
 import CountrySelector from '../ui/CountrySelector';
@@ -12,6 +13,39 @@ const fadeUp = (delay = 0) => ({
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.6, ease: 'easeOut', delay },
 });
+
+// Word-by-word headline animation
+const AnimatedHeadline = ({ text, hasGradient = false }) => {
+  const words = text.split(' ');
+  
+  return (
+    <span className={hasGradient ? "text-transparent bg-clip-text bg-gradient-to-r from-primary-400 via-secondary-400 to-tertiary-300" : "text-white"}>
+      {words.map((word, i) => (
+        <motion.span
+          key={i}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: 0.5,
+            delay: i * 0.06,
+            ease: 'easeOut'
+          }}
+          className="inline-block mr-2"
+        >
+          {word}
+        </motion.span>
+      ))}
+    </span>
+  );
+};
+
+// Milestone progress data for the path
+const milestoneData = [
+  { id: 'idea', label: 'Idea' },
+  { id: 'pilot', label: 'Pilot' },
+  { id: 'launch', label: 'Launch' },
+  { id: 'scale', label: 'Scale' }
+];
 
 const HeroSection = () => {
   const navigate = CustomNav();
@@ -67,43 +101,6 @@ const HeroSection = () => {
     setCurrentIndex((prev) => (prev + 1) % campaigns.length);
   };
 
-  // Fetch featured campaigns
-  useEffect(() => {
-    const fetchCampaigns = async () => {
-      try {
-        setLoading(true);
-        const data = await CampaignService.getFeaturedCampaigns(10);
-        setCampaigns(data);
-      } catch (e) {
-        console.error('Error fetching featured campaigns:', e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchCampaigns();
-  }, []);
-
-  // Transition to carousel after 6 seconds
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowCarousel(true);
-      setIsPlaying(true);
-    }, 6000);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Auto-scroll every 3 seconds when carousel is active
-  useEffect(() => {
-    if (!isPlaying || !showCarousel || campaigns.length === 0) return;
-
-    const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % campaigns.length);
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, [isPlaying, showCarousel, campaigns.length]);
-
   const handleCampaignClick = () => {
     if (user?.userType?.toLowerCase() === 'founder') {
       navigate('/pages/CreateCampaign');
@@ -155,6 +152,19 @@ const HeroSection = () => {
         />
       </div>
 
+      {/* Milestone Path Background - Behind headline */}
+      <div className="absolute inset-0 z-1 opacity-10 pointer-events-none flex items-center justify-center">
+        <div className="scale-75 md:scale-100">
+          <MilestonePath
+            milestones={milestoneData}
+            progress={1}
+            orientation="horizontal"
+            mode="load"
+            className="text-white/30"
+          />
+        </div>
+      </div>
+
       {/* Country Selector - Top Right */}
       <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-20">
         <CountrySelector variant="hero" />
@@ -189,22 +199,20 @@ const HeroSection = () => {
                   <span className="text-primary-100 text-xs sm:text-sm animate-pulse">Africa's leading startup funding platform</span>
                 </motion.div>
 
-                {/* Headline */}
-                <motion.h1 {...fadeUp(0.1)} className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-extrabold text-white leading-[1.1] sm:leading-[1.05] mb-4 sm:mb-6">
-                  Fund your startup
+                {/* Headline with word-by-word animation */}
+                <motion.h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-extrabold leading-[1.1] sm:leading-[1.05] mb-4 sm:mb-6">
+                  <AnimatedHeadline text="Fund your startup" />
                   <br />
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-400 via-secondary-400 to-tertiary-300">
-                    with confidence.
-                  </span>
+                  <AnimatedHeadline text="with confidence." hasGradient={true} />
                 </motion.h1>
 
                 {/* Subheadline */}
-                <motion.p {...fadeUp(0.2)} className="text-base sm:text-lg md:text-xl text-gray-300 leading-relaxed mb-8 sm:mb-10 max-w-xl">
+                <motion.p {...fadeUp(0.4)} className="text-base sm:text-lg md:text-xl text-gray-300 leading-relaxed mb-8 sm:mb-10 max-w-xl">
                   Connect with verified investors across the continent, showcase your innovation, and get the funding you need to grow.
                 </motion.p>
 
                 {/* CTAs */}
-                <motion.div {...fadeUp(0.3)} className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+                <motion.div {...fadeUp(0.5)} className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                   <button
                     onClick={handleCampaignClick}
                     className="bg-primary-600 hover:bg-primary-700 text-white font-bold px-6 sm:px-8 py-3 sm:py-4 flex items-center justify-center space-x-2 transition-all transform hover:scale-105 shadow-lg shadow-primary-500/25 text-sm sm:text-base"
