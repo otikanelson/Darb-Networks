@@ -4,4 +4,7 @@
  * This file will be populated with component modules in subsequent tasks
  */
 
-// Components will be added in tasks 4-9
+export { CountUp } from './CountUp';
+export { LottiePlayer } from './LottiePlayer';
+export { Stagger } from './Stagger';
+export { MilestonePath } from './MilestonePath';
