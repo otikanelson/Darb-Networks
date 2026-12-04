@@ -1,10 +1,12 @@
 import { useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   ChevronRight, ChevronLeft, Eye, EyeOff,
-  User, Mail, Phone, Building, MapPin, CreditCard, Lock, CheckCircle, XCircle
+  User, Mail, Phone, Building, MapPin, CreditCard, Lock, CheckCircle, XCircle, AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { MilestonePath, Stagger, useReducedMotion } from '../animations';
 import toast from 'react-hot-toast';
 
 // ── Validation helpers ──────────────────────────────────────────────────────
@@ -43,14 +45,30 @@ const FieldError = ({ msg }) =>
 const StrengthBar = ({ score }) => {
   const colors = ['bg-red-400', 'bg-orange-400', 'bg-yellow-400', 'bg-blue-400', 'bg-primary-500'];
   const labels = ['Very weak', 'Weak', 'Fair', 'Good', 'Strong'];
+  const prefersReducedMotion = useReducedMotion();
+  
   return (
     <div className="mt-2">
       <div className="flex gap-1 mb-1">
         {[1,2,3,4,5].map(i => (
-          <div key={i} className={`h-1.5 flex-1   transition-all ${i <= score ? colors[score-1] : 'bg-gray-200'}`} />
+          <motion.div 
+            key={i} 
+            className={`h-1.5 flex-1 transition-all ${i <= score ? colors[score-1] : 'bg-gray-200'}`}
+            animate={{ width: i <= score ? '100%' : '100%' }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.3 }}
+          />
         ))}
       </div>
-      {score > 0 && <p className={`text-xs ${score < 3 ? 'text-red-500' : score < 5 ? 'text-yellow-600' : 'text-primary-600'}`}>{labels[score-1]}</p>}
+      {score > 0 && (
+        <motion.p 
+          className={`text-xs ${score < 3 ? 'text-red-500' : score < 5 ? 'text-yellow-600' : 'text-primary-600'}`}
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -5 }}
+          animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.3 }}
+        >
+          {labels[score-1]}
+        </motion.p>
+      )}
     </div>
   );
 };
@@ -59,6 +77,7 @@ const StrengthBar = ({ score }) => {
 const RegisterForm = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
+  const prefersReducedMotion = useReducedMotion();
 
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -242,9 +261,13 @@ const RegisterForm = () => {
 
   // ── Step 1: Account Details ───────────────────────────────────────────────
   const renderStep1 = () => (
-    <div className="space-y-5">
+    <Stagger staggerDelay={0.08}>
       {/* Account type */}
-      <div>
+      <motion.div
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+        animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
         <h3 className="text-sm font-medium text-gray-700 mb-2">Account Type</h3>
         <div className="grid grid-cols-2 gap-4">
           {['founder', 'investor'].map(type => (
@@ -264,10 +287,14 @@ const RegisterForm = () => {
             </button>
           ))}
         </div>
-      </div>
+      </motion.div>
 
       {/* Full Name */}
-      <div>
+      <motion.div
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+        animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: prefersReducedMotion ? 0 : 0.08 }}
+      >
         <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
         <div className="relative">
           <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
@@ -276,10 +303,14 @@ const RegisterForm = () => {
             placeholder="Enter your full name" />
         </div>
         <FieldError msg={fieldErrors.fullName} />
-      </div>
+      </motion.div>
 
       {/* Email */}
-      <div>
+      <motion.div
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+        animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: prefersReducedMotion ? 0 : 0.16 }}
+      >
         <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
         <div className="relative">
           <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
@@ -288,10 +319,14 @@ const RegisterForm = () => {
             placeholder="name@example.com" />
         </div>
         <FieldError msg={fieldErrors.email} />
-      </div>
+      </motion.div>
 
       {/* Phone */}
-      <div>
+      <motion.div
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+        animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: prefersReducedMotion ? 0 : 0.24 }}
+      >
         <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
         <div className="relative">
           <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
@@ -301,16 +336,13 @@ const RegisterForm = () => {
         </div>
         <p className="mt-1 text-xs text-gray-400">Nigerian format: +234 followed by 10 digits</p>
         <FieldError msg={fieldErrors.phoneNumber} />
-      </div>
-    </div>
+      </motion.div>
+    </Stagger>
   );
 
   // ── Step 2: Verification ──────────────────────────────────────────────────
   const renderStep2 = () => (
-    <div className="space-y-5">
-      {formData.userType === 'founder' && (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
+    <Stagger staggerDelay={0.08}>
           <div className="relative">
             <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
             <input type="text" name="companyName" value={formData.companyName} onChange={handleInputChange}
@@ -318,7 +350,7 @@ const RegisterForm = () => {
               placeholder="Your registered company name" />
           </div>
           <FieldError msg={fieldErrors.companyName} />
-        </div>
+        </motion.div>
       )}
 
       {formData.userType === 'investor' && (
@@ -514,31 +546,69 @@ const RegisterForm = () => {
   return (
     <div className="min-h-screen flex">
       {/* Left panel */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-r from-primary-700 to-primary-900 p-12 relative">
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-r from-primary-700 to-primary-900 p-12 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-primary-800/95 to-primary-900/90" />
         <img src="/assets/featured-bg.png" alt="" className="absolute inset-0 w-full h-full object-cover opacity-10" />
+        
+        {/* MilestonePath Animation - 6s loop, 10% opacity, horizontal */}
+        <motion.div
+          className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none"
+          initial={prefersReducedMotion ? { opacity: 0.1 } : { opacity: 0.1 }}
+          animate={prefersReducedMotion ? { opacity: 0.1 } : { opacity: 0.1 }}
+        >
+          <motion.div
+            animate={prefersReducedMotion ? { rotate: 0 } : { rotate: 360 }}
+            transition={{
+              duration: 6,
+              repeat: Infinity,
+              ease: 'linear'
+            }}
+            style={{ transformOrigin: 'center' }}
+          >
+            <svg width="300" height="300" viewBox="0 0 300 300" className="text-white">
+              <motion.path
+                d="M 150 50 L 250 150 L 150 250 L 50 150 Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                fill="none"
+                initial={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                animate={prefersReducedMotion ? { pathLength: 1 } : { pathLength: 1 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 1.5, ease: 'easeInOut' }}
+              />
+              {/* Milestone markers */}
+              <motion.circle cx="150" cy="50" r="6" fill="currentColor" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.1, duration: 0.4 }} />
+              <motion.circle cx="250" cy="150" r="6" fill="currentColor" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.2, duration: 0.4 }} />
+              <motion.circle cx="150" cy="250" r="6" fill="currentColor" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3, duration: 0.4 }} />
+              <motion.circle cx="50" cy="150" r="6" fill="currentColor" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.4, duration: 0.4 }} />
+            </svg>
+          </motion.div>
+        </motion.div>
+        
         <div className="relative z-10 flex flex-col justify-between h-full">
           <div>
             <img src="/assets/Logo.png" alt="Logo" className="h-16 w-auto mb-12" />
             <h1 className="text-4xl font-bold text-white mb-6">Join our community</h1>
             <p className="text-primary-100 text-lg max-w-md">
-              {formData.userType === 'founder'
-                ? 'Create your campaign and connect with investors who believe in your vision.'
-                : 'Discover promising Nigerian startups and be part of their success story.'}
+              A concept platform connecting African founders with investors.
             </p>
           </div>
-          <div className="bg-white/10 backdrop-blur-sm p-6 rounded-xl">
+          <motion.div 
+            className="bg-white/10 backdrop-blur-sm p-6 rounded-xl"
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            transition={{ delay: prefersReducedMotion ? 0 : 0.5, duration: 0.6 }}
+          >
             <p className="text-white italic">
-              "I've invested in three startups through this platform, and the milestone-based funding gives me confidence that my investments are being put to good use."
+              "Connecting African founders with investors who understand their vision and the unique opportunities in the continent."
             </p>
             <div className="flex items-center mt-4">
-              <div className="h-10 w-10   bg-primary-500 flex items-center justify-center text-white font-semibold mr-3">JO</div>
+              <div className="h-10 w-10 bg-primary-500 flex items-center justify-center text-white font-semibold mr-3 rounded-lg">✓</div>
               <div>
-                <p className="text-white font-medium">Johnson Oladele</p>
-                <p className="text-primary-200 text-sm">Angel Investor</p>
+                <p className="text-white font-medium">Darb Network</p>
+                <p className="text-primary-200 text-sm">Connecting founders & investors</p>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
 
