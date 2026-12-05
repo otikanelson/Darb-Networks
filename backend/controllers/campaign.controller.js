@@ -596,6 +596,12 @@ const createCampaign = async (req, res) => {
     const validation = validateCampaign(req.body, isDraftBool);
     if (!validation.isValid) {
       await transaction.rollback();
+      console.error('[CAMPAIGN_VALIDATION_ERROR]', {
+        isDraft: isDraftBool,
+        errors: validation.errors,
+        receivedFields: Object.keys(req.body),
+        body: req.body
+      });
       return res.status(400).send({
         success: false,
         message: 'Validation failed',
