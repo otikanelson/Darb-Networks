@@ -1,0 +1,549 @@
+# Implementation Plan: Motion Layer for Darb Networks
+
+## Overview
+
+This implementation plan converts the Motion Layer architecture design into a 10-step implementation pipeline. Each step builds incrementally on previous steps, integrating Framer Motion and GSAP libraries with a component-based architecture across all pages in the application. The plan includes acceptance criteria, testing steps, and verification commands for each task.
+
+## Tasks
+
+- [x] 1. Set up motion layer directory structure and core configuration
+  - Create the `frontend/src/animations/` directory with subdirectories: `components`, `hooks`, `config`, `utils`, `styles`
+  - Set up configuration files: `timing.config.js`, `keyframes.config.js`, `variants.config.js` with preset durations, easing functions, stagger intervals, and transition delays
+  - Create base utility files: `reducedMotion.js`, `easing.js`, `spring.js`
+  - Install `lottie-react@2.4.0` dependency
+  - Create barrel export `animations/index.js` aggregating all motion layer exports
+  - _Requirements: 2.1, 2.2, 2.3_
+  - **Acceptance Criteria:**
+    - All directories exist under `frontend/src/animations/`
+    - Config files export timing presets (FAST: 200ms, BASE: 300ms, STANDARD: 400ms, SLOW: 600ms, LEISURELY: 1000ms)
+    - Easing functions include ease-in, ease-out, ease-in-out, and cubic-bezier presets
+    - `reducedMotion.js` exports `prefersReducedMotion()` utility function
+    - Barrel export includes all components, hooks, and config
+    - `lottie-react` installed in `package.json` dependencies
+  - **Testing Steps:**
+    - Verify all directories exist: `ls -R frontend/src/animations/`
+    - Verify config exports: `node -e "const c = require('./frontend/src/animations/config'); console.log(c.TIMING)"`
+    - Run `npm run build` to ensure no import errors
+    - Run `npm run preview` to verify build artifact loads without errors
+
+- [x] 2. Implement core animation primitives and utilities
+  - Create `animations/utils/reducedMotion.js`: Export `prefersReducedMotion()` function and `useReducedMotion()` hook for detecting prefers-reduced-motion media query
+  - Create `animations/utils/easing.js`: Export easing function definitions (cubic-bezier presets for ease-in, ease-out, ease-in-out, custom timing functions)
+  - Create `animations/utils/spring.js`: Export spring physics presets with stiffness and damping configurations
+  - Create `animations/utils/index.js`: Barrel export all utilities
+  - _Requirements: 2.1, 4.1_
+  - **Acceptance Criteria:**
+    - `useReducedMotion()` hook returns boolean matching system prefers-reduced-motion setting
+    - Easing functions are valid CSS cubic-bezier strings
+    - Spring presets provide stiffness and damping values (default: stiffness: 100, damping: 10)
+    - All utilities are properly exported from barrel file
+    - Utilities work in both development and production builds
+  - **Testing Steps:**
+    - Create test file verifying `useReducedMotion()` returns true when prefers-reduced-motion is set
+    - Verify easing strings are valid: `console.log(EASING.EASE_OUT)` outputs valid cubic-bezier
+    - Run `npm run build` and check for no errors
+    - Run `npm run preview` and verify utilities load without errors
+
+- [x] 3. Implement core animation hooks (useCountUp, useInView, useReducedMotion, usePageTransition)
+  - Create `animations/hooks/useCountUp.js`: Hook for animating number values from one value to another with customizable duration, easing, and formatting
+  - Create `animations/hooks/useInView.js`: Hook wrapping intersection observer for triggering animations based on element visibility
+  - Create `animations/hooks/useReducedMotion.js`: Hook detecting user's reduced-motion preference with event listener for preference changes
+  - Create `animations/hooks/usePageTransition.js`: Hook managing page transition state (isExiting, isEntering) and lifecycle
+  - Create `animations/hooks/index.js`: Barrel export all hooks
+  - _Requirements: 1.1, 2.1, 4.1_
+  - **Acceptance Criteria:**
+    - `useCountUp()` returns object with displayValue, start, reset methods
+    - `useCountUp()` animates from initial to target value within specified duration (±50ms accuracy)
+    - `useInView()` returns [ref, inView] tuple compatible with React components
+    - `useInView()` triggers animation when element reaches threshold percentage
+    - `useReducedMotion()` hook updates reactively when user changes OS preference
+    - `usePageTransition()` returns isExiting and isEntering boolean states
+    - All hooks exported from barrel file
+  - **Testing Steps:**
+    - Test `useCountUp()` by rendering component and checking displayed value increases monotonically
+    - Test `useInView()` by scrolling element into viewport and verifying callback triggers
+    - Test `useReducedMotion()` by simulating prefers-reduced-motion change and verifying state update
+    - Run `npm run build` and verify no errors
+    - Run `npm run preview` and test hooks in browser
+    - Run `npm test` to verify any unit tests pass
+
+- [x] 4. Implement FadeIn component with animation variants
+  - Create `animations/components/FadeIn.jsx`: Component rendering fade-in animations with variants (fade, slideUp, slideDown, slideLeft, slideRight, scaleUp, scaleDown)
+  - Support `delay`, `duration`, `threshold`, `triggerOnce`, `easing` props
+  - Integrate `useInView()` hook for intersection observer triggering
+  - Integrate `useReducedMotion()` for accessibility compliance (render immediately if reduced motion enabled)
+  - Use Framer Motion for animation implementation
+  - _Requirements: 1.3, 4.1, 5.1, 5.2_
+  - **Acceptance Criteria:**
+    - Component renders content with fade-in animation by default
+    - `variant` prop allows selection of: fade, slideUp, slideDown, slideLeft, slideRight, scaleUp, scaleDown
+    - Animation triggers when element reaches `threshold` percentage (default 0.1)
+    - `triggerOnce={true}` prevents re-animation on subsequent scrolls
+    - `delay` prop applies millisecond delay before animation starts
+    - `duration` prop controls animation duration (default 600ms)
+    - When `prefers-reduced-motion` is active, component renders content immediately without animation
+    - Component accepts `children` prop and renders them with animation wrapper
+    - Final state has opacity: 1 and no transform applied to prevent layout shift
+    - GPU acceleration verified: uses transform and opacity only (no width/height animation)
+  - **Testing Steps:**
+    - Create test component with FadeIn wrapper and verify animation applies
+    - Test all variant types (fade, slideUp, slideDown, etc.) render without errors
+    - Test threshold triggering by scrolling element in/out of viewport
+    - Test triggerOnce: scroll element in, out, then back in; verify animation only plays once
+    - Test prefers-reduced-motion: set matchMedia mock and verify content renders immediately
+    - Test delay application: verify animation starts after specified delay
+    - Run `npm run build` to verify no errors
+    - Run `npm run preview` and manually test animations in browser
+    - Verify frame rate remains 60 FPS using browser DevTools
+
+- [x] 5. Implement Stagger component for sequential child animations
+  - Create `animations/components/Stagger.jsx`: Container component orchestrating sequential animations of child elements
+  - Support `staggerDelay` (default 50ms), `delayChildren`, `variant` (fade, slideUp, scale) props
+  - Calculate delay for nth child as `(n-1) × staggerDelay`
+  - Integrate `useReducedMotion()` for accessibility (skip stagger effects if enabled)
+  - Use Framer Motion's `staggerContainer` and `item` variants
+  - _Requirements: 1.4, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Component accepts multiple children and applies stagger animation
+    - `staggerDelay` prop controls milliseconds between child animations
+    - Child N animates with delay = (N-1) × staggerDelay
+    - `delayChildren` prop applies initial delay before first child animates
+    - `variant` prop selects animation type: fade, slideUp, or scale
+    - When `prefers-reduced-motion` active, renders all children immediately without stagger
+    - Container has proper Framer Motion variants (staggerContainer, item)
+    - Each child receives appropriate animated props
+    - No layout shift occurs during staggered animations
+  - **Testing Steps:**
+    - Create test with Stagger containing 3 children and verify sequential animation
+    - Measure delay between child animations and verify within ±20ms of expected
+    - Test staggerDelay prop with different values (20ms, 50ms, 100ms)
+    - Test delayChildren prop for initial delay
+    - Test all variant types render without errors
+    - Test prefers-reduced-motion: verify all children render immediately without delays
+    - Run `npm run build` and verify no errors
+    - Run `npm run preview` and test visually in browser
+
+- [x] 6. Implement CountUp component for numerical animations
+  - Create `animations/components/CountUp.jsx`: Component animating numerical values from start to end value
+  - Support `from`, `to`, `duration` (default 2000ms), `easing`, `format`, `delay`, `onComplete` props
+  - Integrate GSAP or Framer Motion for counting animation with customizable easing
+  - Ensure displayed value is monotonically increasing/decreasing (no backwards jumps)
+  - Integrate `useReducedMotion()` for accessibility (show final value immediately if enabled)
+  - _Requirements: 1.2, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Component animates from `from` value to `to` value over `duration` milliseconds
+    - Actual duration within ±50ms of specified duration
+    - `format` prop applies custom formatting function to displayed value
+    - If `from > to`, value decreases monotonically; if `from < to`, value increases monotonically
+    - `easing` prop accepts easing function name (linear, easeOut, easeIn, easeInOut)
+    - `delay` prop applies initial delay before counting starts
+    - `onComplete` callback fires when animation finishes
+    - When `prefers-reduced-motion` active, displays final `to` value immediately
+    - Component triggers animation on mount and when `to` value changes
+    - Number formatting handles decimals and thousands separators
+  - **Testing Steps:**
+    - Create test component counting 0 to 1000 and verify final value
+    - Test duration accuracy: measure time from start to end, verify within ±50ms
+    - Test monotonic increase: verify displayed values never decrease during count-up
+    - Test format function: verify custom formatting applied to displayed value
+    - Test all easing types (linear, easeOut, easeIn, easeInOut)
+    - Test delay prop: verify animation starts after specified delay
+    - Test onComplete callback fires when animation finishes
+    - Test prefers-reduced-motion: verify final value shown immediately without animation
+    - Run `npm run build` and verify no errors
+    - Run `npm run preview` and test in browser
+
+- [x] 7. Implement MilestonePath component for progress visualization
+  - Create `animations/components/MilestonePath.jsx`: SVG-based component animating progress along a path with milestone markers
+  - Support props: `milestones` (array of {id, label, percentage, completed}), `currentProgress` (0-100), `pathColor`, `pathWidth`, `showLabels`, `onMilestoneComplete`
+  - Draw SVG path connecting milestone points, animate path drawing based on currentProgress
+  - Create milestone markers (circles or custom icons) at specified percentages
+  - Integrate `useReducedMotion()` for accessibility (show final state immediately if enabled)
+  - _Requirements: 1.5, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Component renders SVG path with responsive scaling
+    - Milestone markers position at correct percentage points (percentage: N means N% along path)
+    - Path animation shows progress from 0% to currentProgress value
+    - `showLabels={true}` displays milestone labels near markers
+    - `onMilestoneComplete()` callback fires when progress reaches milestone percentage
+    - Path color customizable via `pathColor` prop (default: brand color)
+    - Path width customizable via `pathWidth` prop (default: 4px)
+    - Responsive: scales with container width
+    - When `prefers-reduced-motion` active, shows currentProgress state immediately
+    - SVG dimensions maintain aspect ratio
+  - **Testing Steps:**
+    - Create test with 3 milestones at 0%, 50%, 100% and verify positions
+    - Set currentProgress to 50 and verify path fills to 50% mark
+    - Test milestone label display with `showLabels={true}`
+    - Test onMilestoneComplete callback fires at correct percentages
+    - Test path color and width customization
+    - Test responsive scaling by changing container width
+    - Test prefers-reduced-motion: verify final state shown immediately
+    - Run `npm run build` and verify no errors
+    - Run `npm run preview` and test in browser
+
+- [x] 8. Implement LottiePlayer component for animation playback
+  - Create `animations/components/LottiePlayer.jsx`: Component rendering Lottie JSON animations with playback controls
+  - Support props: `src` (URL or object), `autoPlay` (default true), `loop` (default false), `speed` (0.5-2x, default 1), `segments` (frame ranges), `onComplete`, `onSegmentComplete`, `className`
+  - Use `lottie-react` library for animation rendering
+  - Include play/pause/stop/seek controls via ref
+  - Integrate `useReducedMotion()` for accessibility (skip animation if enabled, show fallback)
+  - Clean up animation on component unmount
+  - _Requirements: 1.7, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Component loads and renders Lottie animation from JSON URL or object
+    - `autoPlay={true}` starts animation on mount
+    - `loop={true}` replays animation continuously
+    - `speed` prop controls playback speed (0.5x to 2x supported)
+    - `segments` prop defines custom frame ranges to play
+    - `onComplete` callback fires when animation finishes
+    - `onSegmentComplete` callback fires for each segment completion
+    - Component exposes ref with play, pause, stop, seek methods
+    - When `prefers-reduced-motion` active, shows static first frame or fallback content
+    - Animation cleans up on unmount (no memory leaks)
+    - Handles JSON loading errors gracefully (shows fallback or error message)
+  - **Testing Steps:**
+    - Create test Lottie JSON file and test component loads it
+    - Test autoPlay: verify animation starts on mount
+    - Test loop: verify animation replays after completion
+    - Test speed control: verify animation duration changes with speed value
+    - Test segments: verify only specified frame range plays
+    - Test callbacks: verify onComplete and onSegmentComplete fire at correct times
+    - Test ref methods: call play, pause, stop, seek and verify behavior
+    - Test prefers-reduced-motion: verify fallback content shows
+    - Test JSON loading error handling: verify graceful failure
+    - Run `npm run build` and verify no errors
+    - Run `npm run preview` and test in browser
+
+- [x] 9. Implement PageTransition component for route transitions
+  - Create `animations/components/PageTransition.jsx`: HOC managing page-level entrance and exit animations
+  - Support props: `variant` (fade, slideUp, slideDown, slideLeft, slideRight, scale), `duration` (default 400ms), `exitDuration` (default 300ms), `delay`, `children`
+  - Coordinate exit animation before route change, entrance animation after
+  - Use Framer Motion's `AnimatePresence` for exit animations
+  - Detect route changes and apply appropriate transition direction (forward: left-to-right, back: right-to-left)
+  - Integrate `useReducedMotion()` for accessibility (skip animations if enabled)
+  - Prevent navigation while transition plays (disable route changes during animation)
+  - _Requirements: 1.6, 7.1, 7.2, 7.3, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Component accepts children and applies page transition animation
+    - Exit animation (fade out) plays for exitDuration milliseconds before route change
+    - After route change, entrance animation (fade in) plays for duration milliseconds
+    - `variant` prop selects transition type (fade, slideUp, slideDown, etc.)
+    - Forward navigation uses left-to-right slide direction
+    - Back navigation uses right-to-left slide direction (reverse)
+    - Staggered child animations: hero (0ms), sections (100ms increments), buttons (last)
+    - Total transition time: exitDuration + duration ≤ 600ms
+    - Route changes prevented while animation plays (no overlapping transitions)
+    - When `prefers-reduced-motion` active, transitions skip animation (content renders immediately)
+    - Component detects route via useLocation hook or router context
+    - Works with React Router v6 routing
+  - **Testing Steps:**
+    - Wrap pages with PageTransition and test navigation triggers animation
+    - Verify exit animation plays before route change
+    - Verify entrance animation plays after route change
+    - Test all variant types (fade, slideUp, slideDown, etc.)
+    - Verify animation direction: forward navigation goes left-to-right, back navigation goes right-to-left
+    - Test route change prevention: attempt navigation during animation, verify blocked
+    - Test prefers-reduced-motion: verify transitions skip animation
+    - Measure total transition time, verify ≤ 600ms
+    - Run `npm run build` and verify no errors
+    - Run `npm run preview` and test navigation in browser
+
+- [x] 10. Implement motion layer initialization and TransitionProvider context
+  - Create `animations/context/MotionContext.jsx`: React context providing motion state and configuration to entire app
+  - Implement `MotionProvider` component wrapping app, initializing motion layer on mount
+  - Detect browser capabilities (transform support, animation support, reduced-motion preference)
+  - Set `motionReady` flag when initialization completes
+  - Create `useMotion()` hook to access motion config and state from context
+  - Create fallback animations (opacity-only) if transforms not supported
+  - Create `animations/index.js` to export all public APIs (components, hooks, config, context)
+  - Update `frontend/src/main.jsx` or `App.jsx` to wrap app with MotionProvider
+  - _Requirements: 1.1, 2.1, 2.3, 3.1, 3.2_
+  - **Acceptance Criteria:**
+    - `MotionContext` created with provider and consumer hooks
+    - `MotionProvider` wraps app and runs initialization on mount
+    - Browser capability detection checks: transform support, animation support, reduce-motion preference
+    - `motionReady` flag set to true after initialization completes
+    - `useMotion()` hook returns motion config and state to any component
+    - If transforms not supported, fallback uses opacity-only animations
+    - If animation not supported, skip all animations gracefully
+    - Initialization error logged to console if motion layer setup fails
+    - App continues functioning even if motion layer initialization fails
+    - `animations/index.js` exports all public APIs: components, hooks, config, context
+    - `MotionProvider` can be consumed by all pages
+  - **Testing Steps:**
+    - Wrap test app with MotionProvider and verify no errors
+    - Verify `useMotion()` hook accessible in nested components
+    - Test browser capability detection by mocking navigator properties
+    - Test `motionReady` flag: verify false initially, true after initialization
+    - Test fallback animations: mock transform support as false, verify opacity animations used
+    - Test error handling: simulate initialization error, verify app still works
+    - Verify all exports available from `animations/index.js`
+    - Run `npm run build` and verify no errors
+    - Run `npm run preview` and test in browser
+
+- [x] 11. Checkpoint - Verify core motion layer foundation
+  - Ensure all core components, hooks, and configuration created
+  - Ensure `MotionProvider` context wraps app properly
+  - Ensure `animations/index.js` barrel export complete with all public APIs
+  - Ensure `lottie-react` dependency installed
+  - Run full build and preview to verify no errors
+  - Checkpoint: Ensure all tests pass, ask the user if questions arise.
+
+- [x] 12. Integrate motion layer into Homepage (pages/Home.jsx)
+  - Wrap homepage with `PageTransition` component for page entrance animation
+  - Integrate `Stagger` component in hero section to stagger feature cards with fadeIn or slideUp entrance
+  - Add `CountUp` components for key statistics (active investors, total funded, etc.)
+  - Integrate `FadeIn` component for major sections (features, testimonials, CTA)
+  - Add subtle hover animations to buttons using Framer Motion's `whileHover` on custom Button wrapper
+  - Add continuous background animations (parallax or slow float) using GSAP or Framer Motion
+  - Integrate `useReducedMotion()` to skip animations when accessibility preference set
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Homepage wrapped with `PageTransition` variant="slideUp"
+    - Hero section uses `Stagger` with FadeIn children, staggerDelay=80ms
+    - Statistics section displays CountUp animations for key metrics
+    - Major sections wrapped with FadeIn components
+    - Buttons show subtle scale animations on hover (1.08 scale, 150ms)
+    - Background elements have continuous animations (parallax or float)
+    - All animations skip when prefers-reduced-motion active
+    - Page loads and renders without console errors
+    - Build succeeds: `npm run build`
+    - Preview runs without errors: `npm run preview`
+  - **Testing Steps:**
+    - Visit homepage in browser and verify PageTransition entrance animation
+    - Hover over buttons and verify scale animation applies
+    - Scroll page and verify FadeIn animations trigger when sections scroll into view
+    - Verify CountUp statistics animate from 0 to final value
+    - Set prefers-reduced-motion and reload, verify animations skip
+    - Run `npm run build` and verify success
+    - Run `npm run preview` and test in browser
+    - Open DevTools and verify no console errors
+    - Run `npm test` if unit tests exist
+
+- [x] 13. Integrate motion layer into Browse Campaigns (pages/BrowseCampaigns.jsx)
+  - Wrap page with `PageTransition` for page entrance
+  - Integrate `Stagger` component for campaign cards list, using `FadeIn` variant="slideUp"
+  - Add stagger entrance for filter tags/buttons
+  - Implement filter result re-animation: when filters change, re-animate visible cards with stagger
+  - Add empty state animation using `LottiePlayer` with custom animation
+  - Implement search result transitions with fade-in for new cards
+  - Add infinite scroll with progressive stagger animation for load-more items
+  - Integrate `useReducedMotion()` for accessibility
+  - _Requirements: 1.3, 1.4, 1.7, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Page wrapped with PageTransition entrance animation
+    - Campaign cards stagger-animate on initial load with fadeIn
+    - Filter tags stagger-animate on load
+    - When filters change, visible cards re-animate with stagger effect
+    - Empty state shows LottiePlayer animation
+    - Search results fade in smoothly
+    - Infinite scroll items stagger-animate progressively
+    - All animations skip when prefers-reduced-motion active
+    - Performance remains at 60 FPS (no frame drops during animation)
+    - Build succeeds: `npm run build`
+    - Preview runs without errors: `npm run preview`
+  - **Testing Steps:**
+    - Visit Browse Campaigns page and verify page entrance animation
+    - Verify campaign cards stagger-animate on load
+    - Change filter and verify cards re-animate
+    - Scroll to empty state and verify LottiePlayer animation
+    - Search for campaigns and verify results fade in
+    - Scroll to infinite scroll trigger and verify new items stagger-animate
+    - Set prefers-reduced-motion and reload, verify animations skip
+    - Run `npm run build` and verify success
+    - Run `npm run preview` and test in browser
+    - Use DevTools Performance tab to verify 60 FPS
+
+- [x] 14. Integrate motion layer into Campaign Details page (pages/CampaignDetails.jsx)
+  - Wrap page with `PageTransition` for page entrance
+  - Implement shared element transition from campaign card to details page hero section (if possible, else fade transition)
+  - Stagger-animate campaign sections (hero, description, timeline, backers, comments) with FadeIn
+  - Add CountUp animations for campaign metrics (funded amount, backer count, days remaining)
+  - Implement progress bar animation for funding percentage
+  - Add hover animations to action buttons (invest, share, etc.)
+  - Integrate `useReducedMotion()` for accessibility
+  - _Requirements: 1.2, 1.3, 1.6, 6.1, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Page wrapped with PageTransition entrance animation
+    - Shared element transition animates card to hero section (optional; fallback to fade)
+    - Campaign sections stagger-animate on page load
+    - Campaign metrics display CountUp animations
+    - Progress bar smoothly animates to current funding percentage
+    - Buttons show hover scale animations
+    - All animations skip when prefers-reduced-motion active
+    - Build succeeds: `npm run build`
+    - Preview runs without errors: `npm run preview`
+  - **Testing Steps:**
+    - Navigate to campaign from Browse page and verify entrance animation
+    - Verify metrics animate with CountUp
+    - Verify sections stagger-animate on load
+    - Hover over buttons and verify scale animations
+    - Set prefers-reduced-motion and reload, verify animations skip
+    - Run `npm run build` and verify success
+    - Run `npm run preview` and test in browser
+
+- [x] 15. Integrate motion layer into Campaign Editor (pages/CreateCampaign.jsx, pages/EditCampaign.jsx)
+  - Wrap pages with `PageTransition` for page entrance
+  - Implement `MilestonePath` component showing multi-step progress indicator
+  - Stagger-animate form sections with FadeIn as user progresses through steps
+  - Add validation error animations (shake animation for invalid fields)
+  - Implement step transition animations when moving between form steps
+  - Add success animation (celebratory animation) when campaign created/updated
+  - Integrate `useReducedMotion()` for accessibility
+  - _Requirements: 1.5, 1.3, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Pages wrapped with PageTransition entrance animation
+    - MilestonePath displays current step progress (0-100%)
+    - Form sections stagger-animate when new step loaded
+    - Validation errors show shake animation (400ms duration)
+    - Step transitions fade smoothly
+    - Success animation plays when form submitted (celebratory animation)
+    - All animations skip when prefers-reduced-motion active
+    - Build succeeds: `npm run build`
+    - Preview runs without errors: `npm run preview`
+  - **Testing Steps:**
+    - Navigate to Create Campaign and verify MilestonePath visible
+    - Progress through form steps and verify animations trigger
+    - Submit invalid field and verify shake animation
+    - Complete form and verify success animation
+    - Set prefers-reduced-motion and reload, verify animations skip
+    - Run `npm run build` and verify success
+    - Run `npm run preview` and test in browser
+
+- [x] 16. Integrate motion layer into Founder Dashboard (pages/UserDashboard.jsx)
+  - Wrap page with `PageTransition` for page entrance
+  - Stagger-animate dashboard sections (profile, campaigns, analytics, activity) with FadeIn
+  - Add CountUp animations for all metrics (total funded, investor count, campaign count, etc.)
+  - Implement pulse animation for active/pending campaign status indicators
+  - Stagger-animate campaign cards in dashboard with hover lift effect
+  - Add chart animation as chart data loads and renders
+  - Integrate `useReducedMotion()` for accessibility
+  - _Requirements: 1.2, 1.3, 1.4, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Page wrapped with PageTransition entrance animation
+    - Dashboard sections stagger-animate on page load
+    - Metrics display CountUp animations
+    - Status indicators have pulse animation
+    - Campaign cards hover-lift animation (translateY -4px)
+    - Charts animate as data loads
+    - All animations skip when prefers-reduced-motion active
+    - Build succeeds: `npm run build`
+    - Preview runs without errors: `npm run preview`
+  - **Testing Steps:**
+    - Navigate to dashboard and verify page entrance animation
+    - Verify metrics animate with CountUp
+    - Verify sections stagger-animate on load
+    - Hover over campaign cards and verify lift animation
+    - Verify status indicators pulse animate
+    - Set prefers-reduced-motion and reload, verify animations skip
+    - Run `npm run build` and verify success
+    - Run `npm run preview` and test in browser
+
+- [x] 17. Integrate motion layer into Authentication Pages (pages/Login.jsx, pages/Register.jsx, pages/ForgotPassword.jsx, pages/ResetPassword.jsx)
+  - Wrap each page with `PageTransition` for page entrance animation
+  - Stagger-animate form fields with FadeIn as page loads
+  - Implement validation error animations (shake for invalid fields, red highlight)
+  - Add success animations for auth completion (celebratory animation)
+  - Implement loading animations for auth requests (spinner or Lottie animation)
+  - Add focus animations to form inputs (subtle glow or underline expansion)
+  - Integrate `useReducedMotion()` for accessibility
+  - _Requirements: 1.3, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Each page wrapped with PageTransition entrance animation
+    - Form fields stagger-animate on page load
+    - Validation errors show shake animation (400ms)
+    - Success animations play on auth completion
+    - Loading spinner animates during auth request
+    - Form inputs show focus animations
+    - All animations skip when prefers-reduced-motion active
+    - Build succeeds: `npm run build`
+    - Preview runs without errors: `npm run preview`
+  - **Testing Steps:**
+    - Navigate to login/register pages and verify page entrance animation
+    - Verify form fields stagger-animate
+    - Submit invalid form and verify shake animation
+    - Complete auth and verify success animation
+    - Set prefers-reduced-motion and reload, verify animations skip
+    - Run `npm run build` and verify success
+    - Run `npm run preview` and test in browser
+
+- [x] 18. Integrate motion layer into 404 Page (pages/NotFound.jsx)
+  - Wrap page with `PageTransition` for page entrance animation
+  - Implement 404 illustration animation using `LottiePlayer` component
+  - Stagger-animate navigation links with FadeIn
+  - Add hover animations to navigation links (scale and color transition)
+  - Add background animation (subtle floating elements or parallax)
+  - Integrate `useReducedMotion()` for accessibility
+  - _Requirements: 1.3, 1.7, 4.1, 5.1_
+  - **Acceptance Criteria:**
+    - Page wrapped with PageTransition entrance animation
+    - 404 illustration shows LottiePlayer animation (looping)
+    - Navigation links stagger-animate on page load
+    - Links show hover animations (scale + color)
+    - Background elements animate subtly
+    - All animations skip when prefers-reduced-motion active
+    - Build succeeds: `npm run build`
+    - Preview runs without errors: `npm run preview`
+  - **Testing Steps:**
+    - Navigate to non-existent page and verify 404 page entrance animation
+    - Verify 404 illustration animation plays
+    - Verify navigation links stagger-animate
+    - Hover over links and verify scale/color animations
+    - Set prefers-reduced-motion and reload, verify animations skip
+    - Run `npm run build` and verify success
+    - Run `npm run preview` and test in browser
+
+- [x] 19. Checkpoint - Verify all pages integrated with motion layer
+  - Ensure all pages have PageTransition wrapping
+  - Ensure animations trigger correctly on page navigation
+  - Ensure all animations respect prefers-reduced-motion setting
+  - Ensure performance remains at 60 FPS on target devices
+  - Run full build and preview to verify no errors
+  - Checkpoint: Ensure all tests pass, ask the user if questions arise.
+
+- [x] 20. Final verification and performance optimization
+  - Run full build: `npm run build`
+  - Run preview: `npm run preview` and manually test all animations across all pages
+  - Verify all animations maintain 60 FPS using Chrome DevTools Performance tab
+  - Verify no layout shift (CLS < 0.1) during animations
+  - Test prefers-reduced-motion setting: set in OS and verify all animations skip
+  - Test on mobile device or mobile emulation: verify animations feel snappy
+  - Test on slower devices: verify graceful degradation
+  - Verify bundle size impact of motion layer is acceptable (<100KB additional)
+  - Run any existing tests: `npm test`
+  - Clean up console errors and warnings
+  - Verify no memory leaks by checking DevTools Memory profiler
+  - Document any browser compatibility issues
+  - Final verification: All acceptance criteria met, ask the user if questions arise.
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped for faster MVP
+- Each task references specific requirements for traceability
+- Checkpoints ensure incremental validation at logical breakpoints
+- All animations must maintain 60 FPS performance on target devices (Chrome 90+, Firefox 88+, Safari 14+, Edge 90+)
+- Reduced-motion accessibility must be verified on each page
+- Core implementation tasks build progressively; each step depends on previous steps
+- Testing should include both visual verification in browser and automated tests where applicable
+- Use `npm run build` to verify no build errors after each major task group
+- Use `npm run preview` to verify bundled output runs correctly in production build mode
+- All CSS animations use GPU-accelerated properties (transform, opacity) only; no CPU-intensive properties (width, height, left, right)
+- Lottie animations should be stored as separate JSON files, not embedded
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1"] },
+    { "id": 1, "tasks": ["2", "3"] },
+    { "id": 2, "tasks": ["4", "5", "6", "7", "8", "9"] },
+    { "id": 3, "tasks": ["10"] },
+    { "id": 4, "tasks": ["11"] },
+    { "id": 5, "tasks": ["12", "13", "14", "15", "16", "17", "18"] },
+    { "id": 6, "tasks": ["19"] },
+    { "id": 7, "tasks": ["20"] }
+  ]
+}
+```

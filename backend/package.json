@@ -33,6 +33,7 @@
     "nodemon": "^3.0.1"
   },
   "overrides": {
-    "jwks-rsa": "^3.1.0"
+    "jwks-rsa": "^3.1.0",
+    "htmlparser2": "^8.0.2"
   }
 }
