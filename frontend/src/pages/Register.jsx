@@ -342,7 +342,10 @@ const RegisterForm = () => {
 
   // ── Step 2: Verification ──────────────────────────────────────────────────
   const renderStep2 = () => (
-    <Stagger staggerDelay={0.08}>
+    <div className="space-y-5">
+      {formData.userType === 'founder' && (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
           <div className="relative">
             <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
             <input type="text" name="companyName" value={formData.companyName} onChange={handleInputChange}
@@ -350,9 +353,8 @@ const RegisterForm = () => {
               placeholder="Your registered company name" />
           </div>
           <FieldError msg={fieldErrors.companyName} />
-        </motion.div>
+        </div>
       )}
-
       {formData.userType === 'investor' && (
         <>
           {/* Investor Type */}
@@ -367,7 +369,6 @@ const RegisterForm = () => {
             </select>
             <FieldError msg={fieldErrors.investorType} />
           </div>
-
           {/* Organization Name (shown only when type is Organization) */}
           {formData.investorType === 'organization' && (
             <div>
@@ -381,7 +382,6 @@ const RegisterForm = () => {
               <FieldError msg={fieldErrors.organizationName} />
             </div>
           )}
-
           {/* LinkedIn Profile URL */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">LinkedIn Profile URL <span className="text-red-500">*</span></label>
@@ -395,7 +395,6 @@ const RegisterForm = () => {
           </div>
         </>
       )}
-
       {/* BVN */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">BVN <span className="text-gray-400 font-normal">(Bank Verification Number)</span></label>
@@ -409,7 +408,6 @@ const RegisterForm = () => {
         <p className="mt-1 text-xs text-gray-400">{formData.bvn.length}/11 digits</p>
         <FieldError msg={fieldErrors.bvn} />
       </div>
-
       {/* NIN */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">NIN <span className="text-gray-400 font-normal">(National Identification Number)</span></label>
@@ -423,7 +421,6 @@ const RegisterForm = () => {
         <p className="mt-1 text-xs text-gray-400">{formData.nin.length}/11 digits</p>
         <FieldError msg={fieldErrors.nin} />
       </div>
-
       {/* CAC (founders only) */}
       {formData.userType === 'founder' && (
         <div>
@@ -440,7 +437,6 @@ const RegisterForm = () => {
           <FieldError msg={fieldErrors.cacNumber} />
         </div>
       )}
-
       {/* Address */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
