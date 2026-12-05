@@ -321,7 +321,8 @@ const MyCampaigns = () => {
                   Create your campaign
                 </button>
               </div>
-            </FadeIn> : (
+            </FadeIn>
+          ) : (
             <>
               {/* Campaign dropdown selector */}
               {founderCampaigns.length > 1 && (
