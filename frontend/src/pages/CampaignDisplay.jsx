@@ -957,7 +957,7 @@ const CampaignDisplay = () => {
                 </div>
               )}
               {canInvest() && <p className="text-xs text-gray-400 text-center mt-2">Secure payments via Paystack</p>}
-            </div>
+            </motion.div>
 
             {/* creator card */}
             <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
