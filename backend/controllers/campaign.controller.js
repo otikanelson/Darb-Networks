@@ -5,6 +5,16 @@ const CampaignStatsService = require('../services/campaignStatsService');
 const { sendError } = require("../utils/http");
 const logger = console;
 
+// Helper to generate a placeholder image URL for draft campaigns
+const getPlaceholderImageUrl = (campaignTitle, campaignId) => {
+  // Generate a deterministic placeholder using campaign title/ID
+  // Using a service like placeholder.com or ui-avatars
+  const encoded = encodeURIComponent(campaignTitle || `Campaign ${campaignId}`);
+  // Fallback to a generated placeholder with colors based on ID
+  const hue = (campaignId % 360);
+  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect fill='%23hsl(${hue},70%25,80%25)' width='600' height='400'/%3E%3Ctext x='50%25' y='50%25' font-size='48' font-weight='bold' fill='%23333' text-anchor='middle' dominant-baseline='middle' font-family='system-ui'%3E${encoded.substring(0, 20)}...%3C/text%3E%3C/svg%3E`;
+};
+
 // Helper to build image URLs
 const buildImageUrl = (url) => {
   if (!url) return null;
@@ -18,7 +28,8 @@ const formatCampaignCard = (campaign) => {
   if (!campaign) return null;
 
   const rawImage = campaign.main_image_url || campaign.coverImage || campaign.cover_image || campaign.image;
-  const processedImage = buildImageUrl(rawImage);
+  // For drafts without an image, use placeholder
+  const processedImage = buildImageUrl(rawImage) || (campaign.status === 'draft' ? getPlaceholderImageUrl(campaign.title, campaign.id) : null);
 
   // Founder Name Resolution
   const founderName = campaign.founder_name || campaign.fullName || campaign.founderName || campaign.founder?.fullName;
