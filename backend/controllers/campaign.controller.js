@@ -596,12 +596,10 @@ const createCampaign = async (req, res) => {
     const validation = validateCampaign(req.body, isDraftBool);
     if (!validation.isValid) {
       await transaction.rollback();
-      console.error('[CAMPAIGN_VALIDATION_ERROR]', {
-        isDraft: isDraftBool,
-        errors: validation.errors,
-        receivedFields: Object.keys(req.body),
-        body: req.body
-      });
+      console.error('[CAMPAIGN_VALIDATION_ERROR] isDraft:', isDraftBool);
+      console.error('[CAMPAIGN_VALIDATION_ERROR] Errors:', JSON.stringify(validation.errors, null, 2));
+      console.error('[CAMPAIGN_VALIDATION_ERROR] Fields received:', Object.keys(req.body).join(', '));
+      console.error('[CAMPAIGN_VALIDATION_ERROR] Required fields - title:', req.body.title ? 'YES' : 'NO', 'category:', req.body.category ? 'YES' : 'NO', 'location:', req.body.location ? 'YES' : 'NO', 'country:', req.body.country ? 'YES' : 'NO', 'description:', req.body.description ? 'YES (len:' + (req.body.description?.length || 0) + ')' : 'NO');
       return res.status(400).send({
         success: false,
         message: 'Validation failed',
