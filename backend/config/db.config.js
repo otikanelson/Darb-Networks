@@ -27,9 +27,9 @@ module.exports = {
   // For serverless: minimal pool, aggressively recycle connections
   // TiDB closes idle connections after ~30 minutes, so we recycle much sooner
   pool: {
-    max: 1,        // Only 1 connection at a time (serverless)
+    max: 5,        // Allow up to 5 concurrent connections
     min: 0,        // Don't pre-allocate
-    acquire: 30000,
+    acquire: 60000, // 60 second timeout for acquiring a connection
     idle: 30000,   // Close idle connections after 30 seconds
     evict: 30000,  // Check and evict every 30 seconds
     validate: (connection) => {
