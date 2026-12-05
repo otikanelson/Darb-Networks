@@ -15,47 +15,81 @@ const stripHtml = (html) => html?.replace(/<[^>]*>/g, '').trim() || '';
 const validateCampaign = (data, isDraft = true) => {
   const errors = {};
 
-  // Basics (always required if provided)
-  if (!data.title || !data.title.trim()) {
-    errors.title = 'Title is required';
-  } else if (data.title.length < VALIDATION_RULES.title.min) {
-    errors.title = `Title must be at least ${VALIDATION_RULES.title.min} characters`;
-  } else if (data.title.length > VALIDATION_RULES.title.max) {
-    errors.title = `Title must not exceed ${VALIDATION_RULES.title.max} characters`;
-  }
+  // For drafts, be lenient - allow empty basics
+  // For submission (non-draft), enforce all requirements
 
-  if (!data.category) {
-    errors.category = 'Category is required';
-  } else if (!CAMPAIGN_CATEGORIES.includes(data.category)) {
-    errors.category = 'Invalid category';
-  }
+  // Basics - required for submission, optional for drafts (but validate format if provided)
+  if (!isDraft) {
+    // SUBMISSION: Strict validation
+    if (!data.title || !data.title.trim()) {
+      errors.title = 'Title is required';
+    } else if (data.title.length < VALIDATION_RULES.title.min) {
+      errors.title = `Title must be at least ${VALIDATION_RULES.title.min} characters`;
+    } else if (data.title.length > VALIDATION_RULES.title.max) {
+      errors.title = `Title must not exceed ${VALIDATION_RULES.title.max} characters`;
+    }
 
-  if (!data.location || !data.location.trim()) {
-    errors.location = 'Location is required';
-  } else if (data.location.length < VALIDATION_RULES.location.min) {
-    errors.location = `Location must be at least ${VALIDATION_RULES.location.min} characters`;
-  } else if (data.location.length > VALIDATION_RULES.location.max) {
-    errors.location = `Location must not exceed ${VALIDATION_RULES.location.max} characters`;
-  }
+    if (!data.category) {
+      errors.category = 'Category is required';
+    } else if (!CAMPAIGN_CATEGORIES.includes(data.category)) {
+      errors.category = 'Invalid category';
+    }
 
-  if (!data.country) {
-    errors.country = 'Country is required';
-  } else if (!CAMPAIGN_COUNTRIES.includes(data.country)) {
-    errors.country = 'Invalid country';
-  }
+    if (!data.location || !data.location.trim()) {
+      errors.location = 'Location is required';
+    } else if (data.location.length < VALIDATION_RULES.location.min) {
+      errors.location = `Location must be at least ${VALIDATION_RULES.location.min} characters`;
+    } else if (data.location.length > VALIDATION_RULES.location.max) {
+      errors.location = `Location must not exceed ${VALIDATION_RULES.location.max} characters`;
+    }
 
-  if (!data.description || !data.description.trim()) {
-    errors.description = 'Description is required';
+    if (!data.country) {
+      errors.country = 'Country is required';
+    } else if (!CAMPAIGN_COUNTRIES.includes(data.country)) {
+      errors.country = 'Invalid country';
+    }
+
+    if (!data.description || !data.description.trim()) {
+      errors.description = 'Description is required';
+    } else {
+      const plainText = stripHtml(data.description);
+      if (plainText.length < VALIDATION_RULES.description.min) {
+        errors.description = `Description must be at least ${VALIDATION_RULES.description.min} characters of plain text`;
+      } else if (plainText.length > VALIDATION_RULES.description.max) {
+        errors.description = `Description must not exceed ${VALIDATION_RULES.description.max} characters of plain text`;
+      }
+    }
   } else {
-    const plainText = stripHtml(data.description);
-    if (plainText.length < VALIDATION_RULES.description.min) {
-      errors.description = `Description must be at least ${VALIDATION_RULES.description.min} characters of plain text`;
-    } else if (plainText.length > VALIDATION_RULES.description.max) {
-      errors.description = `Description must not exceed ${VALIDATION_RULES.description.max} characters of plain text`;
+    // DRAFT: Only validate format if provided, don't require
+    if (data.title && data.title.length < VALIDATION_RULES.title.min) {
+      errors.title = `Title must be at least ${VALIDATION_RULES.title.min} characters`;
+    } else if (data.title && data.title.length > VALIDATION_RULES.title.max) {
+      errors.title = `Title must not exceed ${VALIDATION_RULES.title.max} characters`;
+    }
+
+    if (data.category && !CAMPAIGN_CATEGORIES.includes(data.category)) {
+      errors.category = 'Invalid category';
+    }
+
+    if (data.location && data.location.length > VALIDATION_RULES.location.max) {
+      errors.location = `Location must not exceed ${VALIDATION_RULES.location.max} characters`;
+    }
+
+    if (data.country && !CAMPAIGN_COUNTRIES.includes(data.country)) {
+      errors.country = 'Invalid country';
+    }
+
+    if (data.description) {
+      const plainText = stripHtml(data.description);
+      if (plainText.length < VALIDATION_RULES.description.min) {
+        errors.description = `Description must be at least ${VALIDATION_RULES.description.min} characters of plain text`;
+      } else if (plainText.length > VALIDATION_RULES.description.max) {
+        errors.description = `Description must not exceed ${VALIDATION_RULES.description.max} characters of plain text`;
+      }
     }
   }
 
-  // Problem & Solution (required on submit, optional for drafts)
+  // Problem & Solution - required ONLY on submit, completely optional for drafts
   if (!isDraft) {
     if (!data.problemStatement || !stripHtml(data.problemStatement).trim()) {
       errors.problemStatement = 'Problem statement is required';
@@ -69,13 +103,8 @@ const validateCampaign = (data, isDraft = true) => {
       errors.solution = `Solution must not exceed ${VALIDATION_RULES.solution.max} characters of plain text`;
     }
   } else {
-    // For drafts, only validate format if provided
-    if (data.problemStatement && stripHtml(data.problemStatement).length > VALIDATION_RULES.problemStatement.max) {
-      errors.problemStatement = `Problem statement must not exceed ${VALIDATION_RULES.problemStatement.max} characters of plain text`;
-    }
-    if (data.solution && stripHtml(data.solution).length > VALIDATION_RULES.solution.max) {
-      errors.solution = `Solution must not exceed ${VALIDATION_RULES.solution.max} characters of plain text`;
-    }
+    // For drafts, skip validation even if provided - user is in progress
+    // We only validate if they explicitly try to submit later
   }
 
   // Optional rich text fields (validate format if provided)
@@ -98,7 +127,7 @@ const validateCampaign = (data, isDraft = true) => {
     errors.risksAndChallenges = `Risks and challenges must not exceed ${VALIDATION_RULES.risksAndChallenges.max} characters of plain text`;
   }
 
-  // Funding (required on submit, optional for drafts)
+  // Funding - required ONLY on submit, completely optional for drafts
   if (!isDraft) {
     if (!data.targetAmount) {
       errors.targetAmount = 'Target amount is required';
@@ -133,31 +162,7 @@ const validateCampaign = (data, isDraft = true) => {
       }
     }
   } else {
-    // For drafts, only validate format if provided
-    if (data.targetAmount) {
-      const target = parseFloat(data.targetAmount);
-      if (isNaN(target) || target < VALIDATION_RULES.targetAmount.min) {
-        errors.targetAmount = `Minimum target amount is ₦${VALIDATION_RULES.targetAmount.min.toLocaleString('en-NG')}`;
-      }
-    }
-    if (data.minimumInvestment) {
-      const min = parseFloat(data.minimumInvestment);
-      const target = parseFloat(data.targetAmount);
-      if (isNaN(min) || min < VALIDATION_RULES.minimumInvestment.min) {
-        errors.minimumInvestment = `Minimum investment must be at least ₦${VALIDATION_RULES.minimumInvestment.min.toLocaleString('en-NG')}`;
-      } else if (!isNaN(target) && min > target) {
-        errors.minimumInvestment = 'Minimum investment must not exceed target amount';
-      }
-    }
-    if (data.endDate) {
-      const endDate = new Date(data.endDate);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const daysDiff = Math.floor((endDate - today) / (1000 * 60 * 60 * 24));
-      if (daysDiff < VALIDATION_RULES.endDate.minDaysFromNow || daysDiff > VALIDATION_RULES.endDate.maxDaysFromNow) {
-        errors.endDate = `End date must be between ${VALIDATION_RULES.endDate.minDaysFromNow} and ${VALIDATION_RULES.endDate.maxDaysFromNow} days from today`;
-      }
-    }
+    // For drafts, skip validation even if provided
   }
 
   // Maximum investment
@@ -193,7 +198,7 @@ const validateCampaign = (data, isDraft = true) => {
     }
   }
 
-  // Cover image (required on submit for non-drafts)
+  // Cover image (required ONLY on submit for non-drafts, optional for drafts)
   if (!isDraft && !data.mainImageUrl) {
     errors.mainImageUrl = 'Cover image is required';
   }
