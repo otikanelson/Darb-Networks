@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   optimizeDeps: {
-    include: ['fast-equals'],
-    exclude: []
+    include: ['react', 'react-dom'],
+    exclude: ['lucide-react']
   },
   build: {
     rollupOptions: {
