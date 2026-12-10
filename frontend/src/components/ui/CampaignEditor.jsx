@@ -724,7 +724,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
             <div>
               <Label required>Category</Label>
               <select value={form.category} onChange={e => set('category', e.target.value)} className={inp(errors.category)}>
-                <option value="">Pick oneÃ¢â‚¬Â¦</option>
+                <option value="">Pick one</option>
                 {CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
               <Err msg={errors.category} />
