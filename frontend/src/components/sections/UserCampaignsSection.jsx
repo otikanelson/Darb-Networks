@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Star, TrendingUp } from 'lucide-react';
 import { motion } from 'framer-motion';
+import DarbLoader from '../DarbLoader';
 import { useAuth } from '../../context/AuthContext';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import CampaignService from '../../services/CampaignService';
 import { buildImageUrl } from '../../config/apiUrl';
 
-// ── Compact horizontal card used in the 2×2 grid ────────────────────────────
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Compact horizontal card used in the 2ÃƒÆ’Ã¢â‚¬â€2 grid ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 const CompactCard = ({ campaign, onClick }) => {
   const imageUrl = campaign.main_image_url
     ? campaign.main_image_url.startsWith('http')
@@ -43,8 +44,8 @@ const CompactCard = ({ campaign, onClick }) => {
         </h4>
         {/* Mini progress */}
         <div className="mt-2 flex items-center gap-2">
-          <div className="flex-1 h-1 bg-white/20   overflow-hidden">
-            <div className="h-full bg-primary-400  " style={{ width: `${pct}%` }} />
+          <div className="flex-1 h-1 rounded-full bg-white/20 overflow-hidden">
+            <div className="h-full rounded-full bg-primary-400" style={{ width: \\%\ }} />
           </div>
           <span className="text-xs text-primary-300 font-medium flex-shrink-0">{pct}%</span>
         </div>
@@ -54,7 +55,7 @@ const CompactCard = ({ campaign, onClick }) => {
   );
 };
 
-// ── Hero tall card ────────────────────────────────────────────────────────────
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Hero tall card ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 const HeroCard = ({ campaign, onClick }) => {
   const imageUrl = campaign.main_image_url
     ? campaign.main_image_url.startsWith('http')
@@ -85,7 +86,7 @@ const HeroCard = ({ campaign, onClick }) => {
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
 
       {/* Featured badge */}
-      <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-yellow-400/90 text-yellow-900 text-xs font-bold px-3 py-1  ">
+      <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-yellow-400/90 text-yellow-900 text-xs font-bold px-3 py-1 rounded-full">
         <Star className="h-3 w-3 fill-current" /> FEATURED
       </div>
 
@@ -103,14 +104,14 @@ const HeroCard = ({ campaign, onClick }) => {
             <span>{fmt(campaign.current_amount)} raised</span>
             <span className="text-primary-400 font-semibold">{pct}%</span>
           </div>
-          <div className="h-1.5 bg-white/20   overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-primary-400 to-primary-300  " style={{ width: `${pct}%` }} />
+          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+            <div className="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-300" style={{ width: \\%\ }} />
           </div>
         </div>
 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7   bg-primary-500/30 flex items-center justify-center text-white text-xs font-bold">
+            <div className="w-7 h-7 rounded-full bg-primary-500/30 flex items-center justify-center text-white text-xs font-bold">
               {(campaign.founder_name || 'A').charAt(0).toUpperCase()}
             </div>
             <span className="text-sm text-gray-300">{campaign.founder_name || 'Anonymous'}</span>
@@ -124,7 +125,7 @@ const HeroCard = ({ campaign, onClick }) => {
   );
 };
 
-// ── Main section ──────────────────────────────────────────────────────────────
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Main section ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 const UserCampaignsSection = () => {
   const { isAuthenticated } = useAuth();
   const [campaigns, setCampaigns] = useState([]);
@@ -158,7 +159,7 @@ const UserCampaignsSection = () => {
   const [hero, ...rest] = campaigns;
 
   return (
-    <section className="relative py-24 overflow-hidden">
+    <section className="relative py-20 sm:py-24 overflow-hidden">
       {/* Dark gradient background */}
       <div className="absolute inset-0 bg-gradient-to-b from-gray-900 via-gray-900 to-primary-950" />
       <img src="/assets/featured-bg.png" alt=""
@@ -178,11 +179,11 @@ const UserCampaignsSection = () => {
               <TrendingUp className="h-5 w-5 text-primary-400" />
               <span className="text-primary-400 font-semibold text-sm uppercase tracking-widest">Top Picks</span>
             </div>
-            <h2 className="text-4xl font-bold text-white">Campaigns to Watch</h2>
+            <h2 className="text-3xl sm:text-4xl font-bold text-white">Campaigns to Watch</h2>
             <p className="text-gray-400 mt-2">Hand-picked opportunities from across Africa</p>
           </div>
           <button
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/campaigns')}
             className="hidden md:flex items-center gap-2 text-primary-400 hover:text-primary-300 font-semibold transition-colors"
           >
             <span>Browse all</span><ArrowRight className="h-5 w-5" />
@@ -192,19 +193,19 @@ const UserCampaignsSection = () => {
         {/* Content */}
         {loading ? (
           <div className="flex justify-center py-24">
-            <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-400 border-t-transparent" />
+            <DarbLoader size={48} variant="spinner" />
           </div>
         ) : campaigns.length === 0 ? (
           <div className="text-center py-24">
             <p className="text-gray-400 text-lg mb-6">No featured campaigns yet.</p>
-            <button onClick={() => navigate('/dashboard')}
-              className="bg-primary-600 hover:bg-primary-500 text-white px-8 py-3   inline-flex items-center gap-2">
+            <button onClick={() => navigate('/campaigns')}
+              className="bg-primary-600 hover:bg-primary-700 text-white px-8 py-3 rounded-lg inline-flex items-center gap-2">
               <span>Browse All Startups</span><ArrowRight className="h-5 w-5" />
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-            {/* Hero card — spans 2 cols */}
+            {/* Hero card ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â spans 2 cols */}
             {hero && (
               <motion.div
                 className="lg:col-span-2"
@@ -213,11 +214,11 @@ const UserCampaignsSection = () => {
                 viewport={{ once: true }}
                 transition={{ duration: 0.55, ease: 'easeOut' }}
               >
-                <HeroCard campaign={hero} onClick={() => navigate(`/campaign/${hero.id}`)} />
+                <HeroCard campaign={hero} onClick={() => navigate(\/campaign/\\)} />
               </motion.div>
             )}
 
-            {/* 2×2 compact grid — spans 3 cols */}
+            {/* 2ÃƒÆ’Ã¢â‚¬â€2 compact grid ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â spans 3 cols */}
             <motion.div
               className="lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-4 content-start"
               initial={{ opacity: 0, x: 30 }}
@@ -232,7 +233,7 @@ const UserCampaignsSection = () => {
                   viewport={{ once: true }}
                   transition={{ duration: 0.4, delay: 0.15 + i * 0.08 }}
                 >
-                  <CompactCard campaign={c} onClick={() => navigate(`/campaign/${c.id}`)} />
+                  <CompactCard campaign={c} onClick={() => navigate(\/campaign/\\)} />
                 </motion.div>
               ))}
 
@@ -243,10 +244,10 @@ const UserCampaignsSection = () => {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.4, delay: 0.4 }}
-                  onClick={() => navigate('/dashboard')}
+                  onClick={() => navigate('/campaigns')}
                   className="flex flex-col items-center justify-center gap-3 bg-primary-600/20 hover:bg-primary-600/30 border border-primary-500/30 rounded-2xl p-6 cursor-pointer transition-colors group"
                 >
-                  <div className="w-10 h-10   bg-primary-500/20 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-full bg-primary-500/20 flex items-center justify-center">
                     <ArrowRight className="h-5 w-5 text-primary-400 group-hover:translate-x-1 transition-transform" />
                   </div>
                   <p className="text-primary-300 font-semibold text-sm text-center">Explore more startups</p>

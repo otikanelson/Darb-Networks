@@ -1,6 +1,7 @@
 // CampaignEditor
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import DarbLoader from '../DarbLoader';
 import { useNavigate } from 'react-router-dom';
 import { getAuth } from 'firebase/auth';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -19,7 +20,7 @@ import {
   DollarSign, MapPin, Calendar, Info, ArrowRight, FileText, Link as LinkIcon, Download,
 } from 'lucide-react';
 
-// ─── data ─────────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ data Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const CATEGORIES = [
   'Audio','Tools','Education','Energy & Green Tech','Fashion & Wearables',
   'Food & Beverages','Health & Fitness','Home','Phones & Accessories',
@@ -41,7 +42,7 @@ const STEPS = [
     id: 'problem',
     label: 'The Problem',
     title: 'What problem are you solving?',
-    description: 'Investors fund solutions to real problems. Be specific — use data, name who is affected, and show the cost of inaction.',
+    description: 'Investors fund solutions to real problems. Be specific Ã¢â‚¬â€ use data, name who is affected, and show the cost of inaction.',
     fields: ['problemStatement'],
   },
   {
@@ -95,14 +96,14 @@ const STEPS = [
   },
 ];
 
-// ─── helpers ──────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const stripHtml = (h) => h?.replace(/<[^>]*>/g, '').trim() || '';
 const fmtNum = (v) => {
   const n = parseFloat(String(v || '').replace(/,/g, ''));
   return isNaN(n) ? v : n.toLocaleString('en-NG');
 };
 
-// ─── tiny components ──────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ tiny components Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const Label = ({ children, required, sub }) => (
   <div className="mb-2">
     <label className="text-sm font-semibold text-gray-800">
@@ -121,7 +122,7 @@ const inp = (err) =>
    focus:ring-2 focus:ring-primary-500 focus:border-transparent
    ${err ? 'border-red-300 bg-red-50' : 'border-gray-200 bg-white hover:border-gray-300'}`;
 
-// ─── ImageUploadZone ──────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ ImageUploadZone Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const ImageUploadZone = ({ value, onChange, onRemove, multiple = false, compact = false }) => {
   const onDrop = useCallback((e) => {
     e.preventDefault();
@@ -167,7 +168,7 @@ const ImageUploadZone = ({ value, onChange, onRemove, multiple = false, compact 
         <span className="text-sm text-gray-400 group-hover:text-primary-600 transition">
           Drop here or <span className="font-medium underline underline-offset-2">browse</span>
         </span>
-        <span className="text-xs text-gray-300 mt-1">JPG, PNG, WebP · max 10 MB</span>
+        <span className="text-xs text-gray-300 mt-1">JPG, PNG, WebP Ã‚Â· max 10 MB</span>
         <input type="file" className="hidden" accept="image/*" multiple={multiple}
           onChange={e => { onChange(multiple ? Array.from(e.target.files) : e.target.files[0]); e.target.value = ''; }} />
       </label>
@@ -175,7 +176,7 @@ const ImageUploadZone = ({ value, onChange, onRemove, multiple = false, compact 
   );
 };
 
-// ─── VideoList ────────────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ VideoList Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const VideoList = ({ videos, onChange }) => {
   const update = (i, v) => { const a = [...videos]; a[i] = v; onChange(a); };
   const remove = (i) => onChange(videos.filter((_, idx) => idx !== i));
@@ -184,7 +185,7 @@ const VideoList = ({ videos, onChange }) => {
       {videos.map((url, i) => (
         <div key={i} className="flex gap-2 items-center">
           <input type="url" value={url} onChange={e => update(i, e.target.value)}
-            placeholder="https://youtube.com/watch?v=…"
+            placeholder="https://youtube.com/watch?v=Ã¢â‚¬Â¦"
             className={inp(false) + ' flex-1'} />
           <button type="button" onClick={() => remove(i)}
             className="p-2.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl border border-gray-200 transition flex-shrink-0">
@@ -200,7 +201,7 @@ const VideoList = ({ videos, onChange }) => {
   );
 };
 
-// ─── DocumentUploadZone ───────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ DocumentUploadZone Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const DocumentUploadZone = ({ documents, onChange }) => {
   const [inputType, setInputType] = useState('url'); // 'url' or 'file'
   const [urlInput, setUrlInput] = useState('');
@@ -327,7 +328,7 @@ const DocumentUploadZone = ({ documents, onChange }) => {
                 type="url"
                 value={urlInput}
                 onChange={e => setUrlInput(e.target.value)}
-                placeholder="https://docs.google.com/presentation/… or https://example.com/model.xlsx"
+                placeholder="https://docs.google.com/presentation/Ã¢â‚¬Â¦ or https://example.com/model.xlsx"
                 className={inp(false)}
               />
             </div>
@@ -372,14 +373,14 @@ const DocumentUploadZone = ({ documents, onChange }) => {
       </div>
 
       <p className="text-xs text-gray-500">
-        💡 <strong>Tip:</strong> Upload pitch decks, financial models, whitepapers, market research, or any documents that strengthen your campaign. 
+        Ã°Å¸â€™Â¡ <strong>Tip:</strong> Upload pitch decks, financial models, whitepapers, market research, or any documents that strengthen your campaign. 
         You can add links to Google Drive, Dropbox, or direct file uploads.
       </p>
     </div>
   );
 };
 
-// ─── CampaignEditor ───────────────────────────────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ CampaignEditor Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const navigate = useNavigate();
   const { country } = useCountry();
@@ -493,7 +494,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       setEmailVerified(auth.currentUser.emailVerified);
       
       if (auth.currentUser.emailVerified) {
-        toast.success('✅ Email verified! You can now submit campaigns.');
+        toast.success('Ã¢Å“â€¦ Email verified! You can now submit campaigns.');
       } else {
         toast.error('Email not yet verified. Please check your inbox.');
       }
@@ -608,13 +609,13 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       const result = await ApiService[mode === 'create' ? 'post' : 'put'](url, p);
       
       if (!result.success && !result.data?.id && !result.id) {
-        console.log('❌ Request failed!');
+        console.log('Ã¢ÂÅ’ Request failed!');
         throw new Error(result.message || result.error || 'Save failed');
       }
       
       const cId = result.data?.id || result.id || campaignId;
-      console.log('✅ Campaign ID:', cId);
-      console.log('📸 Gallery files to upload:', galleryFiles.length);
+      console.log('Ã¢Å“â€¦ Campaign ID:', cId);
+      console.log('Ã°Å¸â€œÂ¸ Gallery files to upload:', galleryFiles.length);
       
       if (mainImageFile && cId) {
         try {
@@ -661,7 +662,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         }
       }
       
-      console.log('✅ Save successful!');
+      console.log('Ã¢Å“â€¦ Save successful!');
       toast.success(isDraft ? 'Draft saved!' : 'Campaign submitted for review!');
       
       // For non-draft (submission), show success screen instead of immediate navigation
@@ -671,16 +672,16 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       }
       
       const navUrl = '/my-campaigns';
-      console.log('🧭 Navigating to:', navUrl);
+      console.log('Ã°Å¸Â§Â­ Navigating to:', navUrl);
       navigate(navUrl);
       
-      console.log('💾 ===== CAMPAIGN EDITOR SAVE END =====');
+      console.log('Ã°Å¸â€™Â¾ ===== CAMPAIGN EDITOR SAVE END =====');
     } catch (err) {
-      console.error('❌ ===== CAMPAIGN EDITOR SAVE ERROR =====');
-      console.error('❌ Error:', err);
-      console.error('❌ Error message:', err.message);
-      console.error('❌ Error response:', err.response?.data);
-      console.error('❌ ======================================');
+      console.error('Ã¢ÂÅ’ ===== CAMPAIGN EDITOR SAVE ERROR =====');
+      console.error('Ã¢ÂÅ’ Error:', err);
+      console.error('Ã¢ÂÅ’ Error message:', err.message);
+      console.error('Ã¢ÂÅ’ Error response:', err.response?.data);
+      console.error('Ã¢ÂÅ’ ======================================');
       
       // Handle EMAIL_NOT_VERIFIED specially: saved as draft, show banner
       if (err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
@@ -702,17 +703,17 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const isLast = step === STEPS.length - 1;
   const pct = Math.round(((step + 1) / STEPS.length) * 100);
 
-  // ── step content ──────────────────────────────────────────────────────────
+  // Ã¢â€â‚¬Ã¢â€â‚¬ step content Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   const content = () => {
     switch (s.id) {
 
       case 'basics': return (
         <div className="space-y-7">
           <div>
-            <Label required sub="This is the headline investors see first — make it specific and compelling.">Campaign Title</Label>
+            <Label required sub="This is the headline investors see first Ã¢â‚¬â€ make it specific and compelling.">Campaign Title</Label>
             <input value={form.title} onChange={e => set('title', e.target.value)}
               className={inp(errors.title)} maxLength={100}
-              placeholder="e.g. SwiftPay — Instant cross-border remittance for West Africa" />
+              placeholder="e.g. SwiftPay Ã¢â‚¬â€ Instant cross-border remittance for West Africa" />
             <div className="flex justify-between mt-1.5">
               <Err msg={errors.title} />
               <span className="text-xs text-gray-300 ml-auto">{form.title.length}/100</span>
@@ -723,7 +724,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
             <div>
               <Label required>Category</Label>
               <select value={form.category} onChange={e => set('category', e.target.value)} className={inp(errors.category)}>
-                <option value="">Pick one…</option>
+                <option value="">Pick oneÃ¢â‚¬Â¦</option>
                 {CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
               <Err msg={errors.category} />
@@ -740,7 +741,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
           </div>
 
           <div>
-            <Label required sub="2–3 sentences shown on campaign cards. Hook investors immediately.">Short Description</Label>
+            <Label required sub="2Ã¢â‚¬â€œ3 sentences shown on campaign cards. Hook investors immediately.">Short Description</Label>
             <RichEditor value={form.description} onChange={v => set('description', v)}
               placeholder="What does your startup do, who is it for, and why now?" minHeight={180} />
             <Err msg={errors.description} />
@@ -789,7 +790,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
               placeholder="How do you make money? What's your pricing? How will you spend the funds raised?" minHeight={320} />
           </div>
           <div>
-            <Label sub="Year 1–3 revenue projections with key assumptions.">Financial Projections</Label>
+            <Label sub="Year 1Ã¢â‚¬â€œ3 revenue projections with key assumptions.">Financial Projections</Label>
             <RichEditor value={form.financialProjections} onChange={v => set('financialProjections', v)}
               placeholder="Share your revenue and growth projections. Include the assumptions behind the numbers." minHeight={280} />
           </div>
@@ -804,7 +805,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
               placeholder="Introduce your founding team. What makes you uniquely qualified to execute this?" minHeight={320} />
           </div>
           <div>
-            <Label sub="Be honest — investors respect founders who've thought through what could go wrong.">Risks & Challenges</Label>
+            <Label sub="Be honest Ã¢â‚¬â€ investors respect founders who've thought through what could go wrong.">Risks & Challenges</Label>
             <RichEditor value={form.risksAndChallenges} onChange={v => set('risksAndChallenges', v)}
               placeholder="What are the biggest risks? How do you plan to mitigate them?" minHeight={280} />
           </div>
@@ -822,21 +823,21 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
             />
           </div>
           <div>
-            <Label sub="Product shots, team photos, traction screenshots — up to 8 images.">Gallery Images</Label>
+            <Label sub="Product shots, team photos, traction screenshots Ã¢â‚¬â€ up to 8 images.">Gallery Images</Label>
             <ImageUploadZone
               multiple
               compact
               value={[...galleryImages, ...galleryFiles]}
               onChange={files => {
-                console.log('📸 Gallery files selected:', files);
+                console.log('Ã°Å¸â€œÂ¸ Gallery files selected:', files);
                 setGalleryFiles(p => {
                   const newFiles = [...p, ...files].slice(0, 8);
-                  console.log('📸 Updated gallery files:', newFiles.length);
+                  console.log('Ã°Å¸â€œÂ¸ Updated gallery files:', newFiles.length);
                   return newFiles;
                 });
               }}
               onRemove={i => {
-                console.log('🗑️ Removing gallery image at index:', i);
+                console.log('Ã°Å¸â€”â€˜Ã¯Â¸Â Removing gallery image at index:', i);
                 if (i < galleryImages.length) return;
                 setGalleryFiles(p => p.filter((_, idx) => idx !== i - galleryImages.length));
               }}
@@ -1012,13 +1013,13 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         </motion.div>
       ) : (
         <div key={`step-${s.id}`} className="min-h-screen bg-gray-50 flex flex-col">
-          {/* ── top progress bar ── */}
+          {/* Ã¢â€â‚¬Ã¢â€â‚¬ top progress bar Ã¢â€â‚¬Ã¢â€â‚¬ */}
           <div className="h-1 bg-gray-100 fixed top-0 left-0 right-0 z-50">
             <div className="h-full bg-primary-500 transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
 
           <div className="flex flex-1 pt-1">
-            {/* ── left sidebar ── */}
+            {/* Ã¢â€â‚¬Ã¢â€â‚¬ left sidebar Ã¢â€â‚¬Ã¢â€â‚¬ */}
             <aside className="hidden lg:flex flex-col w-64 xl:w-72 flex-shrink-0 bg-white border-r border-gray-100 min-h-screen px-5 py-10 sticky top-0 h-screen overflow-y-auto">
               <div className="mb-8">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-0.5">
@@ -1050,13 +1051,13 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
               <div className="mt-8 pt-6 border-t border-gray-100">
                 <button type="button" onClick={() => save(true)} disabled={saving}
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-gray-200 text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition disabled:opacity-40">
-                  {saving ? <span className="h-3.5 w-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                  {saving ? <DarbLoader size={14} variant="spinner" /> : <Save className="h-3.5 w-3.5" />}
                   Save draft
                 </button>
               </div>
             </aside>
 
-            {/* ── main content ── */}
+            {/* Ã¢â€â‚¬Ã¢â€â‚¬ main content Ã¢â€â‚¬Ã¢â€â‚¬ */}
             <main className="flex-1 flex flex-col min-h-screen">
               {/* email verification banner */}
               {emailVerified === false && (
@@ -1116,7 +1117,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
                     className="mb-8"
                   >
                     <p className="text-xs font-semibold text-primary-600 uppercase tracking-widest mb-2">
-                      Step {step + 1} of {STEPS.length} · {s.label}
+                      Step {step + 1} of {STEPS.length} Ã‚Â· {s.label}
                     </p>
                     <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">{s.title}</h1>
                     <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-lg">{s.description}</p>
@@ -1157,7 +1158,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
                     {/* mobile save draft */}
                     <button type="button" onClick={() => save(true)} disabled={saving}
                       className="lg:hidden flex items-center gap-1.5 px-4 py-3 rounded-xl border border-gray-200 text-gray-500 text-sm font-medium hover:bg-gray-50 disabled:opacity-40 transition">
-                      {saving ? <span className="h-3.5 w-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                      {saving ? <DarbLoader size={14} variant="spinner" /> : <Save className="h-3.5 w-3.5" />}
                       Draft
                     </button>
 
@@ -1168,7 +1169,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
                         className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 text-white font-semibold hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm text-sm"
                       >
                         {submitting
-                          ? <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          ? <DarbLoader size={16} variant="spinner" />
                           : <Send className="h-4 w-4" />}
                         {mode === 'edit' ? 'Submit for Approval' : 'Submit Campaign'}
                       </button>

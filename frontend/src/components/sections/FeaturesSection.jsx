@@ -15,17 +15,17 @@ const features = [
     icon: Globe2,
     title: 'Continental Investor Network',
     description:
-      'Access a curated network of verified investors from Nigeria, Kenya, Ghana, South Africa, and beyond — all in one place.',
+      'Access a curated network of verified investors from Nigeria, Kenya, Ghana, South Africa, and beyond â€” all in one place.',
     badge: 'Pan-African Ecosystem',
     accent: 'primary',
   },
   {
     id: 'escrow',
     icon: ShieldCheck,
-    title: 'Milestone-Based Funding',
+    title: 'Milestone-Based Campaigns',
     description:
-      'Funds are held in escrow and released as you hit pre-defined milestones, giving investors confidence and founders accountability.',
-    badge: 'Escrow Security',
+      'Campaigns are structured around milestones so backers can see what their money is meant to unlock.',
+    badge: 'Milestone Model',
     accent: 'secondary',
   },
   {
@@ -49,12 +49,10 @@ const features = [
 ];
 
 const TICKER_ITEMS = [
-  'SECURE FUNDING — MILESTONE-BASED RELEASES',
-  'VERIFIED INVESTORS — PAN-AFRICAN NETWORK',
-  'CAMPAIGN ANALYTICS — REAL-TIME TRACKING',
-  'QUICK LAUNCH — UNDER 60 MINUTES',
-  'TRANSPARENT PROCESS — ESCROW PROTECTION',
-  'FOUNDER SUPPORT — GUIDED CAMPAIGN SETUP',
+  'VERIFIED INVESTORS â€” PAN-AFRICAN NETWORK',
+  'CAMPAIGN ANALYTICS â€” REAL-TIME TRACKING',
+  'QUICK LAUNCH â€” UNDER 60 MINUTES',
+  'FOUNDER SUPPORT â€” GUIDED CAMPAIGN SETUP',
 ];
 
 const ACCENT = {
@@ -204,7 +202,7 @@ const FeaturesSection = () => {
             Built for <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-secondary-400">African</span> startups
           </h2>
           <p data-reveal="sub" className="mx-auto mt-4 max-w-xl text-base text-slate-400 sm:text-lg">
-            Every feature is shaped around the real mechanics of raising capital across the continent —
+            Every feature is shaped around the real mechanics of raising capital across the continent â€”
             not a template borrowed from somewhere else.
           </p>
         </div>
@@ -277,7 +275,7 @@ const FeaturesSection = () => {
                       key={i}
                       className="flex items-center gap-2 px-4 font-mono text-[11px] tracking-wide text-secondary-400/90"
                     >
-                      <span className="text-primary-400">■</span> {item}
+                      <span className="text-primary-400">â– </span> {item}
                     </span>
                   ))}
                 </div>
@@ -326,7 +324,7 @@ const FeaturesSection = () => {
                     <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-5 hover:bg-white/[0.05] transition-colors">
                       <div className="flex items-center justify-between text-xs font-bold text-slate-50">
                         <span className="flex items-center gap-1 text-secondary-400">
-                          <CheckCircle2 className="h-4 w-4" /> Escrow Protected
+                          <CheckCircle2 className="h-4 w-4" /> Milestone Tracked
                         </span>
                         <span className="font-mono">Milestone-Based</span>
                       </div>
@@ -345,7 +343,7 @@ const FeaturesSection = () => {
                       <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 hover:bg-white/[0.05] transition-colors">
                         <div className="mb-2 flex items-center justify-between text-primary-400">
                           <Users className="h-4 w-4" />
-                          <span className="rounded bg-primary-500/10 px-1.5 py-0.5 text-[10px] font-bold text-primary-400">
+                          <span className="rounded-full bg-primary-500/10 px-3 py-1 text-[10px] font-bold text-primary-400">
                             Live
                           </span>
                         </div>
@@ -355,7 +353,7 @@ const FeaturesSection = () => {
                       <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 hover:bg-white/[0.05] transition-colors">
                         <div className="mb-2 flex items-center justify-between text-secondary-400">
                           <TrendingUp className="h-4 w-4" />
-                          <span className="rounded bg-secondary-500/10 px-1.5 py-0.5 text-[10px] font-bold text-secondary-400">
+                          <span className="rounded-full bg-secondary-500/10 px-3 py-1 text-[10px] font-bold text-secondary-400">
                             Active
                           </span>
                         </div>
@@ -375,8 +373,8 @@ const FeaturesSection = () => {
                         <div className="h-full w-full rounded-full bg-gradient-to-r from-primary-500 to-primary-600" />
                       </div>
                       <div className="flex items-center justify-between pt-2 text-[11px] text-slate-400">
-                        <span>✓ Guided campaign builder</span>
-                        <span>✓ Template support</span>
+                        <span>âœ“ Guided campaign builder</span>
+                        <span>âœ“ Template support</span>
                       </div>
                     </div>
                   )}

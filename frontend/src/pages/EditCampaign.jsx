@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import DarbLoader from '../components/DarbLoader';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { buildApiUrl } from '../config/apiUrl';
@@ -53,7 +54,7 @@ const EditCampaign = () => {
 
   if (loading) return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary-500 border-t-transparent" />
+      <DarbLoader size={40} variant="spinner" />
     </div>
   );
 

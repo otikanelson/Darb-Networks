@@ -3,7 +3,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import {
   CheckCircle,
   XCircle,
-  Loader,
   ArrowRight,
   AlertCircle,
   RefreshCw,
@@ -15,6 +14,7 @@ import ApiService from "../services/apiService";
 import { buildApiUrl } from "../config/apiUrl";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
+import DarbLoader from "../components/DarbLoader";
 
 /**
  * PAYMENT VERIFICATION PAGE
@@ -50,7 +50,7 @@ const PaymentVerification = () => {
       setStatus("verifying");
       setError("");
 
-      console.log("🔍 Verifying payment:", paymentReference);
+      console.log("Ã°Å¸â€Â Verifying payment:", paymentReference);
 
       const result = await ApiService.get(
         buildApiUrl(`/investments/verify/${paymentReference}`)
@@ -59,14 +59,14 @@ const PaymentVerification = () => {
       if (result.success || result.data) {
         setStatus("success");
         setInvestmentData(result.data || result);
-        console.log("✅ Payment verified successfully");
+        console.log("Ã¢Å“â€¦ Payment verified successfully");
       } else {
         setStatus("failed");
         setError(result.message || "Payment verification failed");
-        console.log("❌ Payment verification failed:", result.message);
+        console.log("Ã¢ÂÅ’ Payment verification failed:", result.message);
       }
     } catch (error) {
-      console.error("❌ Verification error:", error);
+      console.error("Ã¢ÂÅ’ Verification error:", error);
       setStatus("error");
       setError(error.response?.data?.message || "Network error occurred. Please check your connection.");
     }
@@ -95,7 +95,7 @@ const PaymentVerification = () => {
       case "verifying":
         return (
           <div className="text-center py-16">
-            <Loader className="h-16 w-16 animate-spin text-blue-500 mx-auto mb-6" />
+            <DarbLoader size={64} variant="spinner" />
             <h1 className="text-3xl font-bold text-gray-900 mb-4">
               Verifying Your Payment
             </h1>
@@ -121,7 +121,7 @@ const PaymentVerification = () => {
           <div className="text-center py-16">
             <CheckCircle className="h-20 w-20 text-primary-500 mx-auto mb-6" />
             <h1 className="text-4xl font-bold text-gray-900 mb-4">
-              Payment Successful! 🎉
+              Payment Successful! Ã°Å¸Å½â€°
             </h1>
             <p className="text-xl text-gray-600 mb-8">
               Your investment has been confirmed
@@ -274,7 +274,7 @@ const PaymentVerification = () => {
       default:
         return (
           <div className="text-center py-16">
-            <Loader className="h-16 w-16 animate-spin text-gray-400 mx-auto mb-6" />
+            <DarbLoader size={64} variant="spinner" />
             <h1 className="text-2xl font-bold text-gray-900">Loading...</h1>
           </div>
         );

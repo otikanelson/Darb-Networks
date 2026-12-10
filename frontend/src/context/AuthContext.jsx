@@ -3,6 +3,7 @@ import FirebaseAuthService from '../services/firebaseAuthService';
 import { auth } from '../config/firebaseConfig';
 import ApiService from '../services/apiService';
 import axios from 'axios';
+import DarbLoader from '../components/DarbLoader';
 
 const AuthContext = createContext(null);
 
@@ -42,7 +43,7 @@ export const AuthProvider = ({ children }) => {
         // Auth failed; will be handled by verifyToken
         console.error('Email verification sync failed (auth error):', err);
       } else {
-        // Rate limit, server error, timeout, etc. — just log and continue
+        // Rate limit, server error, timeout, etc. Ã¢â‚¬â€ just log and continue
         console.debug('Email verification sync skipped (non-auth error):', err.message);
       }
     } finally {
@@ -159,14 +160,14 @@ export const AuthProvider = ({ children }) => {
     try {
       if (updatedData && updatedData.syncEmailVerification) {
         // User clicked "I've verified" - sync Firebase email status to backend
-        console.log('🔄 Syncing email verification from Firebase to backend...');
+        console.log('Ã°Å¸â€â€ž Syncing email verification from Firebase to backend...');
         
         const idToken = await auth.currentUser?.getIdToken(true);
         if (idToken && auth.currentUser?.emailVerified) {
           try {
             // Call backend to sync verification status
             await FirebaseAuthService.verifyEmail();
-            console.log('✅ Email verification synced to backend');
+            console.log('Ã¢Å“â€¦ Email verification synced to backend');
             
             // Refetch profile to get updated data from DB
             const updatedProfile = await FirebaseAuthService.verifyToken();
@@ -186,7 +187,7 @@ export const AuthProvider = ({ children }) => {
             FirebaseAuthService.setCurrentUser(userWithRole);
             return userWithRole;
           } catch (syncErr) {
-            console.error('❌ Error syncing email verification:', syncErr);
+            console.error('Ã¢ÂÅ’ Error syncing email verification:', syncErr);
             throw syncErr;
           }
         }
@@ -224,7 +225,7 @@ export const AuthProvider = ({ children }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent"></div>
+        <DarbLoader size={48} variant="spinner" />
       </div>
     );
   }

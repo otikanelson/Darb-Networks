@@ -1,16 +1,14 @@
 ﻿import React from 'react';
-import { PageTransition, FadeIn, Stagger } from '../animations';
+import { PageTransition } from '../animations';
 import UnifiedNavbar from '../components/layout/Navbars';
 import Footer from '../components/layout/Footer';
 import HeroSection from '../components/sections/HeroSection';
-import SocialProofStrip from '../components/sections/SocialProofStrip';
-import FeaturedStartups from '../components/sections/FeaturedStartups';
+import CampaignsShowcase from '../components/sections/CampaignsShowcase';
 import HowItWorks from '../components/sections/HowItWorks';
 import FeaturesSection from '../components/sections/FeaturesSection';
-import Testimonials from '../components/sections/Testimonials';
-import StartupConnection from './StartupConnection';
-import UserCampaignsSection from '../components/sections/UserCampaignsSection';
+import UnderTheHood from '../components/sections/UnderTheHood';
 import SplitCTA from '../components/sections/SplitCTA';
+import BuiltBy from '../components/sections/BuiltBy';
 
 const Home = () => (
   <div className="min-h-screen bg-white">
@@ -19,38 +17,18 @@ const Home = () => (
     <main>
       <PageTransition>
         <HeroSection />
-        
-        <FadeIn variant="slideUp" delay={0.2} duration={0.6}>
-          <HowItWorks />
-        </FadeIn>
 
-        <FadeIn variant="slideUp" delay={0.1} duration={0.6}>
-          <FeaturedStartups />
-        </FadeIn>
+        <HowItWorks />
 
-        <FadeIn variant="fadeIn" delay={0.1} duration={0.6}>
-          <SocialProofStrip />
-        </FadeIn>
+        <CampaignsShowcase />
 
-        <FadeIn variant="slideUp" delay={0.1} duration={0.6}>
-          <FeaturesSection />
-        </FadeIn>
+        <FeaturesSection />
 
-        <FadeIn variant="slideUp" delay={0.1} duration={0.6}>
-          <Testimonials />
-        </FadeIn>
+        <SplitCTA />
 
-        <FadeIn variant="slideUp" delay={0.1} duration={0.6}>
-          <UserCampaignsSection />
-        </FadeIn>
+        <UnderTheHood />
 
-        <FadeIn variant="slideUp" delay={0.1} duration={0.6}>
-          <StartupConnection />
-        </FadeIn>
-
-        <FadeIn variant="slideUp" delay={0.1} duration={0.6}>
-          <SplitCTA />
-        </FadeIn>
+        <BuiltBy />
       </PageTransition>
     </main>
 

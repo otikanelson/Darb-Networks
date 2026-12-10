@@ -1,7 +1,6 @@
-﻿import React, { useState, useEffect } from 'react';
-import { ChevronRight, Play, ChevronLeft, Pause } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MilestonePath } from '../../animations';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import { useAuth } from '../../context/AuthContext';
 import CountrySelector from '../ui/CountrySelector';
@@ -39,24 +38,90 @@ const AnimatedHeadline = ({ text, hasGradient = false }) => {
   );
 };
 
-// Milestone progress data for the path
-const milestoneData = [
-  { id: 'idea', label: 'Idea' },
-  { id: 'pilot', label: 'Pilot' },
-  { id: 'launch', label: 'Launch' },
-  { id: 'scale', label: 'Scale' }
-];
+// Featured campaign card component (right column only when campaigns exist)
+const FeaturedCampaignCard = ({ campaign, onClick }) => {
+  const pct = Math.min(
+    Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
+    100
+  );
+
+  const fmt = (n) =>
+    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n || 0);
+
+  const imageUrl = campaign.main_image_url
+    ? campaign.main_image_url.startsWith('http')
+      ? campaign.main_image_url
+      : campaign.main_image_url
+    : null;
+
+  return (
+    <motion.div
+      onClick={onClick}
+      whileHover={{ scale: 1.02 }}
+      transition={{ duration: 0.3 }}
+      className="relative h-full min-h-[400px] rounded-2xl overflow-hidden cursor-pointer group border border-gray-700/50"
+    >
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt={campaign.title}
+          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          onError={(e) => { e.target.style.display = 'none'; }}
+        />
+      ) : null}
+
+      {/* Gradient overlay */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/30" />
+
+      {/* Badge */}
+      <div className="absolute top-4 left-4 text-xs font-bold px-3 py-1 rounded-full bg-primary-600/90 text-white">
+        FEATURED
+      </div>
+
+      {/* Content */}
+      <div className="absolute bottom-0 left-0 right-0 p-6">
+        <span className="text-xs font-semibold text-primary-300 uppercase tracking-widest">{campaign.category}</span>
+        <h3 className="text-xl font-bold text-white mt-2 mb-1 leading-snug line-clamp-2">
+          {campaign.title}
+        </h3>
+        <p className="text-gray-200 text-sm line-clamp-1 mb-4">{campaign.founder_name || 'Anonymous'}</p>
+
+        {/* Progress */}
+        <div className="mb-4">
+          <div className="flex justify-between text-xs text-gray-300 mb-1">
+            <span>{fmt(campaign.current_amount)} raised</span>
+            <span className="text-primary-300 font-semibold">{pct}%</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-300"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </div>
+
+        <button
+          onClick={onClick}
+          className="inline-flex items-center gap-2 text-primary-300 text-sm font-semibold hover:text-primary-200 transition-colors"
+        >
+          <span>View campaign</span>
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+    </motion.div>
+  );
+};
 
 const HeroSection = () => {
   const navigate = CustomNav();
   const { user } = useAuth();
   const [campaigns, setCampaigns] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [showCarousel, setShowCarousel] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Fetch featured campaigns
+  const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1573164574572-cb89e39749b4?q=80&w=869&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D';
+
+  // Fetch featured campaigns for background carousel
   useEffect(() => {
     const fetchCampaigns = async () => {
       try {
@@ -72,34 +137,16 @@ const HeroSection = () => {
     fetchCampaigns();
   }, []);
 
-  // Transition to carousel after 6 seconds
+  // Auto-rotate background campaign image and text every 5 seconds
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowCarousel(true);
-      setIsPlaying(true);
-    }, 6000);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Auto-scroll every 3 seconds when carousel is active
-  useEffect(() => {
-    if (!isPlaying || !showCarousel || campaigns.length === 0) return;
+    if (campaigns.length === 0) return;
 
     const interval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % campaigns.length);
-    }, 3000);
+    }, 5000);
 
     return () => clearInterval(interval);
-  }, [isPlaying, showCarousel, campaigns.length]);
-
-  const handlePrevious = () => {
-    setCurrentIndex((prev) => (prev - 1 + campaigns.length) % campaigns.length);
-  };
-
-  const handleNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % campaigns.length);
-  };
+  }, [campaigns.length]);
 
   const handleCampaignClick = () => {
     if (user?.userType?.toLowerCase() === 'founder') {
@@ -109,70 +156,43 @@ const HeroSection = () => {
     }
   };
 
+  const hasCampaigns = campaigns.length > 0;
   const currentCampaign = campaigns[currentIndex];
+  const backgroundImage = currentCampaign?.main_image_url || DEFAULT_IMAGE;
 
-  // Truncate description to 150 characters
-  const truncateDescription = (text, limit = 150) => {
-    if (!text) return '';
-    return text.length > limit ? text.substring(0, limit) + '...' : text;
-  };
-
-  // Truncate title to 60 characters
-  const truncateTitle = (text, limit = 60) => {
-    if (!text) return '';
-    return text.length > limit ? text.substring(0, limit) + '...' : text;
-  };
-
-  // Get background image - use campaign image if available, otherwise use default
-  const backgroundImage = showCarousel && currentCampaign?.main_image_url
-    ? currentCampaign.main_image_url
-    : 'https://images.unsplash.com/photo-1573164574572-cb89e39749b4?q=80&w=869&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D';
+  // Determine content: use campaign data if available, else use defaults
+  const displayTitle = hasCampaigns ? currentCampaign?.title : 'Fund your startup';
+  const displaySubtitle = hasCampaigns ? currentCampaign?.description : 'Launch a campaign, find backers who share your vision, and track every milestone.';
+  const displayCategory = hasCampaigns ? currentCampaign?.category : null;
+  const displayFounder = hasCampaigns ? currentCampaign?.founder_name : null;
 
   return (
-    /* Height adjusted from h-[85vh] sm:h-[90vh] to min-h-screen */
-    <div className="relative min-h-screen flex items-center overflow-hidden bg-gray-950">
+    <div className="relative min-h-[85vh] flex items-center overflow-hidden bg-gray-950">
       {/* Background */}
       <div className="absolute inset-0 z-0">
-        <img
-          src={backgroundImage}
-          alt=""
-          className="w-full h-full object-cover opacity-100"
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-gray-950 via-gray-900/95 to-primary-950/80" />
-        {/* Decorative blobs — subtle slow pulse */}
-        <motion.div
-          className="absolute top-1/4 right-1/4 w-64 h-64 sm:w-96 sm:h-96 bg-primary-500/10 blur-3xl"
-          animate={{ scale: [1, 1.08, 1], opacity: [0.6, 1, 0.6] }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <motion.div
-          className="absolute bottom-1/4 left-1/4 w-48 h-48 sm:w-64 sm:h-64 bg-primary-400/5 blur-2xl"
-          animate={{ scale: [1, 1.12, 1], opacity: [0.4, 0.8, 0.4] }}
-          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
-        />
+        {/* Carousel background image */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentIndex}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.8 }}
+            className="absolute inset-0"
+          >
+            <img
+              src={backgroundImage}
+              alt=""
+              className="w-full h-full object-cover opacity-40"
+            />
+          </motion.div>
+        </AnimatePresence>
+        <div className="absolute inset-0 bg-gradient-to-br from-gray-950 via-gray-900 to-primary-950/60" />
       </div>
 
-      {/* Milestone Path Background - Behind headline */}
-      <div className="absolute inset-0 z-1 opacity-10 pointer-events-none flex items-center justify-center">
-        <div className="scale-75 md:scale-100">
-          <MilestonePath
-            milestones={milestoneData}
-            progress={1}
-            orientation="horizontal"
-            mode="load"
-            className="text-white/30"
-          />
-        </div>
-      </div>
-
-      {/* Country Selector - Top Right */}
-      <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-20">
-        <CountrySelector variant="hero" />
-      </div>
-
-      {/* Waving Flag - Larger, Faded Background, No Pole - Hidden on mobile */}
+      {/* Waving Flag - Faded Background, No Pole - Hidden on mobile */}
       <div
-        className="hidden md:block absolute right-8 top-1/2 z-0 opacity-20 pointer-events-none"
+        className="hidden md:block absolute right-8 top-1/2 z-0 opacity-15 pointer-events-none"
         style={{
           transform: 'translateY(-50%) rotate(-12deg) scaleX(-1)',
           transformOrigin: 'center center'
@@ -181,187 +201,121 @@ const HeroSection = () => {
         <WavingFlag />
       </div>
 
-      {/* Container padding adjusted for full screen height */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 sm:py-24 w-full">
-        {/* Inner block height adjusted to fit increased space */}
-        <div className="max-w-3xl min-h-[500px] flex flex-col justify-center">
-          <AnimatePresence mode="wait">
-            {!showCarousel ? (
-              // Original Hero Content
-              <motion.div
-                key="original-hero"
-                initial={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.8 }}
+      {/* Country Selector - Top Right, quieter styling */}
+      <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-20 opacity-70 hover:opacity-100 transition-opacity">
+        <CountrySelector variant="hero" />
+      </div>
+
+      {/* Main content */}
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+          {/* Left: Text Content - Full width on mobile, spreads on desktop if no campaigns */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8 }}
+            className={!hasCampaigns ? 'lg:col-span-2' : ''}
+          >
+            {/* Badge */}
+            <motion.div {...fadeUp(0)} className="inline-flex items-center space-x-2 border border-primary-500/25 px-3 py-1.5 sm:px-4 sm:py-2 mb-6 sm:mb-8">
+              <span className="text-primary-100 text-xs sm:text-sm">Concept build Â· Open source Â· Test-mode payments</span>
+            </motion.div>
+
+            {/* Simple accent line instead of path illustration */}
+            <div className="h-1 w-20 bg-gradient-to-r from-primary-400 to-transparent mb-6" />
+
+            {/* Headline with word-by-word animation - animated content changes */}
+            <AnimatePresence mode="wait">
+              <motion.h1
+                key={`title-${currentIndex}`}
+                className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-[1.1] sm:leading-[1.05] mb-4 sm:mb-6"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.5 }}
               >
-                {/* Badge */}
-                <motion.div {...fadeUp(0)} className="inline-flex items-center space-x-2 border border-primary-500/25 px-3 py-1.5 sm:px-4 sm:py-2 mb-6 sm:mb-8">
-                  <span className="text-primary-100 text-xs sm:text-sm animate-pulse">Africa's leading startup funding platform</span>
-                </motion.div>
-
-                {/* Headline with word-by-word animation */}
-                <motion.h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-extrabold leading-[1.1] sm:leading-[1.05] mb-4 sm:mb-6">
-                  <AnimatedHeadline text="Fund your startup" />
-                  <br />
-                  <AnimatedHeadline text="with confidence." hasGradient={true} />
-                </motion.h1>
-
-                {/* Subheadline */}
-                <motion.p {...fadeUp(0.4)} className="text-base sm:text-lg md:text-xl text-gray-300 leading-relaxed mb-8 sm:mb-10 max-w-xl">
-                  Connect with verified investors across the continent, showcase your innovation, and get the funding you need to grow.
-                </motion.p>
-
-                {/* CTAs */}
-                <motion.div {...fadeUp(0.5)} className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-                  <button
-                    onClick={handleCampaignClick}
-                    className="bg-primary-600 hover:bg-primary-700 text-white font-bold px-6 sm:px-8 py-3 sm:py-4 flex items-center justify-center space-x-2 transition-all transform hover:scale-105 shadow-lg shadow-primary-500/25 text-sm sm:text-base"
-                  >
-                    <span>Start Your Campaign</span>
-                    <ChevronRight size={18} className="sm:w-5 sm:h-5" />
-                  </button>
-                  <button
-                    onClick={() => navigate('/campaigns')}
-                    className="bg-white/8 backdrop-blur-sm hover:bg-secondary-600/20 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 transition-all flex items-center justify-center space-x-2 text-sm sm:text-base"
-                  >
-                    <Play size={14} className="sm:w-4 sm:h-4 fill-white" />
-                    <span>Explore Startups</span>
-                  </button>
-                </motion.div>
-              </motion.div>
-            ) : (
-              // Carousel Content
-              <motion.div
-                key="carousel"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.8 }}
-              >
-                {loading ? (
-                  <div className="flex justify-center items-center h-96">
-                    <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-600 border-t-transparent" />
-                  </div>
+                {hasCampaigns ? (
+                  <span className="text-white line-clamp-3">{displayTitle}</span>
                 ) : (
-                  (() => {
-                    const hasCampaigns = campaigns && campaigns.length > 0;
-                    const title = hasCampaigns
-                      ? truncateTitle(currentCampaign?.title, 60)
-                      : "Fund your startup with confidence.";
-                    const description = hasCampaigns
-                      ? truncateDescription(currentCampaign?.description, 150)
-                      : "Connect with verified investors across the continent, showcase your innovation, and get the funding you need to grow.";
+                  <>
+                    <AnimatedHeadline text="Fund your startup" />
+                    <br />
+                    <AnimatedHeadline text="with confidence." hasGradient={true} />
+                  </>
+                )}
+              </motion.h1>
+            </AnimatePresence>
 
-                    return (
-                      <>
-                        {/* Badge */}
-                        <motion.div
-                          className="inline-flex items-center space-x-2 border border-primary-500/25 px-3 py-1.5 sm:px-4 sm:py-2 mb-6 sm:mb-8 backdrop-blur-sm"
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.5 }}
-                        >
-                          <span className="text-primary-300 text-xs sm:text-sm font-medium animate-pulse">
-                            {hasCampaigns ? "Featured Campaigns" : "African Startup Ecosystem"}
-                          </span>
-                        </motion.div>
-
-                        {/* Animated Hero Content */}
-                        <AnimatePresence mode="wait">
-                          <motion.div
-                            key={hasCampaigns ? currentIndex : "default-hero"}
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
-                            transition={{ duration: 0.5, ease: 'easeInOut' }}
-                          >
-                            {/* Headline */}
-                            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-white leading-[1.2] sm:leading-[1.1] mb-3 sm:mb-4">
-                              {title}
-                            </h1>
-
-                            {/* Description */}
-                            <p className="text-sm sm:text-base md:text-lg text-gray-300 leading-relaxed mb-6 sm:mb-8 max-w-2xl">
-                              {description}
-                            </p>
-                          </motion.div>
-                        </AnimatePresence>
-
-                        {/* CTAs */}
-                        <motion.div
-                          className="flex flex-col sm:flex-row gap-3 sm:gap-4"
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.5, delay: 0.2 }}
-                        >
-                          <button
-                            onClick={() => navigate(hasCampaigns ? `/campaign/${currentCampaign?.id}` : '/campaigns')}
-                            className="bg-primary-600 hover:bg-primary-700 text-white font-bold px-6 sm:px-8 py-3 sm:py-4 flex items-center justify-center space-x-2 transition-all transform hover:scale-105 shadow-lg shadow-primary-500/25 text-sm sm:text-base"
-                          >
-                            <span>{hasCampaigns ? "View Campaign" : "Explore Startups"}</span>
-                            <ChevronRight size={18} className="sm:w-5 sm:h-5" />
-                          </button>
-                          <button
-                            onClick={() => navigate(hasCampaigns ? '/campaigns' : '/create-campaign')}
-                            className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 border border-white/20 transition-all flex items-center justify-center space-x-2 text-sm sm:text-base"
-                          >
-                            <span>{hasCampaigns ? "Explore More" : "Start a Campaign"}</span>
-                          </button>
-                        </motion.div>
-
-                        {/* Carousel Navigation Controls - Only rendered if campaigns exist */}
-                        {hasCampaigns && (
-                          <motion.div
-                            className="flex items-center gap-2 mt-12 sm:mt-16"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ duration: 0.5, delay: 0.3 }}
-                          >
-                            <button
-                              onClick={handlePrevious}
-                              className="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-white transition-all border border-white/10 hover:border-white/30 backdrop-blur-sm"
-                              aria-label="Previous campaign"
-                            >
-                              <ChevronLeft size={16} />
-                            </button>
-
-                            <button
-                              onClick={handleNext}
-                              className="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-white transition-all border border-white/10 hover:border-white/30 backdrop-blur-sm"
-                              aria-label="Next campaign"
-                            >
-                              <ChevronRight size={16} />
-                            </button>
-
-                            <button
-                              onClick={() => setIsPlaying(!isPlaying)}
-                              className="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-white transition-all border border-white/10 hover:border-white/30 backdrop-blur-sm"
-                              aria-label={isPlaying ? 'Pause' : 'Play'}
-                            >
-                              {isPlaying ? <Pause size={16} /> : <Play size={16} className="fill-white" />}
-                            </button>
-
-                            <div className="flex gap-1.5 ml-3">
-                              {campaigns.map((_, index) => (
-                                <button
-                                  key={index}
-                                  onClick={() => setCurrentIndex(index)}
-                                  className={`h-1.5 rounded-full transition-all ${index === currentIndex
-                                      ? 'bg-primary-400 w-5'
-                                      : 'bg-white/25 w-1.5 hover:bg-white/40'
-                                    }`}
-                                  aria-label={`Go to campaign ${index + 1}`}
-                                />
-                              ))}
-                            </div>
-                          </motion.div>
-                        )}
-                      </>
-                    );
-                  })()
+            {/* Category + Founder (only when campaigns exist) */}
+            {hasCampaigns && (
+              <motion.div
+                key={`meta-${currentIndex}`}
+                className="flex items-center gap-3 mb-6 text-sm text-gray-300"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.4 }}
+              >
+                <span className="text-primary-400 font-semibold">{displayCategory}</span>
+                {displayFounder && (
+                  <>
+                    <span className="text-gray-600">â€¢</span>
+                    <span>{displayFounder}</span>
+                  </>
                 )}
               </motion.div>
             )}
-          </AnimatePresence>
+
+            {/* Subheadline */}
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={`desc-${currentIndex}`}
+                className="text-base sm:text-lg md:text-lg text-gray-300 leading-relaxed mb-8 sm:mb-10 max-w-2xl"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.5, delay: 0.1 }}
+              >
+                {displaySubtitle}
+              </motion.p>
+            </AnimatePresence>
+
+            {/* CTAs */}
+            <motion.div {...fadeUp(0.5)} className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+              <button
+                onClick={handleCampaignClick}
+                className="bg-primary-600 hover:bg-primary-700 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 flex items-center justify-center space-x-2 transition-all transform hover:scale-105 shadow-lg shadow-primary-500/25 text-sm sm:text-base rounded-lg"
+              >
+                <span>{hasCampaigns ? 'View Campaign' : 'Start Your Campaign'}</span>
+                <ChevronRight size={18} className="sm:w-5 sm:h-5" />
+              </button>
+              <button
+                onClick={() => navigate('/campaigns')}
+                className="bg-white/8 backdrop-blur-sm hover:bg-white/15 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 transition-all flex items-center justify-center space-x-2 text-sm sm:text-base rounded-lg border border-white/10"
+              >
+                <span>Explore Startups</span>
+              </button>
+            </motion.div>
+          </motion.div>
+
+          {/* Right: Featured Campaign Card - Only shown when campaigns exist */}
+          {hasCampaigns && (
+            <motion.div
+              initial={{ opacity: 0, x: 30 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.8, delay: 0.2 }}
+              className="hidden lg:block"
+            >
+              {loading ? (
+                <div className="h-96 bg-gray-800/50 rounded-2xl animate-pulse" />
+              ) : (
+                <FeaturedCampaignCard 
+                  campaign={campaigns[0]}
+                  onClick={() => navigate(`/campaign/${campaigns[0].id}`)}
+                />
+              )}
+            </motion.div>
+          )}
         </div>
       </div>
     </div>

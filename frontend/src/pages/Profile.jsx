@@ -9,6 +9,7 @@ import FirebaseAuthService from '../services/firebaseAuthService';
 import { getInitials } from '../utils/getInitials';
 import { compressImage } from '../utils/imageCompression';
 import toast from 'react-hot-toast';
+import DarbLoader from '../components/DarbLoader';
 import { 
   getAuth, 
   sendPasswordResetEmail, 
@@ -39,7 +40,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-// ── Password strength helpers ────────────────────────────────────────────────
+// â”€â”€ Password strength helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const passwordStrength = (pw) => {
   const checks = {
     length:    pw.length >= 8,
@@ -431,22 +432,22 @@ const Profile = () => {
       const auth = getAuth();
       const returnTo = new URLSearchParams(window.location.search).get('returnTo');
       
-      console.log('📧 Sending verification email to:', auth.currentUser?.email);
-      console.log('🔄 Return URL after verification:', returnTo);
+      console.log('ðŸ“§ Sending verification email to:', auth.currentUser?.email);
+      console.log('ðŸ”„ Return URL after verification:', returnTo);
       
       if (auth.currentUser) {
         // Build continue URL for Firebase to redirect back after verification
         const continueUrl = window.location.origin + (returnTo ? decodeURIComponent(returnTo) : '/profile?tab=account');
         
-        console.log('📬 Verification email continue URL:', continueUrl);
+        console.log('ðŸ“¬ Verification email continue URL:', continueUrl);
         
         await sendEmailVerification(auth.currentUser, {
           url: continueUrl,
           handleCodeInApp: true,
         });
         
-        console.log('✅ Verification email sent successfully');
-        toast.success('✅ Verification email sent! Check your inbox.');
+        console.log('âœ… Verification email sent successfully');
+        toast.success('âœ… Verification email sent! Check your inbox.');
         setVerificationCooldown(60);
         
         // Countdown timer
@@ -461,7 +462,7 @@ const Profile = () => {
         }, 1000);
       }
     } catch (error) {
-      console.error('❌ Error sending verification email:', error);
+      console.error('âŒ Error sending verification email:', error);
       toast.error('Failed to send verification email. Please try again.');
     } finally {
       setLoading(false);
@@ -562,7 +563,7 @@ const Profile = () => {
   if (loading && !profileData.email) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-700 border-t-transparent"></div>
+        <DarbLoader size={48} variant="spinner" />
       </div>
     );
   }
@@ -613,13 +614,13 @@ const Profile = () => {
                           className="h-full w-full object-cover"
                           style={{ display: "block" }}
                           onLoad={(e) => {
-                            console.log("✅ Image loaded in UI:", imagePreview);
+                            console.log("âœ… Image loaded in UI:", imagePreview);
                             e.target.style.display = "block";
                             e.target.nextElementSibling.style.display = "none";
                           }}
                           onError={(e) => {
                             console.error(
-                              "❌ Image failed in UI:",
+                              "âŒ Image failed in UI:",
                               imagePreview
                             );
                             e.target.style.display = "none";
@@ -673,7 +674,7 @@ const Profile = () => {
                   >
                     {imageUploading ? (
                       <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+                        <div className="mr-2"><DarbLoader size={16} variant="spinner" /></div>
                         Uploading...
                       </>
                     ) : (
@@ -938,7 +939,7 @@ const Profile = () => {
                       >
                         {loading ? (
                           <>
-                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+                            <div className="mr-2"><DarbLoader size={16} variant="spinner" /></div>
                             Saving...
                           </>
                         ) : (
@@ -1038,7 +1039,7 @@ const Profile = () => {
                     >
                       {loading ? (
                         <>
-                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+                          <div className="mr-2"><DarbLoader size={16} variant="spinner" /></div>
                           Sending...
                         </>
                       ) : (
@@ -1103,7 +1104,7 @@ const Profile = () => {
                               const auth = getAuth();
                               await auth.currentUser?.reload();
                               await updateUserContext({ syncEmailVerification: true });
-                              console.log('✅ Verification status refreshed');
+                              console.log('âœ… Verification status refreshed');
                             }}
                             className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
                           >
@@ -1207,7 +1208,7 @@ const Profile = () => {
                     >
                       {loading ? (
                         <>
-                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+                          <div className="mr-2"><DarbLoader size={16} variant="spinner" /></div>
                           Sending...
                         </>
                       ) : (

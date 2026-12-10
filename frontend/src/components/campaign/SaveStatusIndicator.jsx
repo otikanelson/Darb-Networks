@@ -3,7 +3,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Check, Loader, AlertCircle } from 'lucide-react';
+import { Check, AlertCircle } from 'lucide-react';
+import DarbLoader from '../DarbLoader';
 
 const SaveStatusIndicator = ({ lastSaved, isSaving, error }) => {
   const [showStatus, setShowStatus] = useState(false);
@@ -20,7 +21,7 @@ const SaveStatusIndicator = ({ lastSaved, isSaving, error }) => {
   if (isSaving) {
     return (
       <div className="flex items-center gap-2 text-sm text-gray-600">
-        <Loader className="h-4 w-4 animate-spin" />
+        <DarbLoader size={16} variant="spinner" />
         <span>Saving…</span>
       </div>
     );
@@ -43,8 +44,8 @@ const SaveStatusIndicator = ({ lastSaved, isSaving, error }) => {
       const diffMins = Math.floor(diffSecs / 60);
 
       if (diffSecs < 60) return 'just now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      return `${Math.floor(diffMins / 60)}h ago`;
+      if (diffMins < 60) return \\m ago\;
+      return \\h ago\;
     };
 
     return (

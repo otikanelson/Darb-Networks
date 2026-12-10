@@ -1,10 +1,12 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowRight, Sparkles, ShieldCheck, TrendingUp, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import CampaignCard from '../ui/CampaignCard';
 import CampaignService from '../../services/CampaignService';
 import { useAuth } from '../../context/AuthContext';
+import { toast } from 'react-hot-toast';
+import DarbLoader from '../DarbLoader';
 
 const FeaturedStartups = () => {
   const navigate = CustomNav();
@@ -30,7 +32,10 @@ const FeaturedStartups = () => {
   }, []);
 
   const handleFavoriteToggle = async (campaignId) => {
-    if (!isAuthenticated()) { alert('Please log in to save campaigns'); return false; }
+    if (!isAuthenticated()) { 
+      toast.error('Please log in to save campaigns');
+      return false; 
+    }
     try { return await CampaignService.toggleFavorite(campaignId); } catch { return false; }
   };
 
@@ -39,7 +44,7 @@ const FeaturedStartups = () => {
   };
 
   return (
-    <section className="py-12 sm:py-20 bg-gray-50">
+    <section className="py-20 sm:py-24 bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
@@ -56,13 +61,13 @@ const FeaturedStartups = () => {
                 Featured Projects
               </span>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-bold text-gray-900">Trending Startups</h2>
+            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">Trending Startups</h2>
             <p className="text-xs sm:text-base text-gray-500 mt-1 sm:mt-2">
               Innovative African startups making waves right now
             </p>
           </div>
           <button
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/campaigns')}
             className="hidden md:flex items-center space-x-2 text-primary-600 hover:text-primary-700 font-semibold transition-colors"
           >
             <span>View all</span>
@@ -73,13 +78,13 @@ const FeaturedStartups = () => {
         {/* Content */}
         {loading ? (
           <div className="flex justify-center py-16">
-            <div className="animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-4 border-primary-600 border-t-transparent" />
+            <DarbLoader size={48} variant="spinner" />
           </div>
         ) : error || campaigns.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-gray-500 text-sm sm:text-lg mb-6">{error || 'No featured campaigns yet.'}</p>
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate('/campaigns')}
               className="bg-primary-600 hover:bg-primary-700 text-white px-6 sm:px-8 py-2.5 sm:py-3 inline-flex items-center space-x-2 rounded-lg"
             >
               <span>Browse All Startups</span>
@@ -120,13 +125,13 @@ const FeaturedStartups = () => {
                   Why invest on Darb?
                 </p>
                 <h3 className="text-white font-bold text-lg sm:text-xl leading-snug mb-3">
-                  Milestone-based funding keeps your capital protected.
+                  Campaigns built around milestones, so backers see what their money unlocks.
                 </h3>
                 <div className="flex flex-wrap gap-x-6 gap-y-2">
                   {[
-                    { icon: ShieldCheck, text: 'Funds released on verified milestones' },
+                    { icon: ShieldCheck, text: 'Milestone-based campaigns' },
                     { icon: TrendingUp, text: 'Real-time campaign analytics' },
-                    { icon: Users, text: '18K+ verified investors' },
+                    { icon: Users, text: 'Test-mode payments via Paystack' },
                   ].map(({ icon: Icon, text }) => (
                     <div key={text} className="flex items-center gap-2 text-gray-300 text-xs sm:text-sm">
                       <Icon className="h-4 w-4 text-primary-400 flex-shrink-0" />
@@ -138,7 +143,7 @@ const FeaturedStartups = () => {
 
               <button
                 onClick={() => navigate('/register')}
-                className="flex-shrink-0 inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-500 text-white font-semibold text-sm px-6 py-3 rounded-xl transition-all"
+                className="flex-shrink-0 inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm px-6 py-3 rounded-lg transition-all"
               >
                 Get started
                 <ArrowRight className="h-4 w-4" />
@@ -151,8 +156,8 @@ const FeaturedStartups = () => {
         {campaigns.length > 0 && (
           <div className="text-center mt-8 md:hidden">
             <button
-              onClick={() => navigate('/dashboard')}
-              className="w-full bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center space-x-2"
+              onClick={() => navigate('/campaigns')}
+              className="w-full bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-lg text-sm font-semibold inline-flex items-center justify-center space-x-2"
             >
               <span>View All Campaigns</span>
               <ArrowRight className="h-4 w-4" />

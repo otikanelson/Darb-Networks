@@ -22,8 +22,8 @@ const SplitCTA = () => {
   const investorGrow = hovered === 'founder'  ? 0.6 : hovered === 'investor' ? 1.4 : 1;
 
   return (
-    <section className="py-4 sm:py-6 px-4">
-      <div className="max-w-7xl mx-auto">
+    <section className="py-20 sm:py-24 bg-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           className="flex flex-col md:flex-row rounded-2xl sm:rounded-3xl overflow-hidden"
           initial={{ opacity: 0, y: 20 }}
@@ -50,12 +50,12 @@ const SplitCTA = () => {
                 animate={{ opacity: hovered === 'investor' ? 0.4 : 1 }}
                 transition={{ duration: 0.3 }}
               >
-                Create your campaign in minutes and get in front of thousands of verified investors across Africa.
+                Put it in front of investors browsing by category and country.
               </motion.p>
             </div>
             <button
               onClick={handleCampaignClick}
-              className="mt-6 sm:mt-8 self-start inline-flex items-center space-x-2 bg-primary-500 hover:bg-primary-400 text-white font-bold px-6 sm:px-7 py-3 sm:py-3.5   transition-all transform hover:scale-105 text-sm sm:text-base"
+              className="mt-6 sm:mt-8 self-start inline-flex items-center space-x-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 rounded-lg transition-all transform hover:scale-105 text-sm sm:text-base"
             >
               <span>Launch Your Campaign</span>
               <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -81,12 +81,12 @@ const SplitCTA = () => {
                 animate={{ opacity: hovered === 'founder' ? 0.4 : 1 }}
                 transition={{ duration: 0.3 }}
               >
-                Discover high-potential African startups and invest with confidence through our milestone-based funding model.
+                Back the ones you believe in, milestone by milestone.
               </motion.p>
             </div>
             <button
               onClick={() => navigate('/campaigns')}
-              className="mt-6 sm:mt-8 self-start inline-flex items-center space-x-2 bg-white hover:bg-primary-50 text-primary-700 font-bold px-6 sm:px-7 py-3 sm:py-3.5   transition-all transform hover:scale-105 text-sm sm:text-base"
+              className="mt-6 sm:mt-8 self-start inline-flex items-center space-x-2 bg-white hover:bg-primary-50 text-primary-700 font-semibold px-6 sm:px-8 py-3 sm:py-4 rounded-lg transition-all transform hover:scale-105 text-sm sm:text-base"
             >
               <span>Explore Startups</span>
               <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />

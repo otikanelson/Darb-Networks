@@ -4,8 +4,9 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { X, ImageIcon, AlertCircle, Loader, CheckCircle, RotateCcw } from 'lucide-react';
+import { X, ImageIcon, AlertCircle, CheckCircle, RotateCcw } from 'lucide-react';
 import { compressImage, validateImageFile, checkCompressedFileSize, processImagesForUpload } from '../../utils/imageCompression';
+import DarbLoader from '../DarbLoader';
 
 const ImageUploadZone = ({ 
   value = null, 
@@ -158,7 +159,7 @@ const ImageUploadZone = ({
                 {uploadProgress[i] && (
                   <div className="absolute inset-0 rounded-xl bg-black/60 flex items-center justify-center">
                     {uploadProgress[i] === 'uploading' && (
-                      <Loader className="h-5 w-5 text-white animate-spin" />
+                      <DarbLoader size={20} variant="spinner" />
                     )}
                     {uploadProgress[i] === 'success' && (
                       <CheckCircle className="h-5 w-5 text-green-400" />
@@ -211,7 +212,7 @@ const ImageUploadZone = ({
       >
         {isCompressing ? (
           <>
-            <Loader className="h-7 w-7 text-primary-500 animate-spin mb-1.5" />
+            <DarbLoader size={28} variant="spinner" />
             <span className="text-sm text-primary-600 font-medium">Compressing images...</span>
           </>
         ) : (
@@ -220,7 +221,7 @@ const ImageUploadZone = ({
             <span className="text-sm text-gray-400 group-hover:text-primary-600 transition">
               Drop here or <span className="font-medium underline underline-offset-2">browse</span>
             </span>
-            <span className="text-xs text-gray-300 mt-1">JPG, PNG, WebP · max 1.5 MB (compressed)</span>
+            <span className="text-xs text-gray-300 mt-1">JPG, PNG, WebP Â· max 1.5 MB (compressed)</span>
           </>
         )}
         
@@ -251,7 +252,7 @@ const ImageUploadZone = ({
       {/* Info */}
       {multiple && (
         <p className="text-xs text-gray-500">
-          {value?.length || 0}/{maxImages} images · Images are automatically compressed before upload
+          {value?.length || 0}/{maxImages} images Â· Images are automatically compressed before upload
         </p>
       )}
     </div>
