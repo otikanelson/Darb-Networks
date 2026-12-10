@@ -129,6 +129,7 @@ const CampaignCard = ({
     const status = campaign.status;
     const isExpired = getDaysLeft() <= 0;
     const isFunded = fundingPercentage() >= 100;
+    const isDraftStatus = status === 'draft';
 
     if (isExpired && !isFunded) {
       return (
@@ -228,8 +229,14 @@ const CampaignCard = ({
               </div>
             </>
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center">
-              <BookOpen className="h-16 w-16 sm:h-20 sm:w-20 text-primary-600" strokeWidth={1.5} />
+            <div className={`w-full h-full flex items-center justify-center ${
+              campaign.status === 'draft' 
+                ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
+                : 'bg-gradient-to-br from-primary-50 to-primary-100'
+            }`}>
+              <BookOpen className={`h-16 w-16 sm:h-20 sm:w-20 ${
+                campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
+              }`} strokeWidth={1.5} />
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
@@ -325,8 +332,14 @@ const CampaignCard = ({
             </div>
           </>
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center">
-            <BookOpen className="h-24 w-24 text-primary-600" strokeWidth={1.5} />
+          <div className={`w-full h-full flex items-center justify-center ${
+            campaign.status === 'draft' 
+              ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
+              : 'bg-gradient-to-br from-primary-50 to-primary-100'
+          }`}>
+            <BookOpen className={`h-24 w-24 ${
+              campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
+            }`} strokeWidth={1.5} />
           </div>
         )}
         

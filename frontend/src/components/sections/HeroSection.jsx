@@ -218,7 +218,7 @@ const HeroSection = () => {
           >
             {/* Badge */}
             <motion.div {...fadeUp(0)} className="inline-flex items-center space-x-2 border border-primary-500/25 px-3 py-1.5 sm:px-4 sm:py-2 mb-6 sm:mb-8">
-              <span className="text-primary-100 text-xs sm:text-sm">Concept build· Open source· Test-mode payments</span>
+              <span className="text-primary-100 text-xs sm:text-sm">Concept build · Open source · Test-mode payments</span>
             </motion.div>
 
             {/* Simple accent line instead of path illustration */}
