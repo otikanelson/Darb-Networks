@@ -50,7 +50,7 @@ const PaymentVerification = () => {
       setStatus("verifying");
       setError("");
 
-      console.log("Ã°Å¸â€Â Verifying payment:", paymentReference);
+      console.log(" °Å¸   Verifying payment:", paymentReference);
 
       const result = await ApiService.get(
         buildApiUrl(`/investments/verify/${paymentReference}`)
@@ -59,14 +59,14 @@ const PaymentVerification = () => {
       if (result.success || result.data) {
         setStatus("success");
         setInvestmentData(result.data || result);
-        console.log("Ã¢Å“â€¦ Payment verified successfully");
+        console.log("  Å“    Payment verified successfully");
       } else {
         setStatus("failed");
         setError(result.message || "Payment verification failed");
-        console.log("Ã¢ÂÅ’ Payment verification failed:", result.message);
+        console.log("  Å’ Payment verification failed:", result.message);
       }
     } catch (error) {
-      console.error("Ã¢ÂÅ’ Verification error:", error);
+      console.error("  Å’ Verification error:", error);
       setStatus("error");
       setError(error.response?.data?.message || "Network error occurred. Please check your connection.");
     }
@@ -121,7 +121,7 @@ const PaymentVerification = () => {
           <div className="text-center py-16">
             <CheckCircle className="h-20 w-20 text-primary-500 mx-auto mb-6" />
             <h1 className="text-4xl font-bold text-gray-900 mb-4">
-              Payment Successful! Ã°Å¸Å½â€°
+              Payment Successful!  °Å¸Å½  °
             </h1>
             <p className="text-xl text-gray-600 mb-8">
               Your investment has been confirmed

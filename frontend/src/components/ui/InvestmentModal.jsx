@@ -50,7 +50,7 @@ const InvestmentModal = ({
     }
     
     if (numAmount > 10000000) {
-      return 'Maximum investment is Ã¢â€šÂ¦10,000,000';
+      return 'Maximum investment is     š 10,000,000';
     }
     
     return null;
@@ -269,10 +269,10 @@ const InvestmentModal = ({
                     <div className="text-sm text-blue-800">
                       <p className="font-medium mb-2">Milestone Payment Plan</p>
                       <ul className="space-y-1">
-                        <li>Ã¢â‚¬Â¢ Pay 30% upfront to secure your investment</li>
-                        <li>Ã¢â‚¬Â¢ Remaining 70% released as campaign reaches milestones</li>
-                        <li>Ã¢â‚¬Â¢ You'll be notified when each milestone is achieved</li>
-                        <li>Ã¢â‚¬Â¢ Funds are held securely in escrow</li>
+                        <li>   Pay 30% upfront to secure your investment</li>
+                        <li>   Remaining 70% released as campaign reaches milestones</li>
+                        <li>   You'll be notified when each milestone is achieved</li>
+                        <li>   Funds are held securely in escrow</li>
                       </ul>
                     </div>
                   </div>
@@ -298,10 +298,10 @@ const InvestmentModal = ({
                   <div className="text-sm text-purple-800">
                     <p className="font-medium mb-1">Investment Terms</p>
                     <ul className="space-y-1">
-                      <li>Ã¢â‚¬Â¢ Your investment helps fund this campaign</li>
-                      <li>Ã¢â‚¬Â¢ Returns depend on campaign success</li>
-                      <li>Ã¢â‚¬Â¢ All payments are processed securely via Paystack</li>
-                      <li>Ã¢â‚¬Â¢ You'll receive email updates on campaign progress</li>
+                      <li>   Your investment helps fund this campaign</li>
+                      <li>   Returns depend on campaign success</li>
+                      <li>   All payments are processed securely via Paystack</li>
+                      <li>   You'll receive email updates on campaign progress</li>
                     </ul>
                   </div>
                 </div>

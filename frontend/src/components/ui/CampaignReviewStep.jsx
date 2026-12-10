@@ -124,11 +124,11 @@ const CampaignReviewStep = ({
             <div className="grid grid-cols-3 gap-4 p-4 bg-gray-50 rounded-xl">
               <div>
                 <p className="text-xs text-gray-600 uppercase font-semibold">Target Amount</p>
-                <p className="text-lg font-bold text-gray-900 mt-1">â‚¦{parseFloat(form.targetAmount || 0).toLocaleString('en-NG')}</p>
+                <p className="text-lg font-bold text-gray-900 mt-1">—{parseFloat(form.targetAmount || 0).toLocaleString('en-NG')}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-600 uppercase font-semibold">Min Investment</p>
-                <p className="text-lg font-bold text-gray-900 mt-1">â‚¦{parseFloat(form.minimumInvestment || 0).toLocaleString('en-NG')}</p>
+                <p className="text-lg font-bold text-gray-900 mt-1">—{parseFloat(form.minimumInvestment || 0).toLocaleString('en-NG')}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-600 uppercase font-semibold">Deadline</p>
@@ -222,7 +222,7 @@ const CampaignReviewStep = ({
           <div className="text-sm text-blue-800">
             <p className="font-medium">What happens next?</p>
             <p className="mt-2">
-              Once submitted, your campaign will be reviewed by our team. We typically approve campaigns within 2â€“3 business days. 
+              Once submitted, your campaign will be reviewed by our team. We typically approve campaigns within 2  “3 business days. 
               You'll receive an email update and can track the status in <strong>My Campaigns</strong>.
             </p>
           </div>
@@ -245,7 +245,7 @@ const CampaignReviewStep = ({
           {isSubmitting ? (
             <>
               <DarbLoader size={16} variant="spinner" />
-              Submittingâ€¦
+              Submitting   
             </>
           ) : (
             <>

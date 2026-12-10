@@ -43,7 +43,7 @@ export const AuthProvider = ({ children }) => {
         // Auth failed; will be handled by verifyToken
         console.error('Email verification sync failed (auth error):', err);
       } else {
-        // Rate limit, server error, timeout, etc. Ã¢â‚¬â€ just log and continue
+        // Rate limit, server error, timeout, etc.     just log and continue
         console.debug('Email verification sync skipped (non-auth error):', err.message);
       }
     } finally {
@@ -160,14 +160,14 @@ export const AuthProvider = ({ children }) => {
     try {
       if (updatedData && updatedData.syncEmailVerification) {
         // User clicked "I've verified" - sync Firebase email status to backend
-        console.log('Ã°Å¸â€â€ž Syncing email verification from Firebase to backend...');
+        console.log(' °Å¸    ž Syncing email verification from Firebase to backend...');
         
         const idToken = await auth.currentUser?.getIdToken(true);
         if (idToken && auth.currentUser?.emailVerified) {
           try {
             // Call backend to sync verification status
             await FirebaseAuthService.verifyEmail();
-            console.log('Ã¢Å“â€¦ Email verification synced to backend');
+            console.log('  Å“    Email verification synced to backend');
             
             // Refetch profile to get updated data from DB
             const updatedProfile = await FirebaseAuthService.verifyToken();
@@ -187,7 +187,7 @@ export const AuthProvider = ({ children }) => {
             FirebaseAuthService.setCurrentUser(userWithRole);
             return userWithRole;
           } catch (syncErr) {
-            console.error('Ã¢ÂÅ’ Error syncing email verification:', syncErr);
+            console.error('  Å’ Error syncing email verification:', syncErr);
             throw syncErr;
           }
         }

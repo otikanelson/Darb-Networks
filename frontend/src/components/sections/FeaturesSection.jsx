@@ -15,7 +15,7 @@ const features = [
     icon: Globe2,
     title: 'Continental Investor Network',
     description:
-      'Access a curated network of verified investors from Nigeria, Kenya, Ghana, South Africa, and beyond â€” all in one place.',
+      'Access a curated network of verified investors from Nigeria, Kenya, Ghana, South Africa, and beyond   ” all in one place.',
     badge: 'Pan-African Ecosystem',
     accent: 'primary',
   },
@@ -49,10 +49,10 @@ const features = [
 ];
 
 const TICKER_ITEMS = [
-  'VERIFIED INVESTORS â€” PAN-AFRICAN NETWORK',
-  'CAMPAIGN ANALYTICS â€” REAL-TIME TRACKING',
-  'QUICK LAUNCH â€” UNDER 60 MINUTES',
-  'FOUNDER SUPPORT â€” GUIDED CAMPAIGN SETUP',
+  'VERIFIED INVESTORS   ” PAN-AFRICAN NETWORK',
+  'CAMPAIGN ANALYTICS   ” REAL-TIME TRACKING',
+  'QUICK LAUNCH   ” UNDER 60 MINUTES',
+  'FOUNDER SUPPORT   ” GUIDED CAMPAIGN SETUP',
 ];
 
 const ACCENT = {
@@ -202,7 +202,7 @@ const FeaturesSection = () => {
             Built for <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-secondary-400">African</span> startups
           </h2>
           <p data-reveal="sub" className="mx-auto mt-4 max-w-xl text-base text-slate-400 sm:text-lg">
-            Every feature is shaped around the real mechanics of raising capital across the continent â€”
+            Every feature is shaped around the real mechanics of raising capital across the continent   ”
             not a template borrowed from somewhere else.
           </p>
         </div>
@@ -275,7 +275,7 @@ const FeaturesSection = () => {
                       key={i}
                       className="flex items-center gap-2 px-4 font-mono text-[11px] tracking-wide text-secondary-400/90"
                     >
-                      <span className="text-primary-400">â– </span> {item}
+                      <span className="text-primary-400"> – </span> {item}
                     </span>
                   ))}
                 </div>
@@ -373,8 +373,8 @@ const FeaturesSection = () => {
                         <div className="h-full w-full rounded-full bg-gradient-to-r from-primary-500 to-primary-600" />
                       </div>
                       <div className="flex items-center justify-between pt-2 text-[11px] text-slate-400">
-                        <span>âœ“ Guided campaign builder</span>
-                        <span>âœ“ Template support</span>
+                        <span>  “ Guided campaign builder</span>
+                        <span>  “ Template support</span>
                       </div>
                     </div>
                   )}

@@ -115,7 +115,7 @@ const CampaignCard = ({
     return campaign.days_left || 30;
   };
 
-  // Get main image URL â€” handles both snake_case (list) and camelCase (detail) field names
+  // Get main image URL   ” handles both snake_case (list) and camelCase (detail) field names
   const getImageUrl = () => {
     const raw = campaign.mainImageUrl || campaign.main_image_url;
     if (!raw) return null;
@@ -206,7 +206,7 @@ const CampaignCard = ({
     }
   };
 
-  // â”€â”€ Preview layout (home page) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  //  ”  ”  Preview layout (home page)  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ” 
   if (size === 'preview') {
     return (
       <div ref={cardRef} className={getCardClasses()} onClick={handleCardClick}>
@@ -304,7 +304,7 @@ const CampaignCard = ({
     );
   }
 
-  // â”€â”€ Full layout â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  //  ”  ”  Full layout  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ”  ” 
   return (
     <div ref={cardRef} className={getCardClasses()} onClick={handleCardClick}>
       {/* Campaign Image */}
