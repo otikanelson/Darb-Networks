@@ -1,4 +1,4 @@
-const db = require("../models");
+﻿const db = require("../models");
 const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
 const CampaignStatsService = require('../services/campaignStatsService');
@@ -22,7 +22,7 @@ const formatCampaignCard = (campaign) => {
   // For campaigns without an image, return null (client will render blueprint cover)
   const processedImage = buildImageUrl(rawImage);
 
-  // Founder Name Resolution — never use fake data
+  // Founder Name Resolution  never use fake data
   const founderName = campaign.founder_name || campaign.fullName || campaign.founderName || campaign.founder?.fullName;
 
   // Compute daysLeft, endsAt, durationDays based on approved_at + duration_days
@@ -77,7 +77,7 @@ const formatCampaignCard = (campaign) => {
     approvedAt: campaign.approved_at || campaign.approvedAt || null,
     rejectedAt: campaign.rejected_at || campaign.rejectedAt || null,
 
-    // Founder Details — never invent data
+    // Founder Details  never invent data
     fullName: founderName && founderName !== 'Anonymous' ? founderName : '',
     founder: {
       id: campaign.founder_id || campaign.founderId || campaign.founder?.id,
@@ -135,7 +135,7 @@ const getFeaturedCampaigns = async (req, res) => {
       data: featuredCampaigns.map(formatCampaignCard)
     });
   } catch (error) {
-    console.error("🔥 Error in getFeaturedCampaigns:", error);
+    console.error(" Error in getFeaturedCampaigns:", error);
     return res.status(500).json({
       success: false,
       message: "Error fetching featured campaigns"
@@ -209,7 +209,7 @@ const searchCampaigns = async (req, res) => {
 // Get all approved public campaigns (Safe Raw SQL implementation)
 const getAllCampaigns = async (req, res) => {
   try {
-    console.log("📋 Fetching all campaigns...");
+    console.log(" Fetching all campaigns...");
     const { category, search } = req.query;
 
     let querySql = `
@@ -237,13 +237,13 @@ const getAllCampaigns = async (req, res) => {
 
     querySql += ` ORDER BY c.createdAt DESC`;
 
-    console.log("🔍 Executing query...");
+    console.log(" Executing query...");
     const rawCampaigns = await db.sequelize.query(querySql, {
       replacements,
       type: db.sequelize.QueryTypes.SELECT
     });
 
-    console.log("✅ Query successful, found", rawCampaigns.length, "campaigns");
+    console.log(" Query successful, found", rawCampaigns.length, "campaigns");
     const formattedCampaigns = rawCampaigns.map(formatCampaignCard);
 
     return res.status(200).json({
@@ -254,7 +254,7 @@ const getAllCampaigns = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error in getAllCampaigns:', error.message);
+    console.error(' Error in getAllCampaigns:', error.message);
     console.error('Stack:', error.stack);
     return res.status(500).json({
       success: false,
