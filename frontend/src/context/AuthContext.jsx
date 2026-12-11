@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import FirebaseAuthService from '../services/firebaseAuthService';
 import { auth } from '../config/firebaseConfig';
 import ApiService from '../services/apiService';
+import { API_ENDPOINTS } from '../config/apiConfig';
 import axios from 'axios';
 import DarbLoader from '../components/DarbLoader';
 
@@ -29,7 +30,7 @@ export const AuthProvider = ({ children }) => {
     emailSyncInProgress = true;
     try {
       await auth.currentUser.getIdToken(true);
-      await ApiService.post('/api/auth/verify-email', {});
+      await ApiService.post(API_ENDPOINTS.AUTH.VERIFY_EMAIL, {});
       sessionStorage.setItem(syncKey, 'true');
       
       // Update context to reflect verification

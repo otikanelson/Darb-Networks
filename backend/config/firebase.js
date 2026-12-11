@@ -123,10 +123,12 @@ async function verifyIdToken(token) {
     const decodedToken = await auth.verifyIdToken(token);
     console.log(' Token verified successfully for UID:', decodedToken.uid);
 
+    // Return the FULL decoded token. Callers rely on its standard claims:
+    // email_verified, auth_time (re-auth checks) and custom claims like `admin`.
+    // `emailVerified` is kept as a camelCase alias for older callers.
     return {
-      uid: decodedToken.uid,
-      email: decodedToken.email,
-      emailVerified: decodedToken.email_verified || false
+      ...decodedToken,
+      emailVerified: decodedToken.email_verified === true
     };
   } catch (error) {
     console.error(' Token verification failed:', error.message);
