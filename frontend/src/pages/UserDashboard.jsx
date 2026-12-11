@@ -8,6 +8,7 @@ import { buildApiUrl, buildImageUrl } from "../config/apiUrl";
 import CampaignCard from "../components/ui/CampaignCard";
 import CampaignService from "../services/CampaignService";
 import ApiService from "../services/apiService";
+import DeleteDraftModal from "../components/campaign/DeleteDraftModal";
 import toast from "react-hot-toast";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend } from "chart.js";
 import { Line } from "react-chartjs-2";
@@ -112,6 +113,7 @@ const MyCampaigns = () => {
   const [selectedCampaignId, setSelectedCampaignId] = useState(null);
   const [campaignAnalytics, setCampaignAnalytics] = useState(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   // "—"— INVESTOR STATE "—"—
   const [campaignData, setCampaignData] = useState({
@@ -153,8 +155,8 @@ const MyCampaigns = () => {
       const all = data.all || [];
       setFounderCampaigns(all);
 
-      // Auto-select first campaign if available
-      if (all.length > 0 && !selectedCampaignId) {
+      // Auto-select first campaign if available, unless already selected
+      if (all.length > 0 && !all.some(c => c.id === selectedCampaignId)) {
         const firstId = all[0].id;
         setSelectedCampaignId(firstId);
         loadCampaignAnalytics(firstId);
@@ -217,27 +219,6 @@ const MyCampaigns = () => {
   };
 
   // "—"— DELETE CAMPAIGN "—"—
-  const handleDelete = async (id, title) => {
-    if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
-    try {
-      const token = localStorage.getItem("authToken");
-      const res = await fetch(buildApiUrl(`/campaigns/${id}`), {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        await loadFounderCampaigns();
-        toast.success("Campaign deleted");
-      } else {
-        const r = await res.json();
-        toast.error(r.message || "Delete failed");
-      }
-    } catch (error) {
-      console.error("Delete error:", error);
-      toast.error("Delete failed");
-    }
-  };
-
   // "—"— FAVORITE TOGGLE (INVESTOR) "—"—
   const handleFavoriteToggle = async (campaignId) => {
     try {
@@ -411,13 +392,22 @@ const MyCampaigns = () => {
                         Copy Link
                       </button>
                       {["draft", "rejected"].includes(selectedCampaign.status) && (
-                        <button
-                          onClick={() => navigate(`/edit-campaign/${selectedCampaign.id}`)}
-                          className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition-colors"
-                        >
-                          <Edit className="h-4 w-4" />
-                          Edit
-                        </button>
+                        <>
+                          <button
+                            onClick={() => navigate(`/edit-campaign/${selectedCampaign.id}`)}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition-colors"
+                          >
+                            <Edit className="h-4 w-4" />
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => setDeleteTarget(selectedCampaign)}
+                            className="ml-auto inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            Delete draft
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -674,6 +664,13 @@ const MyCampaigns = () => {
             </>
           )}
         </div>
+
+        <DeleteDraftModal
+          open={!!deleteTarget}
+          campaign={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={() => { setCampaignAnalytics(null); loadFounderCampaigns(); }}
+        />
 
         <Footer />
       </div>

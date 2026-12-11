@@ -11,7 +11,7 @@ import ApiService from "../services/apiService";
 import DOMPurify from "dompurify";
 import { CountUp, MilestonePath } from "../animations";
 import {
-  Heart, Share2, MapPin, Eye, Users, DollarSign,
+  Share2, MapPin, Eye, Users, DollarSign,
   ArrowLeft, Edit, Play, Star, CheckCircle, AlertTriangle,
   TrendingUp, Building, BarChart2, Shield, Lightbulb,
   Target, BookOpen, Award, ExternalLink, Check, ChevronLeft,
@@ -19,9 +19,7 @@ import {
 } from "lucide-react";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
-import CampaignCard from "../components/ui/CampaignCard";
 import InvestmentModal from "../components/ui/InvestmentModal";
-import DocumentsCard from "../components/ui/DocumentsCard";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const fmt = (n) =>
@@ -167,10 +165,7 @@ const CampaignDisplay = () => {
   const [campaign, setCampaign] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isFavorited, setIsFavorited] = useState(false);
-  const [relatedCampaigns, setRelatedCampaigns] = useState([]);
   const [activeTab, setActiveTab] = useState("overview");
-  const [favoriteLoading, setFavoriteLoading] = useState(false);
   const [showInvestmentModal, setShowInvestmentModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -184,7 +179,6 @@ const CampaignDisplay = () => {
   useEffect(() => { 
     if (id) { 
       loadCampaign(); 
-      loadRelated(); 
     } 
   }, [id]);
 
@@ -213,38 +207,13 @@ const CampaignDisplay = () => {
       }
       setError(null);
       
-      const res = await ApiService.get(buildApiUrl(`/campaigns/${id}`));
-      if (!res.success && !res.data) throw new Error("Failed to load campaign");
-      setCampaign(res.data || res);
-      setIsFavorited(res.data?.isFavorited || res.isFavorited || false);
+      const data = await ApiService.get(buildApiUrl(`/campaigns/${id}`));
+      if (!data || !data.id) throw new Error('Campaign not found');
+      setCampaign(data);
     } catch (e) { 
       setError(e.response?.data?.message || e.message); 
     } finally { 
       setLoading(false); 
-    }
-  };
-
-  const loadRelated = async () => {
-    try {
-      const res = await fetch(buildApiUrl(`/campaigns/${id}/related?limit=4`));
-      if (res.ok) { const r = await res.json(); if (r.success) setRelatedCampaigns(r.data || []); }
-    } catch { /* silent */ }
-  };
-
-  const handleFavorite = async () => {
-    if (!isAuthenticated()) { navigate("/login"); return; }
-    setFavoriteLoading(true);
-    try {
-      const res = await ApiService.post(buildApiUrl(`/campaigns/${id}/favorite`), {});
-      if (res.success || res.data) {
-        const data = res.data || res;
-        setIsFavorited(data.isFavorited); 
-        setCampaign(p => ({ ...p, favoriteCount: data.favoriteCount ?? p.favoriteCount })); 
-      }
-    } catch (e) { 
-      console.error('Error favoriting campaign:', e);
-    } finally { 
-      setFavoriteLoading(false); 
     }
   };
 
@@ -339,7 +308,7 @@ const CampaignDisplay = () => {
         <AlertTriangle className="mx-auto h-16 w-16 text-red-400 mb-4" />
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Campaign Not Found</h1>
         <p className="text-gray-500 mb-8">{error}</p>
-        <button onClick={() => navigate("/dashboard")} className="bg-primary-600 text-white px-6 py-3 rounded-lg hover:bg-primary-700">Browse Campaigns</button>
+        <button onClick={() => navigate("/campaigns")} className="bg-primary-600 text-white px-6 py-3 rounded-lg hover:bg-primary-700">Browse Campaigns</button>
       </div>
       <Footer />
     </div>
@@ -349,19 +318,17 @@ const CampaignDisplay = () => {
   const activeCampaign = displayCampaign;
 
   const progress = pct(activeCampaign.currentAmount || activeCampaign.current_amount, activeCampaign.targetAmount || activeCampaign.target_amount);
-  const daysLeft = activeCampaign.daysRemaining ?? activeCampaign.durationDays ?? activeCampaign.days_left ?? 0;
 
   const canInvest = () =>
     isAuthenticated() &&
     user?.userType === 'investor' &&
-    user?.id !== activeCampaign?.creator?.id &&
+    !activeCampaign?.isOwner &&
     activeCampaign?.status === "approved" &&
     progress < 100 &&
-    daysLeft > 0;
+    activeCampaign?.daysLeft > 0;
 
   const canEdit = () =>
-    isAuthenticated() &&
-    user?.id === activeCampaign?.creator?.id &&
+    activeCampaign?.isOwner &&
     ["draft", "rejected"].includes(activeCampaign?.status);
 
   const heroImg = () => {
@@ -371,7 +338,7 @@ const CampaignDisplay = () => {
   };
 
   const avatarUrl = () => {
-    const u = activeCampaign.creator?.profileImageUrl || activeCampaign.founder_avatar;
+    const u = activeCampaign.founder?.profileImageUrl || activeCampaign.founder_avatar;
     if (!u) return null;
     return u.startsWith("http") ? u : buildImageUrl(u);
   };
@@ -457,11 +424,6 @@ const CampaignDisplay = () => {
                 <RichContent html={activeCampaign.solution} />
               </Section>
             )}
-            {activeCampaign.competitiveAdvantage && (
-              <Section icon={Award} title="Competitive Advantage">
-                <RichContent html={activeCampaign.competitiveAdvantage} />
-              </Section>
-            )}
             {!activeCampaign.description && !activeCampaign.problemStatement && !activeCampaign.solution && !videoUrls.length && (
               <div className="text-center py-16 text-gray-400">
                 <BookOpen className="mx-auto h-12 w-12 mb-3 opacity-40" />
@@ -541,9 +503,21 @@ const CampaignDisplay = () => {
         return (
           <div className="space-y-6">
             {activeCampaign.documents?.length > 0 ? (
-              <>
-                <DocumentsCard documents={activeCampaign.documents} />
-              </>
+              <div className="space-y-3">
+                {activeCampaign.documents.map((doc, i) => (
+                  <a key={i} href={doc.url} target="_blank" rel="noopener noreferrer" 
+                    className="block p-4 border border-gray-200 rounded-xl hover:bg-gray-50 transition">
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-5 w-5 text-gray-400 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-gray-900 truncate">{doc.name || 'Document'}</div>
+                        <div className="text-xs text-gray-500">{doc.type}</div>
+                      </div>
+                      <ExternalLink className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                    </div>
+                  </a>
+                ))}
+              </div>
             ) : (
               <div className="text-center py-16 text-gray-400">
                 <FileText className="mx-auto h-12 w-12 mb-3 opacity-40" />
@@ -782,7 +756,6 @@ const CampaignDisplay = () => {
             <div className="flex flex-wrap items-center gap-2 sm:gap-3 md:gap-4 text-white/80 text-xs sm:text-sm">
               <span className="flex items-center gap-1 sm:gap-1.5"><MapPin className="h-3 w-3 sm:h-4 sm:w-4" />{activeCampaign.location}</span>
               <span className="flex items-center gap-1 sm:gap-1.5"><Eye className="h-3 w-3 sm:h-4 sm:w-4" />{(activeCampaign.viewCount || 0).toLocaleString()} views</span>
-              <span className="hidden sm:flex items-center gap-1.5"><Heart className="h-4 w-4" />{activeCampaign.favoriteCount || 0} saves</span>
               <span className="hidden sm:flex items-center gap-1.5"><Users className="h-4 w-4" />{activeCampaign.investorCount || 0} investors</span>
             </div>
           </div>
@@ -804,11 +777,6 @@ const CampaignDisplay = () => {
             {/* action bar */}
             <div className="flex items-center justify-between flex-wrap gap-2 sm:gap-3">
               <div className="flex gap-2 flex-wrap">
-                <button onClick={handleFavorite} disabled={favoriteLoading}
-                  className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl border text-xs sm:text-sm font-medium transition ${isFavorited ? "bg-red-50 border-red-200 text-red-600" : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"}`}>
-                  <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isFavorited ? "fill-current" : ""}`} />
-                  {isFavorited ? "Saved" : "Save"}
-                </button>
                 <button onClick={handleShare}
                   className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs sm:text-sm font-medium hover:bg-gray-50 transition">
                   {copied ? <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary-600" /> : <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
@@ -841,16 +809,6 @@ const CampaignDisplay = () => {
                 {renderTab()}
               </div>
             </div>
-
-            {/* related */}
-            {relatedCampaigns.length > 0 && (
-              <div>
-                <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">More Like This</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {relatedCampaigns.map((c) => <CampaignCard key={c.id} campaign={c} size="preview" />)}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* ── RIGHT: sidebar ── */}
@@ -889,32 +847,23 @@ const CampaignDisplay = () => {
                       threshold={0.2} 
                     />
                   </div>
-                  {activeCampaign.investorCount !== undefined && <div className="text-xs text-gray-400">{Math.min(1, activeCampaign.investorCount) ? "" : ""}</div>}
                   <div className="text-xs text-gray-500 mt-0.5">Investors</div>
                 </div>
                 <div className="text-center">
                   <div className="text-2xl font-bold text-gray-900">
-                    <CountUp 
-                      from={0} 
-                      to={daysLeft} 
-                      duration={1} 
-                      format="plain" 
-                      threshold={0.2} 
-                    />
+                    {activeCampaign.daysLeft === null || activeCampaign.daysLeft === undefined ? "—" : (
+                      <CountUp 
+                        from={0} 
+                        to={activeCampaign.daysLeft} 
+                        duration={1} 
+                        format="plain" 
+                        threshold={0.2} 
+                      />
+                    )}
                   </div>
-                  <div className="text-xs text-gray-500 mt-0.5">Days Left</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-gray-900">
-                    <CountUp 
-                      from={0} 
-                      to={activeCampaign.favoriteCount || 0} 
-                      duration={1.2} 
-                      format="plain" 
-                      threshold={0.2} 
-                    />
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    {activeCampaign.daysLeft === null || activeCampaign.daysLeft === undefined ? "Starts on approval" : activeCampaign.daysLeft === 0 ? "Ended" : "Days Left"}
                   </div>
-                  <div className="text-xs text-gray-500 mt-0.5">Saves</div>
                 </div>
               </div>
 
@@ -949,9 +898,9 @@ const CampaignDisplay = () => {
                   {!isAuthenticated() ? "Log in to Invest"
                     : user?.userType === 'founder' ? "Manage Campaign"
                     : user?.userType === 'admin' ? "Admins Cannot Invest"
-                    : user?.id === activeCampaign?.creator?.id ? "Your Campaign"
+                    : activeCampaign?.isOwner ? "Your Campaign"
                     : progress >= 100 ? "Fully Funded"
-                    : daysLeft <= 0 ? "Campaign Ended"
+                    : activeCampaign?.daysLeft <= 0 ? "Campaign Ended"
                     : activeCampaign?.status !== "approved" ? "Not Yet Open"
                     : "Cannot Invest"}
                 </div>
@@ -959,36 +908,27 @@ const CampaignDisplay = () => {
               {canInvest() && <p className="text-xs text-gray-400 text-center mt-2">Secure payments via Paystack</p>}
             </motion.div>
 
-            {/* creator card */}
+            {/* founder card */}
             <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Campaign Creator</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Founder</p>
               <div className="flex items-start gap-3">
                 <div className="h-14 w-14 rounded-xl bg-gray-100 overflow-hidden flex-shrink-0 flex items-center justify-center border border-gray-200">
                   {avatarUrl() ? (
-                    <img src={avatarUrl()} alt={activeCampaign.creator?.fullName} className="h-full w-full object-cover"
+                    <img src={avatarUrl()} alt={activeCampaign.founder?.fullName} className="h-full w-full object-cover"
                       onError={(e) => { e.target.style.display = "none"; }} />
                   ) : (
-                    <span className="text-gray-600 font-bold text-xl">{activeCampaign.creator?.fullName?.charAt(0) || "?"}</span>
+                    <span className="text-gray-600 font-bold text-xl">{activeCampaign.founder?.fullName ? activeCampaign.founder.fullName.charAt(0) : "F"}</span>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="font-semibold text-gray-900 truncate">{activeCampaign.creator?.fullName || "Unknown"}</p>
+                    <p className="font-semibold text-gray-900 truncate">{activeCampaign.founder?.fullName || "Founder"}</p>
                     {activeCampaign.creator?.isVerified && <CheckCircle className="h-4 w-4 text-primary-500 flex-shrink-0" />}
                   </div>
                   {activeCampaign.creator?.company && (
                     <p className="text-sm text-gray-500 flex items-center gap-1 mt-0.5">
-                      <Building className="h-3 w-3" />{activeCampaign.creator.company}
+                      <Building className="h-3 w-3" />{activeCampaign.founder?.companyName}
                     </p>
-                  )}
-                  {activeCampaign.creator?.bio && (
-                    <p className="text-xs text-gray-500 mt-2 leading-relaxed line-clamp-4">{activeCampaign.creator.bio}</p>
-                  )}
-                  {activeCampaign.creator?.website && (
-                    <a href={activeCampaign.creator.website} target="_blank" rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-primary-600 hover:underline mt-2">
-                      <ExternalLink className="h-3 w-3" /> Website
-                    </a>
                   )}
                 </div>
               </div>
@@ -1003,9 +943,8 @@ const CampaignDisplay = () => {
                   { label: "Location", value: activeCampaign.location },
                   { label: "Status", value: activeCampaign.status?.charAt(0).toUpperCase() + activeCampaign.status?.slice(1) },
                   activeCampaign.approvedAt && { label: "Approved", value: new Date(activeCampaign.approvedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) },
-                  activeCampaign.startDate && { label: "Start Date", value: new Date(activeCampaign.startDate).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) },
-                  activeCampaign.endDate && { label: "End Date", value: new Date(activeCampaign.endDate).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) },
-                  { label: "Duration", value: `${activeCampaign.durationDays || activeCampaign.totalDurationDays || "—"} days` },
+                  { label: "Ends", value: activeCampaign.endsAt ? new Date(activeCampaign.endsAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "Starts on approval" },
+                  { label: "Duration", value: `${activeCampaign.durationDays || "—"} days` },
                   activeCampaign.createdAt && { label: "Posted", value: new Date(activeCampaign.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) },
                 ].filter(Boolean).map(({ label, value }) => (
                   <div key={label} className="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-0">
@@ -1015,11 +954,6 @@ const CampaignDisplay = () => {
                 ))}
               </div>
             </div>
-
-            {/* documents card */}
-            {activeCampaign.documents && activeCampaign.documents.length > 0 && (
-              <DocumentsCard documents={activeCampaign.documents} />
-            )}
 
             {/* admin feedback */}
             {activeCampaign.adminComments && (
@@ -1033,23 +967,6 @@ const CampaignDisplay = () => {
       </motion.div>
 
       {/* ── Related Campaigns — full width below the grid ── */}
-      {relatedCampaigns.length > 0 && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12">
-          <div className="border-t border-gray-100 pt-8">
-            <div className="flex items-center justify-between mb-4 sm:mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900">More in {activeCampaign.category}</h2>
-                <p className="text-sm text-gray-500 mt-0.5">Similar campaigns you might be interested in</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              {relatedCampaigns.map((c) => (
-                <CampaignCard key={c.id} campaign={c} size="preview" />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       <div ref={footerRef}>
         <Footer />

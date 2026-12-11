@@ -41,8 +41,23 @@ const formatCampaignCard = (campaign) => {
   // For drafts without an image, use placeholder
   const processedImage = buildImageUrl(rawImage) || (campaign.status === 'draft' ? getPlaceholderImageUrl(campaign.title, campaign.id) : null);
 
-  // Founder Name Resolution
+  // Founder Name Resolution — never use fake data
   const founderName = campaign.founder_name || campaign.fullName || campaign.founderName || campaign.founder?.fullName;
+
+  // Compute daysLeft, endsAt, durationDays based on approved_at + duration_days
+  let daysLeft = null;
+  let endsAt = null;
+  let durationDays = campaign.duration_days || campaign.durationDays || 90;
+
+  if (campaign.approved_at) {
+    const approvedDate = new Date(campaign.approved_at);
+    const endDate = new Date(approvedDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+    endsAt = endDate;
+
+    const now = new Date();
+    const msPerDay = 24 * 60 * 60 * 1000;
+    daysLeft = Math.max(0, Math.ceil((endDate - now) / msPerDay));
+  }
 
   return {
     id: campaign.id,
@@ -70,7 +85,9 @@ const formatCampaignCard = (campaign) => {
     main_image_url: processedImage,
     image: processedImage,
 
-    daysLeft: campaign.days_left ?? campaign.days_remaining ?? campaign.daysLeft ?? 30,
+    daysLeft,
+    endsAt,
+    durationDays,
     viewsCount: campaign.view_count || campaign.viewCount || campaign.views_count || 0,
     favoriteCount: campaign.favorite_count || campaign.favoriteCount || 0,
     adminComments: campaign.admin_comments || campaign.adminComments || null,
@@ -79,11 +96,11 @@ const formatCampaignCard = (campaign) => {
     approvedAt: campaign.approved_at || campaign.approvedAt || null,
     rejectedAt: campaign.rejected_at || campaign.rejectedAt || null,
 
-    // Founder Details (Checks top-level and nested structures)
-    fullName: founderName && founderName !== 'Anonymous' ? founderName : 'Brian Okeke',
+    // Founder Details — never invent data
+    fullName: founderName && founderName !== 'Anonymous' ? founderName : '',
     founder: {
       id: campaign.founder_id || campaign.founderId || campaign.founder?.id,
-      fullName: founderName && founderName !== 'Anonymous' ? founderName : 'Brian Okeke',
+      fullName: founderName && founderName !== 'Anonymous' ? founderName : '',
       companyName: campaign.founder_company || campaign.companyName || campaign.founder?.companyName || '',
       profileImageUrl: buildImageUrl(campaign.founder_avatar || campaign.profileImageUrl || campaign.founder?.profileImageUrl)
     }
@@ -321,10 +338,14 @@ const getCampaignById = async (req, res) => {
 
     const formatted = formatCampaignCard(campaign);
 
+    // Add isOwner flag to response
+    const isOwner = !!currentUserId && currentUserId === campaign.founder_id;
+
     res.status(200).send({
       success: true,
       data: {
         ...formatted,
+        isOwner,
         problemStatement: campaign.problem_statement,
         solution: campaign.solution,
         businessPlan: campaign.business_plan,
@@ -1120,28 +1141,69 @@ const updateCampaign = async (req, res) => {
 
 // Delete campaign
 const deleteCampaign = async (req, res) => {
+  const transaction = await db.sequelize.transaction();
+
   try {
     const { id } = req.params;
     const founderId = req.userId;
 
+    // Look up campaign with ownership check in same transaction
     const [campaign] = await db.sequelize.query(
       'SELECT id, founder_id, status FROM campaigns WHERE id = ? AND founder_id = ?',
-      { replacements: [id, founderId], type: db.sequelize.QueryTypes.SELECT }
+      { replacements: [id, founderId], transaction, type: db.sequelize.QueryTypes.SELECT }
     );
 
     if (!campaign) {
-      return res.status(404).send({ success: false, message: 'Campaign not found or unauthorized' });
+      await transaction.rollback();
+      return res.status(404).send({
+        success: false,
+        message: 'Campaign not found or unauthorized'
+      });
     }
 
-    if (campaign.status === 'approved') {
-      return res.status(400).send({ success: false, message: 'Cannot delete approved campaigns. Please contact support.' });
+    // Allow only draft and rejected campaigns to be deleted
+    if (!['draft', 'rejected'].includes(campaign.status)) {
+      await transaction.rollback();
+      return res.status(400).send({
+        success: false,
+        message: 'Only draft or rejected campaigns can be deleted.'
+      });
     }
 
-    await db.sequelize.query('DELETE FROM campaigns WHERE id = ?', { replacements: [id], type: db.sequelize.QueryTypes.DELETE });
+    // Delete child rows first, then campaign (one transaction)
+    const childTables = [
+      'campaign_milestones',
+      'campaign_images',
+      'campaign_views',
+      'campaign_favorites'
+    ];
 
-    res.status(200).send({ success: true, message: 'Campaign deleted successfully' });
+    for (const table of childTables) {
+      await db.sequelize.query(
+        `DELETE FROM ${table} WHERE campaign_id = ?`,
+        { replacements: [id], transaction, type: db.sequelize.QueryTypes.DELETE }
+      );
+    }
+
+    // Delete campaign itself
+    await db.sequelize.query(
+      'DELETE FROM campaigns WHERE id = ?',
+      { replacements: [id], transaction, type: db.sequelize.QueryTypes.DELETE }
+    );
+
+    await transaction.commit();
+
+    res.status(200).send({
+      success: true,
+      message: 'Campaign deleted successfully'
+    });
   } catch (error) {
-    res.status(500).send({ success: false, message: 'Error deleting campaign' });
+    await transaction.rollback();
+    logger.error('Error deleting campaign:', error);
+    res.status(500).send({
+      success: false,
+      message: 'Error deleting campaign'
+    });
   }
 };
 

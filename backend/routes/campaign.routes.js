@@ -219,11 +219,12 @@ module.exports = function (app) {
 
   /**
    * STEP 6: Firebase Auth - Delete campaign (founder only)
-   * Authentication required: verified email required
+   * Authentication required: recent login (password re-entry) required
+   * Only draft and rejected campaigns can be deleted
    */
   app.delete(
     "/api/campaigns/:id",
-    [firebaseAuth.verifyFirebaseToken, firebaseAuth.requireVerifiedEmail],
+    [firebaseAuth.verifyFirebaseToken, firebaseAuth.requireRecentLogin(300)],
     controller.deleteCampaign || ((req, res) => {
       res.status(501).send({ message: "Delete not implemented yet" });
     })

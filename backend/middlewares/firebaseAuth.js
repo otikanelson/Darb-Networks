@@ -62,6 +62,7 @@ const verifyFirebaseToken = async (req, res, next) => {
       req.userType = user.userType; // founder, investor, or admin
       req.emailVerified = decodedToken.email_verified || false;
       req.isAdminClaim = decodedToken.admin === true; // Custom claim from Firebase
+      req.authTime = decodedToken.auth_time;
 
       // If Firebase says email is verified but MySQL doesn't, update MySQL
       if (req.emailVerified && !user.isEmailVerified) {
@@ -299,10 +300,31 @@ const requireVerifiedEmail = async (req, res, next) => {
   }
 };
 
+/**
+ * Middleware factory: Require recent login (password entry or re-authentication)
+ * Returns 403 if auth_time is older than maxAgeSeconds
+ * Uses 403 instead of 401 to prevent ApiService from auto-retrying with refreshed token
+ * (refreshed tokens keep the same auth_time, so retry would be pointless)
+ */
+const requireRecentLogin = (maxAgeSeconds = 300) => (req, res, next) => {
+  const authTime = Number(req.authTime);
+
+  if (!authTime || Date.now() / 1000 - authTime > maxAgeSeconds) {
+    return res.status(403).send({
+      success: false,
+      code: 'REAUTH_REQUIRED',
+      message: 'Please confirm your password and try again.'
+    });
+  }
+
+  next();
+};
+
 // Export the middleware functions
 module.exports = {
   verifyFirebaseToken,
   verifyFirebaseTokenAllowNoProfile,
   optionalFirebaseToken,
-  requireVerifiedEmail
+  requireVerifiedEmail,
+  requireRecentLogin
 };
