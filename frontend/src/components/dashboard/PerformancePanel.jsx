@@ -1,8 +1,15 @@
 import React from 'react';
+import {
+  Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip,
+} from 'chart.js';
 import { Line } from 'react-chartjs-2';
+
 import { Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CountUp } from '../../animations';
+
+// Chart.js v4 is tree-shaken: every piece a chart uses must be registered once
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
 
 const fmt = (n) => {
   try {
