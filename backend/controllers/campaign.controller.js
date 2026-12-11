@@ -84,7 +84,8 @@ const formatCampaignCard = (campaign) => {
       fullName: founderName && founderName !== 'Anonymous' ? founderName : '',
       companyName: campaign.founder_company || campaign.companyName || campaign.founder?.companyName || '',
       profileImageUrl: buildImageUrl(campaign.founder_avatar || campaign.profileImageUrl || campaign.founder?.profileImageUrl)
-    }
+    },
+    isFeatured: !!(campaign.is_featured || campaign.isFeatured)
   };
 };
 
@@ -303,6 +304,23 @@ const getCampaignById = async (req, res) => {
       { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
     );
 
+    // Normalize milestones to camelCase before returning
+    const normalizedMilestones = milestones.map(m => ({
+      id: m.id,
+      campaignId: m.campaign_id,
+      title: m.title,
+      description: m.description,
+      amount: parseFloat(m.target_amount || 0),
+      targetAmount: parseFloat(m.target_amount || 0),
+      orderIndex: m.order_index,
+      order_index: m.order_index,
+      targetDate: m.target_date,
+      target_date: m.target_date,
+      status: m.status,
+      createdAt: m.createdAt,
+      updatedAt: m.updatedAt
+    }));
+
     const galleryImages = await db.sequelize.query(
       'SELECT id, image_url, image_type, order_index FROM campaign_images WHERE campaign_id = ? ORDER BY order_index ASC',
       { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
@@ -317,11 +335,18 @@ const getCampaignById = async (req, res) => {
       isFavorited = !!fav;
     }
 
+    // Get investor count - COUNT(DISTINCT investor_id) from completed investments
+    const [investorCountRow] = await db.sequelize.query(
+      'SELECT COUNT(DISTINCT investor_id) as investor_count FROM investments WHERE campaign_id = ? AND status = ?',
+      { replacements: [id, 'completed'], type: db.sequelize.QueryTypes.SELECT }
+    );
+    const investorCount = investorCountRow?.investor_count || 0;
+
     const formatted = formatCampaignCard(campaign);
 
     // Add isOwner flag and readiness object
     const isOwner = !!currentUserId && currentUserId === campaign.founder_id;
-    const readiness = getCampaignReadiness({ ...campaign, milestones });
+    const readiness = getCampaignReadiness({ ...campaign, milestones: normalizedMilestones });
 
     res.status(200).send({
       success: true,
@@ -329,6 +354,7 @@ const getCampaignById = async (req, res) => {
         ...formatted,
         isOwner,
         readiness,
+        investorCount,
         problemStatement: campaign.problem_statement,
         solution: campaign.solution,
         businessPlan: campaign.business_plan,
@@ -339,7 +365,7 @@ const getCampaignById = async (req, res) => {
         risksAndChallenges: campaign.risks_and_challenges,
         videoUrl: campaign.video_url,
         documents: campaign.documents ? (typeof campaign.documents === 'string' ? JSON.parse(campaign.documents) : campaign.documents) : [],
-        milestones,
+        milestones: normalizedMilestones,
         galleryImages: galleryImages.map(img => ({ ...img, image_url: buildImageUrl(img.image_url) })),
         isFavorited
       }

@@ -4,6 +4,18 @@ import { useReducedMotion } from 'framer-motion';
 import { getCampaignReadiness } from '../../utils/campaignReadiness';
 
 /**
+ * Hash a string to a number for deterministic seeding
+ */
+const hashString = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+
+/**
  * Seeded PRNG for deterministic path generation
  * Based on mulberry32
  */
@@ -23,51 +35,79 @@ const mulberry32 = (a) => {
 const getPaletteFromCategory = (category) => {
   const palettes = [
     // Brand primary
-    { paperBg: '#f0fdf4', gridStroke: '#d1fae5', pathStroke: '#10b981' },
+    { paperBg: '#f0fdf4', gridStroke: '#10b981', pathStroke: '#10b981' },
     // Teal
-    { paperBg: '#f0fdfa', gridStroke: '#ccfbf1', pathStroke: '#14b8a6' },
+    { paperBg: '#f0fdfa', gridStroke: '#14b8a6', pathStroke: '#14b8a6' },
     // Sky
-    { paperBg: '#f0f9ff', gridStroke: '#cffafe', pathStroke: '#0ea5e9' },
+    { paperBg: '#f0f9ff', gridStroke: '#0ea5e9', pathStroke: '#0ea5e9' },
     // Sand
-    { paperBg: '#fefdf8', gridStroke: '#fef3c7', pathStroke: '#d97706' },
+    { paperBg: '#fefdf8', gridStroke: '#d97706', pathStroke: '#d97706' },
     // Slate
-    { paperBg: '#f8fafc', gridStroke: '#e2e8f0', pathStroke: '#475569' },
+    { paperBg: '#f8fafc', gridStroke: '#475569', pathStroke: '#475569' },
     // Violet
-    { paperBg: '#faf5ff', gridStroke: '#ede9fe', pathStroke: '#a78bfa' },
+    { paperBg: '#faf5ff', gridStroke: '#a78bfa', pathStroke: '#a78bfa' },
   ];
 
-  // Simple hash of category name to palette index
-  let hash = 0;
-  for (let i = 0; i < category.length; i++) {
-    hash = ((hash << 5) - hash) + category.charCodeAt(i);
-    hash = hash & hash; // Convert to 32bit integer
-  }
-  const idx = Math.abs(hash) % palettes.length;
+  // Hash category name to palette index
+  const hash = hashString(category || 'default');
+  const idx = hash % palettes.length;
   return palettes[idx];
 };
 
 /**
  * Generate smooth cubic Bezier path from seeded PRNG
+ * Returns { d, start: { x, y }, end: { x, y } }
  */
 const generatePath = (seed) => {
   const rng = mulberry32(seed);
   const startX = 40;
   const endX = 560;
-  const minY = 120;
-  const maxY = 300;
+  const minY = 150;
+  const maxY = 250;
 
-  // Generate 3 waypoints
-  const waypoints = Array(3)
-    .fill(null)
-    .map(() => ({
-      x: startX + (endX - startX) * rng(),
+  // Generate start and end y positions
+  const startY = minY + (maxY - minY) * rng();
+  const endY = minY + (maxY - minY) * rng();
+
+  // Generate 3 waypoints with evenly spaced x (thirds with ±40 jitter) to enforce left→right flow
+  const xRange = endX - startX;
+  const xThird = xRange / 3;
+  const waypoints = [
+    {
+      x: startX + xThird * (1 + (rng() - 0.5) * 0.4), // First third with ±20% jitter
       y: minY + (maxY - minY) * rng(),
-    }));
+    },
+    {
+      x: startX + xThird * (2 + (rng() - 0.5) * 0.4), // Second third with ±20% jitter
+      y: minY + (maxY - minY) * rng(),
+    },
+    {
+      x: startX + xThird * (3 + (rng() - 0.5) * 0.4), // Third third with ±20% jitter (clamped to endX)
+      y: minY + (maxY - minY) * rng(),
+    },
+  ];
 
-  // Cubic Bezier path: start → waypoint1 → waypoint2 → waypoint3 → end
-  const path = `M ${startX} 200 C ${waypoints[0].x} ${waypoints[0].y}, ${waypoints[1].x} ${waypoints[1].y}, ${waypoints[2].x} ${waypoints[2].y} C ${endX * 0.95} ${minY + (maxY - minY) * 0.3}, ${endX * 0.98} ${maxY}, ${endX} 200`;
+  // Clamp waypoints to valid range
+  waypoints.forEach(w => {
+    w.x = Math.max(startX + 10, Math.min(endX - 10, w.x));
+  });
 
-  return path;
+  // Build smooth S-curve path through start → waypoints → end
+  // Using cubic segments with control points offset horizontally from each point
+  const ctrlOffset = 40;
+  const d = `
+    M ${startX} ${startY}
+    C ${startX + ctrlOffset} ${startY}, ${waypoints[0].x - ctrlOffset} ${waypoints[0].y}, ${waypoints[0].x} ${waypoints[0].y}
+    C ${waypoints[0].x + ctrlOffset} ${waypoints[0].y}, ${waypoints[1].x - ctrlOffset} ${waypoints[1].y}, ${waypoints[1].x} ${waypoints[1].y}
+    C ${waypoints[1].x + ctrlOffset} ${waypoints[1].y}, ${waypoints[2].x - ctrlOffset} ${waypoints[2].y}, ${waypoints[2].x} ${waypoints[2].y}
+    C ${waypoints[2].x + ctrlOffset} ${waypoints[2].y}, ${endX - ctrlOffset} ${endY}, ${endX} ${endY}
+  `.trim();
+
+  return {
+    d,
+    start: { x: startX, y: startY },
+    end: { x: endX, y: endY },
+  };
 };
 
 /**
@@ -79,6 +119,7 @@ const DraftCover = ({
   percent,
   variant = 'card',
   showStamp,
+  hideTitle = false,
   className = '',
 }) => {
   const instanceId = useId();
@@ -107,9 +148,9 @@ const DraftCover = ({
 
   // Generate deterministic path from campaign ID
   const path = useMemo(() => {
-    const seed = campaign?.id ? parseInt(campaign.id.slice(0, 8), 16) : 12345;
+    const seed = hashString(String(campaign?.id ?? campaign?.title ?? 'darb'));
     return generatePath(seed);
-  }, [campaign?.id]);
+  }, [campaign?.id, campaign?.title]);
 
   // Unique IDs for SVG patterns in this instance
   const patternId = `grid-pattern-${instanceId}`;
@@ -151,8 +192,8 @@ const DraftCover = ({
               x2="20"
               y2="0"
               stroke={palette.gridStroke}
-              strokeWidth="0.5"
-              opacity="0.08"
+              strokeWidth="0.75"
+              opacity="0.9"
             />
             <line
               x1="0"
@@ -160,8 +201,8 @@ const DraftCover = ({
               x2="0"
               y2="20"
               stroke={palette.gridStroke}
-              strokeWidth="0.5"
-              opacity="0.08"
+              strokeWidth="0.75"
+              opacity="0.9"
             />
           </pattern>
           <pattern
@@ -179,8 +220,8 @@ const DraftCover = ({
               x2="100"
               y2="0"
               stroke={palette.gridStroke}
-              strokeWidth="1"
-              opacity="0.15"
+              strokeWidth="1.25"
+              opacity="1"
             />
             <line
               x1="0"
@@ -188,8 +229,8 @@ const DraftCover = ({
               x2="0"
               y2="100"
               stroke={palette.gridStroke}
-              strokeWidth="1"
-              opacity="0.15"
+              strokeWidth="1.25"
+              opacity="1"
             />
           </pattern>
         </defs>
@@ -209,7 +250,7 @@ const DraftCover = ({
 
         {/* Dashed full path (background) */}
         <path
-          d={path}
+          d={path.d}
           fill="none"
           stroke={palette.pathStroke}
           strokeWidth="4"
@@ -221,7 +262,7 @@ const DraftCover = ({
         {/* Solid progress path (animated) */}
         {shouldAnimate ? (
           <motion.path
-            d={path}
+            d={path.d}
             fill="none"
             stroke={palette.pathStroke}
             strokeWidth="4"
@@ -234,7 +275,7 @@ const DraftCover = ({
           />
         ) : (
           <path
-            d={path}
+            d={path.d}
             fill="none"
             stroke={palette.pathStroke}
             strokeWidth="4"
@@ -245,12 +286,12 @@ const DraftCover = ({
         )}
 
         {/* Start circle (filled) */}
-        <circle cx="40" cy="200" r="7" fill={palette.pathStroke} />
+        <circle cx={path.start.x} cy={path.start.y} r="7" fill={palette.pathStroke} />
 
         {/* End circle (hollow, filled if 100%) */}
         <circle
-          cx="560"
-          cy="200"
+          cx={path.end.x}
+          cy={path.end.y}
           r="9"
           fill={displayPercent === 100 ? palette.pathStroke : 'none'}
           stroke={palette.pathStroke}
@@ -259,15 +300,17 @@ const DraftCover = ({
       </svg>
 
       {/* Title overlay */}
-      <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6">
-        <h3
-          className={`font-bold text-gray-900 leading-tight line-clamp-2 ${
-            isHero ? 'text-2xl sm:text-3xl' : 'text-base'
-          }`}
-        >
-          {campaign?.title || '(Untitled)'}
-        </h3>
-      </div>
+      {!hideTitle && (
+        <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6">
+          <h3
+            className={`font-bold text-gray-900 leading-tight line-clamp-2 ${
+              isHero ? 'text-2xl sm:text-3xl' : 'text-base'
+            }`}
+          >
+            {campaign?.title || '(Untitled)'}
+          </h3>
+        </div>
+      )}
 
       {/* Stamp (top-right: DRAFT label) */}
       {isShowStamp && (

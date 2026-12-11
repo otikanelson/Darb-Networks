@@ -9,6 +9,7 @@ import DraftCover from './DraftCover';
  *   - className: container classes
  *   - imgClassName: image element classes
  *   - variant: 'card' | 'hero' (passed to DraftCover)
+ *   - hideTitle: boolean (passed to DraftCover, hides the title overlay)
  *   - alt: alt text for image
  */
 const CampaignImage = ({
@@ -16,6 +17,7 @@ const CampaignImage = ({
   className = '',
   imgClassName = 'w-full h-full object-cover',
   variant = 'card',
+  hideTitle = false,
   alt = 'Campaign image',
 }) => {
   const [imageError, setImageError] = useState(false);
@@ -68,6 +70,7 @@ const CampaignImage = ({
               campaign={campaign}
               percent={readinessPercent}
               variant={variant}
+              hideTitle={hideTitle}
               className="w-full h-full"
             />
           </div>
@@ -83,6 +86,7 @@ const CampaignImage = ({
         campaign={campaign}
         percent={readinessPercent}
         variant={variant}
+        hideTitle={hideTitle}
         className="w-full h-full"
       />
     </div>
