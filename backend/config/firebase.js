@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Firebase Admin SDK Configuration
  * Initializes Firebase for backend authentication and verification
  * 
@@ -27,7 +27,7 @@ let firebaseApp = null;
 function initializeFirebase() {
   // Return existing app if already initialized (serverless safety)
   if (firebaseApp) {
-    console.log('ℹ️  Firebase Admin SDK already initialized, reusing existing app');
+    console.log('  Firebase Admin SDK already initialized, reusing existing app');
     return firebaseApp;
   }
 
@@ -38,9 +38,9 @@ function initializeFirebase() {
     try {
       const decoded = Buffer.from(process.env.FIREBASE_CREDENTIALS_BASE64, 'base64').toString('utf-8');
       credentials = JSON.parse(decoded);
-      console.log('✅ Loaded Firebase credentials from FIREBASE_CREDENTIALS_BASE64');
+      console.log(' Loaded Firebase credentials from FIREBASE_CREDENTIALS_BASE64');
     } catch (error) {
-      console.error('❌ Failed to decode FIREBASE_CREDENTIALS_BASE64:', error.message);
+      console.error(' Failed to decode FIREBASE_CREDENTIALS_BASE64:', error.message);
       throw new Error('Invalid FIREBASE_CREDENTIALS_BASE64. It must be a valid Base64-encoded JSON string.');
     }
   }
@@ -53,13 +53,13 @@ function initializeFirebase() {
       clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
       privateKey: privateKey
     };
-    console.log('✅ Loaded Firebase credentials from individual environment variables');
+    console.log(' Loaded Firebase credentials from individual environment variables');
   }
 
   // If we still don't have credentials, throw an error
   if (!credentials) {
     throw new Error(
-      '❌ Firebase credentials not found. Set one of:\n' +
+      ' Firebase credentials not found. Set one of:\n' +
       '1. FIREBASE_CREDENTIALS_BASE64 environment variable (Base64-encoded service account JSON)\n' +
       '2. FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY environment variables\n'
     );
@@ -75,12 +75,12 @@ function initializeFirebase() {
         projectId: credentials.projectId || credentials.project_id
       });
 
-    console.log('✅ Firebase Admin SDK initialized successfully');
-    console.log(`📱 Project: ${credentials.projectId || credentials.project_id}`);
+    console.log(' Firebase Admin SDK initialized successfully');
+    console.log(` Project: ${credentials.projectId || credentials.project_id}`);
 
     return firebaseApp;
   } catch (error) {
-    console.error('❌ Failed to initialize Firebase Admin SDK:', error.message);
+    console.error(' Failed to initialize Firebase Admin SDK:', error.message);
     throw new Error(
       'Firebase initialization failed. Check your credentials configuration. ' +
       'Error: ' + error.message
@@ -103,7 +103,7 @@ function getAuth() {
     const app = initializeFirebase();
     return getFirebaseAuth(app);
   } catch (error) {
-    console.error('❌ Failed to load Firebase Auth library:', error.message);
+    console.error(' Failed to load Firebase Auth library:', error.message);
     throw new Error(`Authentication service unavailable: ${error.message}`);
   }
 }
@@ -118,10 +118,10 @@ function getAuth() {
  */
 async function verifyIdToken(token) {
   try {
-    console.log('🔑 Verifying Firebase ID token...');
+    console.log(' Verifying Firebase ID token...');
     const auth = getAuth();
     const decodedToken = await auth.verifyIdToken(token);
-    console.log('✅ Token verified successfully for UID:', decodedToken.uid);
+    console.log(' Token verified successfully for UID:', decodedToken.uid);
 
     return {
       uid: decodedToken.uid,
@@ -129,7 +129,7 @@ async function verifyIdToken(token) {
       emailVerified: decodedToken.email_verified || false
     };
   } catch (error) {
-    console.error('❌ Token verification failed:', error.message);
+    console.error(' Token verification failed:', error.message);
     console.error('Error code:', error.code);
 
     // Provide helpful error messages
@@ -158,7 +158,7 @@ async function createUser(userRecord) {
     const user = await auth.createUser(userRecord);
     return user.uid;
   } catch (error) {
-    console.error('❌ Failed to create Firebase user:', error.message);
+    console.error(' Failed to create Firebase user:', error.message);
     throw error;
   }
 }
@@ -176,9 +176,9 @@ async function importUsers(users, hashOptions) {
     const auth = getAuth();
     const result = await auth.importUsers(users, hashOptions);
 
-    console.log(`✅ Imported ${result.successCount} users to Firebase`);
+    console.log(` Imported ${result.successCount} users to Firebase`);
     if (result.failureCount > 0) {
-      console.warn(`⚠️  Failed to import ${result.failureCount} users`);
+      console.warn(`  Failed to import ${result.failureCount} users`);
       result.errors.forEach((err, idx) => {
         console.warn(`  User ${idx}: ${err.error.message}`);
       });
@@ -186,7 +186,7 @@ async function importUsers(users, hashOptions) {
 
     return result;
   } catch (error) {
-    console.error('❌ Failed to import users to Firebase:', error.message);
+    console.error(' Failed to import users to Firebase:', error.message);
     throw error;
   }
 }
@@ -219,9 +219,9 @@ async function deleteUser(uid) {
   try {
     const auth = getAuth();
     await auth.deleteUser(uid);
-    console.log(`✅ Deleted Firebase user: ${uid}`);
+    console.log(` Deleted Firebase user: ${uid}`);
   } catch (error) {
-    console.error('❌ Failed to delete Firebase user:', error.message);
+    console.error(' Failed to delete Firebase user:', error.message);
     throw error;
   }
 }
@@ -237,9 +237,9 @@ async function setCustomClaims(uid, claims) {
   try {
     const auth = getAuth();
     await auth.setCustomUserClaims(uid, claims);
-    console.log(`✅ Set custom claims for user: ${uid}`);
+    console.log(` Set custom claims for user: ${uid}`);
   } catch (error) {
-    console.error('❌ Failed to set custom claims:', error.message);
+    console.error(' Failed to set custom claims:', error.message);
     throw error;
   }
 }

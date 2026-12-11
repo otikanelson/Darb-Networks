@@ -1,4 +1,4 @@
-const { verifyIdToken, getUserByEmail, getAuth } = require("../config/firebase");
+﻿const { verifyIdToken, getUserByEmail, getAuth } = require("../config/firebase");
 const db = require("../models");
 const User = db.user;
 
@@ -49,7 +49,7 @@ const verifyFirebaseToken = async (req, res, next) => {
             isEmailVerified: decodedToken.email_verified === true,
             emailVerifiedAt: decodedToken.email_verified ? new Date() : user.emailVerifiedAt
           });
-          console.log('✅ Auto-synced email from Firebase:', user.email, '→', decodedToken.email);
+          console.log(' Auto-synced email from Firebase:', user.email, '', decodedToken.email);
         } else if (taken.id !== user.id) {
           console.warn(`Email sync skipped: ${decodedToken.email} already used by user ${taken.id}`);
         }
@@ -67,14 +67,14 @@ const verifyFirebaseToken = async (req, res, next) => {
       // If Firebase says email is verified but MySQL doesn't, update MySQL
       if (req.emailVerified && !user.isEmailVerified) {
         await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: user.id } });
-        console.log('✅ Synced email verification from Firebase to DB for user:', user.email);
+        console.log(' Synced email verification from Firebase to DB for user:', user.email);
       }
 
       return next();
     } catch (firebaseError) {
       // Check if this is an auth library failure
       if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
-        console.error('🚨 Auth library failed:', firebaseError.message);
+        console.error(' Auth library failed:', firebaseError.message);
         return res.status(503).json({
           success: false,
           message: "Authentication service unavailable"
@@ -113,19 +113,19 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
     }
 
     if (!token) {
-      console.warn('⚠️ No Firebase token provided to verifyFirebaseTokenAllowNoProfile');
+      console.warn(' No Firebase token provided to verifyFirebaseTokenAllowNoProfile');
       return res.status(403).send({
         message: "No token provided!"
       });
     }
 
     // Verify Firebase ID token
-    console.log('🔐 Verifying Firebase token (allow no profile)...');
+    console.log(' Verifying Firebase token (allow no profile)...');
 
     try {
       const decodedToken = await verifyIdToken(token);
       const firebaseUid = decodedToken.uid;
-      console.log('✅ Firebase token verified, UID:', firebaseUid);
+      console.log(' Firebase token verified, UID:', firebaseUid);
 
       // Try to find user in MySQL, but don't fail if not found
       const user = await User.findOne({
@@ -140,7 +140,7 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
       if (user) {
         req.userId = user.id;
         req.userType = user.userType;
-        console.log('✅ User found in database:', user.email);
+        console.log(' User found in database:', user.email);
 
         // Keep MySQL email in sync with Firebase (e.g. after verifyBeforeUpdateEmail)
         if (decodedToken.email && decodedToken.email !== user.email) {
@@ -151,7 +151,7 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
               isEmailVerified: decodedToken.email_verified === true,
               emailVerifiedAt: decodedToken.email_verified ? new Date() : user.emailVerifiedAt
             });
-            console.log('✅ Auto-synced email from Firebase:', user.email, '→', decodedToken.email);
+            console.log(' Auto-synced email from Firebase:', user.email, '', decodedToken.email);
           } else if (taken.id !== user.id) {
             console.warn(`Email sync skipped: ${decodedToken.email} already used by user ${taken.id}`);
           }
@@ -160,17 +160,17 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
         // If Firebase says email is verified but MySQL doesn't, update MySQL
         if (req.emailVerified && !user.isEmailVerified) {
           await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: user.id } });
-          console.log('✅ Synced email verification from Firebase to DB for user:', user.email);
+          console.log(' Synced email verification from Firebase to DB for user:', user.email);
         }
       } else {
-        console.log('ℹ️ User not in database (new signup):', decodedToken.email);
+        console.log(' User not in database (new signup):', decodedToken.email);
       }
 
       next();
     } catch (firebaseError) {
       // Check if this is an auth library failure
       if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
-        console.error('🚨 Auth library failed:', firebaseError.message);
+        console.error(' Auth library failed:', firebaseError.message);
         return res.status(503).json({
           success: false,
           message: "Authentication service unavailable"
@@ -179,7 +179,7 @@ const verifyFirebaseTokenAllowNoProfile = async (req, res, next) => {
       throw firebaseError;
     }
   } catch (error) {
-    console.error("❌ Firebase token verification error:", error.message);
+    console.error(" Firebase token verification error:", error.message);
     console.error("Error code:", error.code);
     console.error("Full error:", error);
     return res.status(401).send({
@@ -234,7 +234,7 @@ const optionalFirebaseToken = async (req, res, next) => {
     } catch (firebaseError) {
       // If auth library fails, treat as unauthenticated (don't fail the request)
       if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
-        console.warn('⚠️ Auth service unavailable, proceeding unauthenticated');
+        console.warn(' Auth service unavailable, proceeding unauthenticated');
         return next();
       }
       // For other verification errors, also treat as unauthenticated
@@ -276,7 +276,7 @@ const requireVerifiedEmail = async (req, res, next) => {
         if (fbUser.emailVerified) {
           // Firebase says verified - fix the database
           await User.update({ isEmailVerified: true, emailVerifiedAt: new Date() }, { where: { id: user.id } });
-          console.log('✅ Auto-fixed email verification mismatch for user:', user.email);
+          console.log(' Auto-fixed email verification mismatch for user:', user.email);
           return next();
         }
       } catch (fbError) {

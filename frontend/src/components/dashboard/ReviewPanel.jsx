@@ -1,6 +1,8 @@
 import React from 'react';
 
 const ReviewPanel = ({ campaign }) => {
+  if (!campaign) return null;
+  
   const submittedDate = campaign.submittedAt
     ? new Date(campaign.submittedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })
     : 'recently';

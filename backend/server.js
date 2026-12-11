@@ -1,27 +1,27 @@
-const express = require("express");
+﻿const express = require("express");
 const cors = require("cors");
 const path = require('path');
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 
 // Log Node.js version at startup
-console.log(`📌 Node.js version: ${process.version}`);
+console.log(` Node.js version: ${process.version}`);
 
 // Load environment variables only in non-production environments
 // Vercel automatically injects environment variables, so dotenv is not needed there
 if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
   require('dotenv').config();
-  console.log('📝 Loaded environment variables from .env file');
+  console.log(' Loaded environment variables from .env file');
 }
 
 // Serverless function export for Vercel
 if (process.env.VERCEL) {
-  console.log('🔷 Running on Vercel serverless');
+  console.log(' Running on Vercel serverless');
 }
 
 const app = express();
 
-console.log("🚀 Starting Darb Network API...");
+console.log(" Starting Darb Network API...");
 
 // Parse CORS allowlist from environment
 function getAllowedOrigins() {
@@ -106,7 +106,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 try {
   app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 } catch (error) {
-  console.warn("⚠️ Static files setup failed:", error.message);
+  console.warn(" Static files setup failed:", error.message);
 }
 
 // Basic logging middleware
@@ -163,7 +163,7 @@ app.get("/health", (req, res) => {
 
 // Health check endpoint with environment diagnostics
 app.get("/debug/env-status", async (req, res) => {
-  console.log("🔍 /debug/env-status called");
+  console.log(" /debug/env-status called");
 
   res.status(200).json({
     success: true,
@@ -197,7 +197,7 @@ app.get("/debug/env-status", async (req, res) => {
 
 // Test database connection endpoint
 app.get("/debug/db-test", async (req, res) => {
-  console.log("🧪 /debug/db-test called - testing database connection...");
+  console.log(" /debug/db-test called - testing database connection...");
 
   try {
     if (!process.env.DB_HOST) {
@@ -230,7 +230,7 @@ app.get("/debug/db-test", async (req, res) => {
 
     console.log("Authenticating...");
     await testSeq.authenticate();
-    console.log("✅ Connection successful!");
+    console.log(" Connection successful!");
 
     res.status(200).json({
       success: true,
@@ -243,7 +243,7 @@ app.get("/debug/db-test", async (req, res) => {
       }
     });
   } catch (error) {
-    console.error("❌ Connection test failed:", error.message);
+    console.error(" Connection test failed:", error.message);
     res.status(500).json({
       success: false,
       message: "Database connection failed",
@@ -265,23 +265,23 @@ const initializeDatabase = async () => {
 
   initPromise = (async () => {
     try {
-      console.log("🔧 [DB] Attempting to initialize database...");
-      console.log("🔧 [DB] Process ID:", process.pid);
-      console.log("🔧 [DB] Environment:", process.env.NODE_ENV);
-      console.log("🔧 [DB] Vercel:", !!process.env.VERCEL ? "Yes" : "No");
+      console.log(" [DB] Attempting to initialize database...");
+      console.log(" [DB] Process ID:", process.pid);
+      console.log(" [DB] Environment:", process.env.NODE_ENV);
+      console.log(" [DB] Vercel:", !!process.env.VERCEL ? "Yes" : "No");
 
       // Log which env vars are set (without showing values for security)
-      console.log("📝 [DB] Environment variables status:");
-      console.log("  - DB_HOST:", !!process.env.DB_HOST ? `✅ set (${process.env.DB_HOST})` : "❌ missing");
-      console.log("  - DB_USER:", !!process.env.DB_USER ? `✅ set (${process.env.DB_USER.substring(0, 20)}...)` : "❌ missing");
-      console.log("  - DB_PASSWORD:", !!process.env.DB_PASSWORD ? "✅ set (length: " + process.env.DB_PASSWORD.length + ")" : "❌ missing");
-      console.log("  - DB_NAME:", !!process.env.DB_NAME ? `✅ set (${process.env.DB_NAME})` : "❌ missing");
+      console.log(" [DB] Environment variables status:");
+      console.log("  - DB_HOST:", !!process.env.DB_HOST ? ` set (${process.env.DB_HOST})` : " missing");
+      console.log("  - DB_USER:", !!process.env.DB_USER ? ` set (${process.env.DB_USER.substring(0, 20)}...)` : " missing");
+      console.log("  - DB_PASSWORD:", !!process.env.DB_PASSWORD ? " set (length: " + process.env.DB_PASSWORD.length + ")" : " missing");
+      console.log("  - DB_NAME:", !!process.env.DB_NAME ? ` set (${process.env.DB_NAME})` : " missing");
       console.log("  - DB_PORT:", process.env.DB_PORT || "not set (will use default)");
       console.log("  - DB_SSL:", process.env.DB_SSL || "not set");
 
       // Only try to connect to database if we have the required environment variables
       if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_NAME) {
-        console.error("❌ [DB] Missing critical database env vars:", {
+        console.error(" [DB] Missing critical database env vars:", {
           DB_HOST: !!process.env.DB_HOST,
           DB_USER: !!process.env.DB_USER,
           DB_NAME: !!process.env.DB_NAME
@@ -289,57 +289,57 @@ const initializeDatabase = async () => {
         throw new Error("Missing required database environment variables");
       }
 
-      console.log("📍 [DB] Connection parameters:");
+      console.log(" [DB] Connection parameters:");
       console.log("   Host:", process.env.DB_HOST);
       console.log("   Port:", process.env.DB_PORT || 3306);
       console.log("   Database:", process.env.DB_NAME);
       console.log("   User:", process.env.DB_USER.substring(0, 20) + "...");
       console.log("   SSL:", process.env.DB_SSL === 'true' ? "enabled" : "disabled");
 
-      console.log("⏳ [DB] Loading models...");
+      console.log(" [DB] Loading models...");
       let db;
       try {
         const modelStart = Date.now();
         db = require("./models");
         const modelDuration = Date.now() - modelStart;
-        console.log("✅ [DB] Models loaded successfully (took " + modelDuration + "ms)");
+        console.log(" [DB] Models loaded successfully (took " + modelDuration + "ms)");
       } catch (modelError) {
-        console.error("❌ [DB] FAILED to load models!");
+        console.error(" [DB] FAILED to load models!");
         console.error("   Error type:", modelError.constructor.name);
         console.error("   Error message:", modelError.message);
         console.error("   Stack:", modelError.stack);
         throw new Error(`Model loading failed: ${modelError.message}`);
       }
 
-      console.log("⏳ [DB] Attempting to authenticate with database...");
+      console.log(" [DB] Attempting to authenticate with database...");
       const start = Date.now();
       try {
         console.log("   - Starting connection attempt to", process.env.DB_HOST + ":" + (process.env.DB_PORT || 3306));
         await db.sequelize.authenticate();
 
         const duration = Date.now() - start;
-        console.log("✅ [DB] Authentication successful! Connection took " + duration + "ms");
+        console.log(" [DB] Authentication successful! Connection took " + duration + "ms");
         console.log("   - Connected to:", process.env.DB_HOST + ":" + (process.env.DB_PORT || 3306));
       } catch (authError) {
         const duration = Date.now() - start;
-        console.error("❌ [DB] FAILED to authenticate after " + duration + "ms!");
+        console.error(" [DB] FAILED to authenticate after " + duration + "ms!");
         console.error("   Error type:", authError.constructor.name);
         console.error("   Error message:", authError.message);
         console.error("   Error code:", authError.code);
 
         // Check if it's a timeout
         if (authError.message.includes('ETIMEDOUT')) {
-          console.error("   ⚠️  TIMEOUT ERROR - Connection to TiDB timed out");
+          console.error("     TIMEOUT ERROR - Connection to TiDB timed out");
           console.error("   - Possible causes:");
           console.error("     1. Network/firewall issue between Vercel and TiDB");
           console.error("     2. TiDB server is unreachable or down");
           console.error("     3. DNS resolution failing for", process.env.DB_HOST);
           console.error("     4. Connection timeout is too short (20s)");
         } else if (authError.message.includes('ECONNREFUSED')) {
-          console.error("   ⚠️  CONNECTION REFUSED - TiDB rejected the connection");
+          console.error("     CONNECTION REFUSED - TiDB rejected the connection");
           console.error("     Check if TiDB is accepting connections and IP is whitelisted");
         } else if (authError.message.includes('ENOTFOUND')) {
-          console.error("   ⚠️  DNS RESOLUTION FAILED");
+          console.error("     DNS RESOLUTION FAILED");
           console.error("     Cannot resolve hostname:", process.env.DB_HOST);
         }
 
@@ -359,16 +359,16 @@ const initializeDatabase = async () => {
 
       // Only sync in development
       if (process.env.NODE_ENV !== 'production') {
-        console.log("⏳ [DB] Syncing models (development only)...");
+        console.log(" [DB] Syncing models (development only)...");
         await db.sequelize.sync({ alter: false });
-        console.log("✅ [DB] Models synchronized successfully");
+        console.log(" [DB] Models synchronized successfully");
       }
 
       dbInitialized = true;
-      console.log("🎉 [DB] Database initialization complete!");
+      console.log(" [DB] Database initialization complete!");
       return true;
     } catch (error) {
-      console.error("❌❌❌ [DB] DATABASE INITIALIZATION FAILED ❌❌❌");
+      console.error(" [DB] DATABASE INITIALIZATION FAILED ");
       console.error("Timestamp:", new Date().toISOString());
       console.error("Error name:", error.name);
       console.error("Error message:", error.message);
@@ -406,13 +406,13 @@ if (process.env.NODE_ENV !== 'production') {
 // Initialize database async - don't block route loading
 // But ensure it starts immediately
 initializeDatabase().catch(err => {
-  console.error("❌ Failed to initialize database at startup:", err.message);
+  console.error(" Failed to initialize database at startup:", err.message);
 });
 
 // Wait for the database to be ready on every API request (cold starts)
 const dbReadyMiddleware = async (req, res, next) => {
   if (!dbInitialized && req.path.startsWith('/api/')) {
-    console.log("⏳ Database not initialized, waiting...");
+    console.log(" Database not initialized, waiting...");
 
     // If initialization hasn't started, start it now
     if (!initPromise) {
@@ -423,14 +423,14 @@ const dbReadyMiddleware = async (req, res, next) => {
     }
 
     if (!dbInitialized) {
-      console.error("❌ Database init failed:", dbError?.message);
+      console.error(" Database init failed:", dbError?.message);
       return res.status(503).json({
         success: false,
         message: "Database not available",
         error: dbError ? dbError.message : "Database initialization failed"
       });
     }
-    console.log("✅ Database is now ready");
+    console.log(" Database is now ready");
   }
   next();
 };
@@ -493,10 +493,10 @@ const routes = [
 routes.forEach(route => {
   try {
     require(route.path)(app);
-    console.log(`✅ ${route.name} routes loaded`);
+    console.log(` ${route.name} routes loaded`);
   } catch (error) {
     // Log full error with stack in production
-    console.error(`❌ Failed to load ${route.name} routes`);
+    console.error(` Failed to load ${route.name} routes`);
     console.error(`   Message: ${error.message}`);
     console.error(`   Stack: ${error.stack}`);
 
@@ -518,7 +518,7 @@ routes.forEach(route => {
 
 // In production, if any routes failed to load, log it loudly
 if (routeLoadFailures.length > 0 && process.env.NODE_ENV === 'production') {
-  console.error('\n🚨🚨🚨 STARTUP FAILURE: Route loading errors detected 🚨🚨🚨');
+  console.error('\n STARTUP FAILURE: Route loading errors detected ');
   routeLoadFailures.forEach(failure => {
     console.error(`   - ${failure.name}: ${failure.message}`);
   });
@@ -527,7 +527,7 @@ if (routeLoadFailures.length > 0 && process.env.NODE_ENV === 'production') {
 
 // Global error handling middleware
 app.use((err, req, res, next) => {
-  console.error('❌ Global Error:', {
+  console.error(' Global Error:', {
     message: err.message,
     stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
     path: req.path,
@@ -560,9 +560,9 @@ app.use((req, res) => {
 if (process.env.NODE_ENV !== 'production' && require.main === module) {
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
-    console.log(`🌐 API available at http://localhost:${PORT}/api`);
-    console.log(`🏥 Health check: http://localhost:${PORT}/health`);
+    console.log(` Server running on port ${PORT}`);
+    console.log(` API available at http://localhost:${PORT}/api`);
+    console.log(` Health check: http://localhost:${PORT}/health`);
   });
 }
 

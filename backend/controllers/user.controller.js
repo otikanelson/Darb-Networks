@@ -1,4 +1,4 @@
-const db = require("../models");
+﻿const db = require("../models");
 const User = db.user;
 const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
@@ -26,7 +26,7 @@ const ensureCloudinaryConfigured = () => {
   return isConfigured;
 };
 
-// Use memory storage — no disk writes (required for Vercel)
+// Use memory storage  no disk writes (required for Vercel)
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -183,7 +183,7 @@ exports.uploadProfileImage = [
       const cloudinaryConfigured = ensureCloudinaryConfigured();
 
       if (!cloudinaryConfigured) {
-        console.error('❌ Image upload service not configured');
+        console.error(' Image upload service not configured');
         return res.status(500).send({
           success: false,
           message: "Image upload service not configured. Please contact support."
@@ -233,7 +233,7 @@ exports.uploadProfileImage = [
         },
       });
     } catch (error) {
-      console.error("❌ Upload profile image error:", error);
+      console.error(" Upload profile image error:", error);
       res.status(500).send({
         success: false,
         message: "Error updating profile image."

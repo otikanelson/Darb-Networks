@@ -18,6 +18,8 @@ const fmt = (n) => {
 };
 
 const PerformancePanel = ({ campaign, analytics }) => {
+  if (!campaign) return null;
+  
   const raised = analytics?.amountRaised || campaign.currentAmount || 0;
   const goal = campaign.targetAmount || 0;
   const percent = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
@@ -84,52 +86,56 @@ const PerformancePanel = ({ campaign, analytics }) => {
         <div className="bg-white rounded-lg border border-gray-100 p-6">
           <h3 className="text-sm font-semibold text-gray-900 mb-4">Views (last 30 days)</h3>
           <div className="h-64">
-            <Line
-              data={{
-                labels: analytics.viewsByDay.map((d) => d.date),
-                datasets: [
-                  {
-                    label: 'Views',
-                    data: analytics.viewsByDay.map((d) => d.views),
-                    borderColor: '#2563eb',
-                    backgroundColor: 'rgba(37, 99, 235, 0.08)',
-                    borderWidth: 2,
-                    pointBackgroundColor: '#2563eb',
-                    pointBorderColor: '#fff',
-                    pointBorderWidth: 2,
-                    pointRadius: 3,
-                    pointHoverRadius: 5,
-                    tension: 0.4,
-                    fill: true,
+            {typeof Line !== 'undefined' ? (
+              <Line
+                data={{
+                  labels: analytics.viewsByDay.map((d) => d.date),
+                  datasets: [
+                    {
+                      label: 'Views',
+                      data: analytics.viewsByDay.map((d) => d.views),
+                      borderColor: '#2563eb',
+                      backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                      borderWidth: 2,
+                      pointBackgroundColor: '#2563eb',
+                      pointBorderColor: '#fff',
+                      pointBorderWidth: 2,
+                      pointRadius: 3,
+                      pointHoverRadius: 5,
+                      tension: 0.4,
+                      fill: true,
+                    },
+                  ]
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                      backgroundColor: 'rgba(31, 41, 55, 0.95)',
+                      padding: 12,
+                      titleColor: '#fff',
+                      bodyColor: '#fff',
+                      borderRadius: 8,
+                    },
                   },
-                ]
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                  legend: { display: false },
-                  tooltip: {
-                    backgroundColor: 'rgba(31, 41, 55, 0.95)',
-                    padding: 12,
-                    titleColor: '#fff',
-                    bodyColor: '#fff',
-                    borderRadius: 8,
+                  scales: {
+                    x: {
+                      grid: { display: false },
+                      ticks: { color: '#9ca3af', font: { size: 11 } },
+                    },
+                    y: {
+                      grid: { color: 'rgba(229, 231, 235, 0.3)', drawBorder: false },
+                      ticks: { color: '#9ca3af', font: { size: 11 } },
+                      beginAtZero: true,
+                    },
                   },
-                },
-                scales: {
-                  x: {
-                    grid: { display: false },
-                    ticks: { color: '#9ca3af', font: { size: 11 } },
-                  },
-                  y: {
-                    grid: { color: 'rgba(229, 231, 235, 0.3)', drawBorder: false },
-                    ticks: { color: '#9ca3af', font: { size: 11 } },
-                    beginAtZero: true,
-                  },
-                },
-              }}
-            />
+                }}
+              />
+            ) : (
+              <div className="text-center text-gray-500">Chart unavailable</div>
+            )}
           </div>
         </div>
       ) : (

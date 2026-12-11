@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /**
  * Migration: NULL deprecated personal data fields
@@ -27,11 +27,11 @@ module.exports = {
       WHERE bvn IS NOT NULL OR nin IS NOT NULL OR accountNumber IS NOT NULL OR bankName IS NOT NULL OR address IS NOT NULL;
     `);
     
-    console.log('✓ Deprecated personal data fields set to NULL');
+    console.log(' Deprecated personal data fields set to NULL');
   },
 
   down: async (queryInterface, Sequelize) => {
     // No down migration - this is a data cleanup, not a schema change
-    console.log('⚠ Down migration not available for data cleanup');
+    console.log(' Down migration not available for data cleanup');
   }
 };

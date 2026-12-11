@@ -1,4 +1,4 @@
-const db = require("../models");
+﻿const db = require("../models");
 const User = db.user;
 
 // Verify admin role - requires BOTH Firebase custom claim AND MySQL userType to be admin
@@ -17,7 +17,7 @@ exports.verifyAdmin = async (req, res, next) => {
 
     // Require BOTH: Firebase claim AND MySQL userType
     if (isAdminClaim !== true || userType !== 'admin') {
-      console.log("❌ Admin access denied for user:", userId, {
+      console.log(" Admin access denied for user:", userId, {
         isAdminClaim,
         userType
       });
@@ -29,7 +29,7 @@ exports.verifyAdmin = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error('❌ Admin verification error:', error.message);
+    console.error(' Admin verification error:', error.message);
     res.status(500).send({
       success: false,
       message: "Error verifying admin status"

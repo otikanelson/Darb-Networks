@@ -38,21 +38,30 @@ const CampaignPanel = ({ campaignId, onChanged }) => {
       setLoading(true);
       setError(null);
       const data = await ApiService.get(buildApiUrl(`/campaigns/${campaignId}`));
+      
+      if (!data) {
+        throw new Error('Campaign not found');
+      }
+      
       setCampaign(data);
 
       // Load analytics if approved
       if (data.status === 'approved') {
         try {
           const analyticsData = await ApiService.get(buildApiUrl(`/campaigns/${campaignId}/analytics`));
-          setAnalytics(analyticsData);
+          setAnalytics(analyticsData || {});
         } catch (err) {
           console.error('Analytics load failed:', err);
-          setAnalytics(null);
+          setAnalytics({});
         }
+      } else {
+        setAnalytics(null);
       }
     } catch (err) {
+      console.error('Campaign load error:', err);
       setError(err.message || 'Failed to load campaign');
       setCampaign(null);
+      setAnalytics(null);
     } finally {
       setLoading(false);
     }

@@ -10,6 +10,8 @@ const STEPS = [
 ];
 
 const StatusTimeline = ({ campaign }) => {
+  if (!campaign) return null;
+  
   const prefersReducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(false);
 

@@ -1,4 +1,4 @@
-// controllers/investment.controller.js
+﻿// controllers/investment.controller.js
 const db = require("../models");
 const { sendError } = require("../utils/http");
 
@@ -7,7 +7,7 @@ let PaystackService;
 try {
   PaystackService = require("../services/paymentService");
 } catch (error) {
-  console.error('❌ FATAL: PaystackService failed to load:', error.message);
+  console.error(' FATAL: PaystackService failed to load:', error.message);
   throw new Error('Payment service unavailable - application cannot start');
 }
 
@@ -112,7 +112,7 @@ exports.initiateInvestmentWithPayment = async (req, res) => {
     if (amount < campaign.minimum_investment) {
       return res.status(400).send({
         success: false,
-        message: `Minimum investment amount is ₦${campaign.minimum_investment.toLocaleString()}`
+        message: `Minimum investment amount is ${campaign.minimum_investment.toLocaleString()}`
       });
     }
 
@@ -184,7 +184,7 @@ exports.initiateInvestmentWithPayment = async (req, res) => {
         }
       );
 
-      console.error('❌ Payment initialization failed:', paymentInit.error);
+      console.error(' Payment initialization failed:', paymentInit.error);
 
       return res.status(400).send({
         success: false,
@@ -306,7 +306,7 @@ exports.verifyPayment = async (req, res) => {
     // verifyPayment() already returns amount in naira (converted from kobo)
     if (Math.abs(verification.data.amount - investment.amount) > 0.01) {
       await transaction.rollback();
-      console.error(`❌ Amount mismatch for payment ${paymentReference}:`, {
+      console.error(` Amount mismatch for payment ${paymentReference}:`, {
         storedAmount: investment.amount,
         paidAmount: verification.data.amount
       });
@@ -391,7 +391,7 @@ exports.handlePaystackWebhook = async (req, res) => {
     // req.body must be a Buffer when express.raw is used
     if (!Buffer.isBuffer(req.body)) {
       await transaction.rollback();
-      console.error('❌ Webhook body is not a Buffer - express.raw middleware may not be configured correctly');
+      console.error(' Webhook body is not a Buffer - express.raw middleware may not be configured correctly');
       return res.status(400).send({
         success: false,
         message: 'Invalid webhook format'
@@ -937,7 +937,7 @@ exports.createInvestmentNotifications = async (investment) => {
           investment.id,
           investment.investor_id,
           'Investment Confirmed!',
-          `Your investment of ₦${investment.amount.toLocaleString()} in "${investment.campaign_title}" has been confirmed.`
+          `Your investment of ${investment.amount.toLocaleString()} in "${investment.campaign_title}" has been confirmed.`
         ],
         type: db.sequelize.QueryTypes.INSERT
       }
@@ -953,7 +953,7 @@ exports.createInvestmentNotifications = async (investment) => {
           investment.id,
           investment.founder_id,
           'New Investment Received!',
-          `${investment.investor_name} invested ₦${investment.amount.toLocaleString()} in your campaign "${investment.campaign_title}".`
+          `${investment.investor_name} invested ${investment.amount.toLocaleString()} in your campaign "${investment.campaign_title}".`
         ],
         type: db.sequelize.QueryTypes.INSERT
       }
