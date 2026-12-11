@@ -172,7 +172,7 @@ const MyCampaigns = () => {
     if (!campaignId) return;
     try {
       setLoadingAnalytics(true);
-      const response = await ApiService.get(`/api/campaigns/${campaignId}/analytics`);
+      const response = await ApiService.get(buildApiUrl(`/campaigns/${campaignId}/analytics`));
       setCampaignAnalytics(response);
     } catch (error) {
       console.error("Error loading campaign analytics:", error);

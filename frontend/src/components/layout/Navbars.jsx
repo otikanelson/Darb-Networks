@@ -111,9 +111,9 @@ const Navbars = ({
 
     switch (variant) {
       case 'dashboard':
-        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+        baseLinks.push({ to: '/campaigns', label: 'Discover Startups' });
         if (isFounder || isInvestor) {
-          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
+          baseLinks.push({ to: '/dashboard', label: 'My Dashboard' });
         } else if (isAdmin) {
           baseLinks.push({ to: '/admin', label: 'Admin Panel' });
         }
@@ -121,10 +121,10 @@ const Navbars = ({
 
       case 'campaigns':
         if (location.pathname !== '/campaigns') {
-          baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
+          baseLinks.push({ to: '/campaigns', label: 'Discover Startups' });
         }
         if (location.pathname !== '/dashboard') {
-          baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
+          baseLinks.push({ to: '/dashboard', label: 'My Dashboard' });
         }
         break;
 
@@ -132,8 +132,8 @@ const Navbars = ({
       case 'profile':
       case 'admin':
       case 'display':
-        baseLinks.push({ to: '/campaigns', label: 'Campaigns' });
-        baseLinks.push({ to: '/dashboard', label: 'Dashboard' });
+        baseLinks.push({ to: '/campaigns', label: 'Discover Startups' });
+        baseLinks.push({ to: '/dashboard', label: 'My Dashboard' });
         break;
 
       default:

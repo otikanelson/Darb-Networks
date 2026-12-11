@@ -32,8 +32,8 @@ export const buildApiUrl = (path) => {
 export const buildImageUrl = (path) => {
   if (!path) return '';
   // Already a full URL (e.g. Cloudinary), return as-is
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
-  const base = API_BASE;
+  // Full URLs (Cloudinary), inline data: images and blob: previews are used as-is
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;  const base = API_BASE;
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   return `${base}${cleanPath}`;
 };

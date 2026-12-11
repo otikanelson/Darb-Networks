@@ -224,8 +224,14 @@ const CampaignCard = ({
                   e.target.nextElementSibling.style.display = 'flex';
                 }}
               />
-              <div className="hidden w-full h-full bg-gradient-to-br from-primary-50 to-primary-100 items-center justify-center">
-                <BookOpen className="h-16 w-16 sm:h-20 sm:w-20 text-primary-600" strokeWidth={1.5} />
+              <div className={`hidden w-full h-full items-center justify-center ${
+                campaign.status === 'draft' 
+                  ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
+                  : 'bg-gradient-to-br from-primary-50 to-primary-100'
+              }`}>
+                <BookOpen className={`h-16 w-16 sm:h-20 sm:w-20 ${
+                  campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
+                }`} strokeWidth={1.5} />
               </div>
             </>
           ) : (
@@ -327,8 +333,14 @@ const CampaignCard = ({
                 e.target.nextElementSibling.style.display = 'flex';
               }}
             />
-            <div className="hidden w-full h-full bg-gradient-to-br from-primary-50 to-primary-100 items-center justify-center">
-              <BookOpen className="h-24 w-24 text-primary-600" strokeWidth={1.5} />
+            <div className={`hidden w-full h-full items-center justify-center ${
+              campaign.status === 'draft' 
+                ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
+                : 'bg-gradient-to-br from-primary-50 to-primary-100'
+            }`}>
+              <BookOpen className={`h-24 w-24 ${
+                campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
+              }`} strokeWidth={1.5} />
             </div>
           </>
         ) : (

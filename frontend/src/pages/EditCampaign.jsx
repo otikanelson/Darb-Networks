@@ -20,33 +20,40 @@ const EditCampaign = () => {
 
   useEffect(() => {
     if (!isAuthenticated()) { navigate('/login'); return; }
-    if (user?.userType !== 'founder') { navigate('/dashboard'); return; }
+    if (!user) return; // wait for the profile to load before deciding anything
+    if (user.userType !== 'founder') { navigate('/dashboard'); return; }
     loadCampaign();
-  }, [id, isAuthenticated, user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, user]);
 
   const loadCampaign = async () => {
+    setLoading(true);
+    setError('');
     try {
-      const res = await ApiService.get(buildApiUrl(`/campaigns/${id}`));
-      const result = res.success ? res : res;
-      if (!result.success && !result.data) throw new Error(result.message || 'Failed to load campaign');
+      // ApiService already unwraps { success, data } and returns the campaign itself.
+      // Non-2xx responses throw, so anything we get here is a real campaign object.
+      const campaign = await ApiService.get(buildApiUrl(`/campaigns/${id}`));
 
-      const d = result.data || result;
+      if (!campaign || !campaign.id) {
+        throw new Error('Campaign not found');
+      }
 
-      // Only draft and rejected can be edited
-      if (!['draft', 'rejected'].includes(d.status)) {
-        navigate('/my-campaigns');
+      // Only draft and rejected campaigns can be edited
+      if (!['draft', 'rejected'].includes(campaign.status)) {
+        navigate('/dashboard');
         return;
       }
 
-      // Ownership check
-      if (d.creator?.id && user?.id !== d.creator.id) {
-        navigate('/my-campaigns');
-        return;
-      }
-
-      setInitialData(d);
+      // Ownership is enforced by the backend: GET only returns unapproved campaigns
+      // to their founder (or an admin), and PUT checks founder_id again.
+      setInitialData(campaign);
     } catch (e) {
-      setError(e.response?.data?.message || e.message);
+      const status = e.response?.status;
+      setError(
+        status === 404
+          ? "This campaign doesn't exist or you don't have access to it."
+          : e.response?.data?.message || e.message || 'Failed to load campaign'
+      );
     } finally {
       setLoading(false);
     }
@@ -59,13 +66,23 @@ const EditCampaign = () => {
   );
 
   if (error) return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4">
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4 px-6 text-center">
       <AlertTriangle className="h-12 w-12 text-red-400" />
       <p className="text-gray-700">{error}</p>
-      <button onClick={() => navigate('/my-campaigns')}
-        className="px-5 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-        Back to My Campaigns
-      </button>
+      <div className="flex gap-3">
+        <button
+          onClick={loadCampaign}
+          className="px-5 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+        >
+          Try again
+        </button>
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="px-5 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+        >
+          Back to My Campaigns
+        </button>
+      </div>
     </div>
   );
 

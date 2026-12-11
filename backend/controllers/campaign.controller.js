@@ -5,14 +5,24 @@ const CampaignStatsService = require('../services/campaignStatsService');
 const { sendError } = require("../utils/http");
 const logger = console;
 
-// Helper to generate a placeholder image URL for draft campaigns
+// Placeholder cover for drafts without an image: a soft colour + the campaign title
 const getPlaceholderImageUrl = (campaignTitle, campaignId) => {
-  // Generate a deterministic placeholder using campaign title/ID
-  // Using a service like placeholder.com or ui-avatars
-  const encoded = encodeURIComponent(campaignTitle || `Campaign ${campaignId}`);
-  // Fallback to a generated placeholder with colors based on ID
-  const hue = (campaignId % 360);
-  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect fill='%23hsl(${hue},70%25,80%25)' width='600' height='400'/%3E%3Ctext x='50%25' y='50%25' font-size='48' font-weight='bold' fill='%23333' text-anchor='middle' dominant-baseline='middle' font-family='system-ui'%3E${encoded.substring(0, 20)}...%3C/text%3E%3C/svg%3E`;
+  const raw = (campaignTitle || `Campaign ${campaignId}`).trim();
+  // Truncate the raw text BEFORE encoding, so multi-byte characters are never cut in half
+  const label = raw.length > 24 ? `${raw.slice(0, 24).trim()}…` : raw;
+  const safe = label
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  const hue = (Number(campaignId) || 0) % 360;
+
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">` +
+    `<rect width="600" height="400" fill="hsl(${hue},45%,88%)"/>` +
+    `<text x="50%" y="50%" font-size="40" font-weight="700" fill="#1f2937" ` +
+    `text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif">${safe}</text>` +
+    `</svg>`;
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 };
 
 // Helper to build image URLs
