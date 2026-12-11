@@ -1,8 +1,18 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check } from 'lucide-react';
 
-const fmt = (n) =>
-  new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n || 0);
+const fmt = (n) => {
+  try {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(n || 0);
+  } catch (e) {
+    return `₦${Math.round(n || 0).toLocaleString()}`;
+  }
+};
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : null;

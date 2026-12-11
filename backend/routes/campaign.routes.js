@@ -40,7 +40,7 @@ module.exports = function (app) {
   app.get(
     "/api/campaigns/user/my-campaigns",
     [firebaseAuth.verifyFirebaseToken],
-    controller.getMyCampaigns
+    controller.getAllMyCampaignsData || controller.getMyCampaigns
   );
 
   /**

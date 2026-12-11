@@ -36,7 +36,9 @@ const FounderView = ({ user }) => {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
 
-      const data = await CampaignService.getCreatedCampaigns();
+      const result = await CampaignService.getCreatedCampaigns();
+      // Extract flat list of campaigns (CampaignService returns { all, drafts, submitted, approved, rejected })
+      const data = result?.all || [];
       setCampaigns(data || []);
 
       // Set default campaign if not selected or selected one not in list

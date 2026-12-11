@@ -4,12 +4,18 @@ import { Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CountUp } from '../../animations';
 
-const fmt = (n) =>
-  new Intl.NumberFormat('en-NG', {
-    style: 'currency',
-    currency: 'NGN',
-    maximumFractionDigits: 0,
-  }).format(n || 0);
+const fmt = (n) => {
+  try {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(n || 0);
+  } catch (e) {
+    return `₦${Math.round(n || 0).toLocaleString()}`;
+  }
+};
 
 const PerformancePanel = ({ campaign, analytics }) => {
   const raised = analytics?.amountRaised || campaign.currentAmount || 0;

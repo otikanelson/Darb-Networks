@@ -1,21 +1,31 @@
-import React, { useState, useEffect } from 'react';
 import { ArrowRight, Star, TrendingUp } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import CampaignService from '../../services/CampaignService';
 import CampaignImage from '../ui/CampaignImage';
 import { buildImageUrl } from '../../config/apiUrl';
 
-//  ƒ  — ƒ  — Compact horizontal card used in the 2 ƒÆ’   2 grid  ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  —
+// Compact horizontal card used in the 2x2 grid
 const CompactCard = ({ campaign, onClick }) => {
   const pct = Math.min(
     Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
     100
   );
 
-  const fmt = (n) =>
-    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n || 0);
+  const fmt = (n) => {
+    try {
+      return new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency: 'NGN',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(n || 0);
+    } catch (e) {
+      return `₦${Math.round(n || 0).toLocaleString()}`;
+    }
+  };
 
   return (
     <motion.div
@@ -54,15 +64,25 @@ const CompactCard = ({ campaign, onClick }) => {
   );
 };
 
-//  ƒ  — ƒ  — Hero tall card  ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  —
+// Hero tall card
 const HeroCard = ({ campaign, onClick }) => {
   const pct = Math.min(
     Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
     100
   );
 
-  const fmt = (n) =>
-    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n || 0);
+  const fmt = (n) => {
+    try {
+      return new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency: 'NGN',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(n || 0);
+    } catch (e) {
+      return `₦${Math.round(n || 0).toLocaleString()}`;
+    }
+  };
 
   return (
     <motion.div
@@ -132,7 +152,7 @@ const HeroCard = ({ campaign, onClick }) => {
   );
 };
 
-//  ƒ  — ƒ  — Main section  ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  —
+// Main section
 const CampaignsShowcase = () => {
   const { isAuthenticated } = useAuth();
   const [campaigns, setCampaigns] = useState([]);
@@ -219,7 +239,7 @@ const CampaignsShowcase = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-            {/* Hero card — spans 2 cols */}
+            {/* Hero card — spans 2 cols */}
             {hero && (
               <motion.div
                 className="lg:col-span-2"
@@ -232,7 +252,7 @@ const CampaignsShowcase = () => {
               </motion.div>
             )}
 
-            {/* 2 ƒÆ’   2 compact grid — spans 3 cols */}
+            {/* 2x2 compact grid — spans 3 cols */}
             <motion.div
               className="lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-4 content-start"
               initial={{ opacity: 0, x: 30 }}
