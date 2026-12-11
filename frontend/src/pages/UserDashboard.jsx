@@ -481,55 +481,56 @@ const MyCampaigns = () => {
                   </div>
 
                   {/* "—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—
-                      ENGAGEMENT METRICS
+                      ENGAGEMENT METRICS (Compact Grid)
                       "—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"— */}
                   {campaignAnalytics && (
                     <>
-                      <Stagger staggerDelay={0.1} variant="fadeIn">
-                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
-                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                            <div className="flex items-center gap-2 mb-2">
-                              <p className="text-xs text-gray-500 font-medium">Total Views</p>
+                      <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-8">
+                          {/* Total Views */}
+                          <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-3">
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <p className="text-xs text-gray-500 font-medium">Views</p>
                               {campaignAnalytics.totalViews > 0 && <PulsingDot />}
                             </div>
-                            <p className="text-3xl font-bold text-gray-900">
+                            <p className="text-xl md:text-2xl font-bold text-gray-900">
                               <CountUp from={0} to={campaignAnalytics.totalViews} duration={1.2} format="plain" />
                             </p>
                           </div>
-                        </FadeIn>
-                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
-                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                            <p className="text-xs text-gray-500 font-medium mb-2">Unique Viewers</p>
-                            <p className="text-3xl font-bold text-gray-900">
+
+                          {/* Unique Viewers */}
+                          <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-3">
+                            <p className="text-xs text-gray-500 font-medium mb-1">Viewers</p>
+                            <p className="text-xl md:text-2xl font-bold text-gray-900">
                               <CountUp from={0} to={campaignAnalytics.uniqueViewers} duration={1.2} format="plain" />
                             </p>
                           </div>
-                        </FadeIn>
-                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
-                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                            <p className="text-xs text-gray-500 font-medium mb-2">Saves</p>
-                            <p className="text-3xl font-bold text-gray-900">
+
+                          {/* Saves */}
+                          <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-3">
+                            <p className="text-xs text-gray-500 font-medium mb-1">Saves</p>
+                            <p className="text-xl md:text-2xl font-bold text-gray-900">
                               <CountUp from={0} to={campaignAnalytics.favorites} duration={1.2} format="plain" />
                             </p>
                           </div>
-                        </FadeIn>
-                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
-                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                            <p className="text-xs text-gray-500 font-medium mb-2">Investors</p>
-                            <p className="text-3xl font-bold text-primary-600">
+
+                          {/* Investors */}
+                          <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-3">
+                            <p className="text-xs text-gray-500 font-medium mb-1">Investors</p>
+                            <p className="text-xl md:text-2xl font-bold text-primary-600">
                               <CountUp from={0} to={campaignAnalytics.investorCount || 0} duration={1.2} format="plain" />
                             </p>
                           </div>
-                        </FadeIn>
-                        <FadeIn variant="slideUp" threshold={0.2} triggerOnce>
-                          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-                            <p className="text-xs text-gray-500 font-medium mb-2">Conversion Rate</p>
-                            <p className="text-3xl font-bold text-primary-600">
+
+                          {/* Conversion Rate */}
+                          <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-3">
+                            <p className="text-xs text-gray-500 font-medium mb-1">Conv. Rate</p>
+                            <p className="text-xl md:text-2xl font-bold text-primary-600">
                               {formatPercent(campaignAnalytics.conversionRate)}
                             </p>
                           </div>
-                        </FadeIn>
-                      </Stagger>
+                        </div>
+                      </FadeIn>
 
                       {/* "—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—
                           VIEWS CHART (Last 30 days)
