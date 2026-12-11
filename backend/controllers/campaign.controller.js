@@ -3,27 +3,8 @@ const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
 const CampaignStatsService = require('../services/campaignStatsService');
 const { sendError } = require("../utils/http");
+const { getCampaignReadiness } = require('../utils/campaignReadiness');
 const logger = console;
-
-// Placeholder cover for drafts without an image: a soft colour + the campaign title
-const getPlaceholderImageUrl = (campaignTitle, campaignId) => {
-  const raw = (campaignTitle || `Campaign ${campaignId}`).trim();
-  // Truncate the raw text BEFORE encoding, so multi-byte characters are never cut in half
-  const label = raw.length > 24 ? `${raw.slice(0, 24).trim()}…` : raw;
-  const safe = label
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-  const hue = (Number(campaignId) || 0) % 360;
-
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">` +
-    `<rect width="600" height="400" fill="hsl(${hue},45%,88%)"/>` +
-    `<text x="50%" y="50%" font-size="40" font-weight="700" fill="#1f2937" ` +
-    `text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif">${safe}</text>` +
-    `</svg>`;
-
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-};
 
 // Helper to build image URLs
 const buildImageUrl = (url) => {
@@ -38,8 +19,8 @@ const formatCampaignCard = (campaign) => {
   if (!campaign) return null;
 
   const rawImage = campaign.main_image_url || campaign.coverImage || campaign.cover_image || campaign.image;
-  // For drafts without an image, use placeholder
-  const processedImage = buildImageUrl(rawImage) || (campaign.status === 'draft' ? getPlaceholderImageUrl(campaign.title, campaign.id) : null);
+  // For campaigns without an image, return null (client will render blueprint cover)
+  const processedImage = buildImageUrl(rawImage);
 
   // Founder Name Resolution — never use fake data
   const founderName = campaign.founder_name || campaign.fullName || campaign.founderName || campaign.founder?.fullName;
@@ -338,14 +319,16 @@ const getCampaignById = async (req, res) => {
 
     const formatted = formatCampaignCard(campaign);
 
-    // Add isOwner flag to response
+    // Add isOwner flag and readiness object
     const isOwner = !!currentUserId && currentUserId === campaign.founder_id;
+    const readiness = getCampaignReadiness({ ...campaign, milestones });
 
     res.status(200).send({
       success: true,
       data: {
         ...formatted,
         isOwner,
+        readiness,
         problemStatement: campaign.problem_statement,
         solution: campaign.solution,
         businessPlan: campaign.business_plan,
@@ -407,7 +390,11 @@ const getMyCampaigns = async (req, res) => {
     const founderId = req.userId;
 
     const campaignsRaw = await db.sequelize.query(
-      `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar
+      `SELECT c.*, 
+              u.fullName as founder_name, 
+              u.companyName as founder_company, 
+              u.profileImageUrl as founder_avatar,
+              (SELECT COUNT(*) FROM campaign_milestones m WHERE m.campaign_id = c.id AND m.title <> '') AS milestone_count
        FROM campaigns c 
        JOIN users u ON c.founder_id = u.id 
        WHERE c.founder_id = ? 
@@ -415,7 +402,11 @@ const getMyCampaigns = async (req, res) => {
       { replacements: [founderId], type: db.sequelize.QueryTypes.SELECT }
     );
 
-    const formatted = campaignsRaw.map(formatCampaignCard);
+    const formatted = campaignsRaw.map(row => {
+      const card = formatCampaignCard(row);
+      const readiness = getCampaignReadiness(row);
+      return { ...card, readiness: { percent: readiness.percent } };
+    });
 
     res.status(200).send({
       success: true,
@@ -931,10 +922,13 @@ const getCampaignForEdit = async (req, res) => {
       { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
     );
 
+    const readiness = getCampaignReadiness({ ...campaign, milestones });
+
     res.status(200).send({
       success: true,
       data: {
         ...formatCampaignCard(campaign),
+        readiness,
         problemStatement: campaign.problem_statement,
         solution: campaign.solution,
         businessPlan: campaign.business_plan,

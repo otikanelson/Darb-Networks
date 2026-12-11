@@ -12,11 +12,11 @@ import {
   AlertCircle,
   TrendingUp,
   Calendar,
-  BookOpen
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { buildImageUrl } from '../../config/apiUrl';
 import { useTransition } from '../../context/TransitionContext';
+import CampaignImage from './CampaignImage';
 
 const CampaignCard = ({ 
   campaign, 
@@ -213,38 +213,12 @@ const CampaignCard = ({
       <div ref={cardRef} className={getCardClasses()} onClick={handleCardClick}>
         {/* Image */}
         <div className={`relative ${getImageHeight()} overflow-hidden`}>
-          {getImageUrl() ? (
-            <>
-              <img
-                src={getImageUrl()}
-                alt={campaign.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                onError={(e) => { 
-                  e.target.style.display = 'none';
-                  e.target.nextElementSibling.style.display = 'flex';
-                }}
-              />
-              <div className={`hidden w-full h-full items-center justify-center ${
-                campaign.status === 'draft' 
-                  ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
-                  : 'bg-gradient-to-br from-primary-50 to-primary-100'
-              }`}>
-                <BookOpen className={`h-16 w-16 sm:h-20 sm:w-20 ${
-                  campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
-                }`} strokeWidth={1.5} />
-              </div>
-            </>
-          ) : (
-            <div className={`w-full h-full flex items-center justify-center ${
-              campaign.status === 'draft' 
-                ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
-                : 'bg-gradient-to-br from-primary-50 to-primary-100'
-            }`}>
-              <BookOpen className={`h-16 w-16 sm:h-20 sm:w-20 ${
-                campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
-              }`} strokeWidth={1.5} />
-            </div>
-          )}
+          <CampaignImage 
+            campaign={campaign}
+            imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            variant="preview"
+            alt={campaign.title}
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
           {getStatusBadge()}
 
@@ -322,38 +296,12 @@ const CampaignCard = ({
     <div ref={cardRef} className={getCardClasses()} onClick={handleCardClick}>
       {/* Campaign Image */}
       <div className={`relative ${getImageHeight()} overflow-hidden`}>
-        {getImageUrl() ? (
-          <>
-            <img 
-              src={getImageUrl()}
-              alt={campaign.title}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              onError={(e) => {
-                e.target.style.display = 'none';
-                e.target.nextElementSibling.style.display = 'flex';
-              }}
-            />
-            <div className={`hidden w-full h-full items-center justify-center ${
-              campaign.status === 'draft' 
-                ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
-                : 'bg-gradient-to-br from-primary-50 to-primary-100'
-            }`}>
-              <BookOpen className={`h-24 w-24 ${
-                campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
-              }`} strokeWidth={1.5} />
-            </div>
-          </>
-        ) : (
-          <div className={`w-full h-full flex items-center justify-center ${
-            campaign.status === 'draft' 
-              ? 'bg-gradient-to-br from-gray-100 to-gray-200' 
-              : 'bg-gradient-to-br from-primary-50 to-primary-100'
-          }`}>
-            <BookOpen className={`h-24 w-24 ${
-              campaign.status === 'draft' ? 'text-gray-400' : 'text-primary-600'
-            }`} strokeWidth={1.5} />
-          </div>
-        )}
+        <CampaignImage 
+          campaign={campaign}
+          imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          variant={size}
+          alt={campaign.title}
+        />
         
         {/* Gradient Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />

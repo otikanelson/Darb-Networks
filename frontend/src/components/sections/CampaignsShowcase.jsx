@@ -4,16 +4,11 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import CampaignService from '../../services/CampaignService';
+import CampaignImage from '../ui/CampaignImage';
 import { buildImageUrl } from '../../config/apiUrl';
 
 //  ƒ  — ƒ  — Compact horizontal card used in the 2 ƒÆ’   2 grid  ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  —
 const CompactCard = ({ campaign, onClick }) => {
-  const imageUrl = campaign.main_image_url
-    ? campaign.main_image_url.startsWith('http')
-      ? campaign.main_image_url
-      : buildImageUrl(campaign.main_image_url)
-    : '/assets/placeholder-campaign.jpg';
-
   const pct = Math.min(
     Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
     100
@@ -31,8 +26,13 @@ const CompactCard = ({ campaign, onClick }) => {
     >
       {/* Thumbnail */}
       <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0">
-        <img src={imageUrl} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          onError={(e) => { e.target.src = '/assets/placeholder-campaign.jpg'; }} />
+        <CampaignImage
+          campaign={campaign}
+          className="w-full h-full"
+          imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          variant="default"
+          alt={campaign.title}
+        />
       </div>
 
       {/* Info */}
@@ -56,12 +56,6 @@ const CompactCard = ({ campaign, onClick }) => {
 
 //  ƒ  — ƒ  — Hero tall card  ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  — ƒ  —
 const HeroCard = ({ campaign, onClick }) => {
-  const imageUrl = campaign.main_image_url
-    ? campaign.main_image_url.startsWith('http')
-      ? campaign.main_image_url
-      : buildImageUrl(campaign.main_image_url)
-    : '/assets/placeholder-campaign.jpg';
-
   const pct = Math.min(
     Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
     100
@@ -79,9 +73,15 @@ const HeroCard = ({ campaign, onClick }) => {
       transition={{ duration: 0.5 }}
       className="relative h-full min-h-[420px] rounded-3xl overflow-hidden cursor-pointer group border border-gray-200"
     >
-      <img src={imageUrl} alt={campaign.title}
-        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        onError={(e) => { e.target.src = '/assets/placeholder-campaign.jpg'; }} />
+      <div className="absolute inset-0">
+        <CampaignImage
+          campaign={campaign}
+          className="w-full h-full"
+          imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          variant="hero"
+          alt={campaign.title}
+        />
+      </div>
 
       {/* Gradient overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />

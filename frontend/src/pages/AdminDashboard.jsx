@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
+import CampaignImage from "../components/ui/CampaignImage";
 
 const AdminDashboard = () => {
   const { user, isAuthenticated } = useAuth();
@@ -849,18 +850,20 @@ const CampaignReviewCard = ({
               </div>
             )}
 
-            {campaign.main_image_url && (
-              <div>
-                <h4 className="font-medium text-gray-900 mb-2">
-                  Campaign Image
-                </h4>
-                <img
-                  src={buildImageUrl(campaign.main_image_url)}
+            <div>
+              <h4 className="font-medium text-gray-900 mb-2">
+                Campaign Image
+              </h4>
+              <div className="max-w-md rounded-lg border border-gray-200 overflow-hidden">
+                <CampaignImage
+                  campaign={campaign}
+                  className="w-full"
+                  imgClassName="w-full h-auto object-cover"
+                  variant="default"
                   alt="Campaign"
-                  className="max-w-md rounded-lg border border-gray-200"
                 />
               </div>
-            )}
+            </div>
 
             <div className="bg-gray-50 p-4 rounded-lg">
               <h4 className="font-medium text-gray-900 mb-2">

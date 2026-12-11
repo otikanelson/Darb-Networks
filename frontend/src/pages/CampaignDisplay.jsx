@@ -20,6 +20,7 @@ import {
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import InvestmentModal from "../components/ui/InvestmentModal";
+import CampaignImage from "../components/ui/CampaignImage";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const fmt = (n) =>
@@ -367,14 +368,8 @@ const CampaignDisplay = () => {
     }
   });
   
-  // If no images at all, use placeholder or transition image
-  if (carouselImages.length === 0) {
-    if (showTransition && transitionState.imageUrl) {
-      carouselImages.push(transitionState.imageUrl);
-    } else {
-      carouselImages.push("/assets/placeholder-campaign.jpg");
-    }
-  }
+  // If no images at all, show draft cover instead of carousel
+  const hasRealImages = carouselImages.length > 0 && !carouselImages.some(url => url === "/assets/placeholder-campaign.jpg");
   
   // Carousel navigation functions
   const nextImage = () => {
@@ -665,56 +660,73 @@ const CampaignDisplay = () => {
       {/* ── Hero — transition image paints instantly, real image cross-fades in ── */}
       <div className="relative w-full h-56 sm:h-64 md:h-80 lg:h-96 bg-gray-900 overflow-hidden group">
 
-        {/* Transition placeholder — shown immediately, fades out as real image arrives */}
-        {showTransition && transitionState.imageUrl && (
-          <motion.img
-            src={transitionState.imageUrl}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover"
-            initial={{ opacity: 0.9 }}
-            animate={{ opacity: 0 }}
-            transition={{ duration: 0.4, delay: 0.2, ease: "easeInOut" }}
+        {/* Show carousel if real images exist */}
+        {hasRealImages ? (
+          <>
+            {/* Transition placeholder — shown immediately, fades out as real image arrives */}
+            {showTransition && transitionState.imageUrl && (
+              <motion.img
+                src={transitionState.imageUrl}
+                alt=""
+                className="absolute inset-0 w-full h-full object-cover"
+                initial={{ opacity: 0.9 }}
+                animate={{ opacity: 0 }}
+                transition={{ duration: 0.4, delay: 0.2, ease: "easeInOut" }}
+              />
+            )}
+
+            {/* Real hero image */}
+            <motion.img
+              key={carouselImages[currentImageIndex]}
+              src={carouselImages[currentImageIndex]}
+              alt={activeCampaign.title}
+              className="absolute inset-0 w-full h-full object-cover"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.85 }}
+              transition={{ duration: 0.35, delay: showTransition ? 0.15 : 0, ease: "easeOut" }}
+              onError={(e) => { e.target.src = "/assets/placeholder-campaign.jpg"; }}
+            />
+
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+
+            {/* Carousel arrows */}
+            {carouselImages.length > 1 && (
+              <>
+                <button onClick={prevImage}
+                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-2 sm:p-3 rounded-lg transition opacity-0 group-hover:opacity-100 backdrop-blur-sm z-10"
+                  aria-label="Previous image">
+                  <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
+                </button>
+                <button onClick={nextImage}
+                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-2 sm:p-3 rounded-lg transition opacity-0 group-hover:opacity-100 backdrop-blur-sm z-10"
+                  aria-label="Next image">
+                  <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
+                </button>
+                <div className="absolute bottom-16 sm:bottom-20 md:bottom-24 left-1/2 -translate-x-1/2 flex gap-1.5 sm:gap-2 z-10">
+                  {carouselImages.map((_, i) => (
+                    <button key={i} onClick={() => setCurrentImageIndex(i)}
+                      className={`h-1.5 sm:h-2 rounded-full transition-all ${
+                        i === currentImageIndex ? 'w-6 sm:w-8 bg-white' : 'w-1.5 sm:w-2 bg-white/50 hover:bg-white/75'
+                      }`}
+                      aria-label={`Go to image ${i + 1}`} />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        ) : (
+          /* No real images: show draft cover */
+          <CampaignImage 
+            campaign={activeCampaign}
+            className="w-full h-full"
+            imgClassName="w-full h-full object-cover"
+            variant="hero"
+            alt={activeCampaign.title}
           />
         )}
 
-        {/* Real hero image */}
-        <motion.img
-          key={carouselImages[currentImageIndex]}
-          src={carouselImages[currentImageIndex]}
-          alt={activeCampaign.title}
-          className="absolute inset-0 w-full h-full object-cover"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 0.85 }}
-          transition={{ duration: 0.35, delay: showTransition ? 0.15 : 0, ease: "easeOut" }}
-          onError={(e) => { e.target.src = "/assets/placeholder-campaign.jpg"; }}
-        />
-
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-
-        {/* Carousel arrows */}
-        {carouselImages.length > 1 && (
-          <>
-            <button onClick={prevImage}
-              className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-2 sm:p-3 rounded-lg transition opacity-0 group-hover:opacity-100 backdrop-blur-sm z-10"
-              aria-label="Previous image">
-              <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
-            </button>
-            <button onClick={nextImage}
-              className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-2 sm:p-3 rounded-lg transition opacity-0 group-hover:opacity-100 backdrop-blur-sm z-10"
-              aria-label="Next image">
-              <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
-            </button>
-            <div className="absolute bottom-16 sm:bottom-20 md:bottom-24 left-1/2 -translate-x-1/2 flex gap-1.5 sm:gap-2 z-10">
-              {carouselImages.map((_, i) => (
-                <button key={i} onClick={() => setCurrentImageIndex(i)}
-                  className={`h-1.5 sm:h-2 rounded-full transition-all ${
-                    i === currentImageIndex ? 'w-6 sm:w-8 bg-white' : 'w-1.5 sm:w-2 bg-white/50 hover:bg-white/75'
-                  }`}
-                  aria-label={`Go to image ${i + 1}`} />
-              ))}
-            </div>
-          </>
-        )}
+        {/* Gradient overlay (only when showing carousel) */}
+        {hasRealImages && <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />}
 
         {/* Back button */}
         <button onClick={() => navigate(-1)}

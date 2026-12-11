@@ -6,6 +6,7 @@ import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import { buildApiUrl, buildImageUrl } from "../config/apiUrl";
 import CampaignCard from "../components/ui/CampaignCard";
+import CampaignImage from "../components/ui/CampaignImage";
 import CampaignService from "../services/CampaignService";
 import ApiService from "../services/apiService";
 import DeleteDraftModal from "../components/campaign/DeleteDraftModal";
@@ -340,17 +341,13 @@ const MyCampaigns = () => {
                       "—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"— */}
                   <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-8">
                     <div className="relative h-72 md:h-96 overflow-hidden">
-                      {selectedCampaign.main_image_url ? (
-                        <img
-                          src={buildImageUrl(selectedCampaign.main_image_url)}
-                          alt={selectedCampaign.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center">
-                          <FileText className="h-12 w-12 text-gray-400" />
-                        </div>
-                      )}
+                      <CampaignImage
+                        campaign={selectedCampaign}
+                        className="w-full h-full"
+                        imgClassName="w-full h-full object-cover"
+                        variant="default"
+                        alt={selectedCampaign.title}
+                      />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
 
                       {/* Status badge */}

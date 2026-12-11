@@ -8,6 +8,7 @@ import { buildApiUrl, buildImageUrl } from "../config/apiUrl";
 import UnifiedNavbar from "../components/layout/Navbars";
 import Footer from "../components/layout/Footer";
 import CampaignCard from "../components/ui/CampaignCard";
+import CampaignImage from "../components/ui/CampaignImage";
 import CampaignService from "../services/CampaignService";
 import { CustomNav } from "../hooks/CustomNavigation";
 import {
@@ -46,13 +47,8 @@ const CampaignSkeleton = () => (
 );
 
 // ── List-view card ────────────────────────────────────────────────────────────
-const ListCard = ({ campaign, navigate, buildImageUrl, formatCurrency, calcPct }) => {
+const ListCard = ({ campaign, navigate, formatCurrency, calcPct }) => {
   const pct = calcPct(campaign.current_amount, campaign.target_amount);
-  const imgSrc = campaign.main_image_url
-    ? campaign.main_image_url.startsWith("http")
-      ? campaign.main_image_url
-      : buildImageUrl(campaign.main_image_url)
-    : "/assets/placeholder-campaign.jpg";
 
   return (
     <motion.div
@@ -69,9 +65,13 @@ const ListCard = ({ campaign, navigate, buildImageUrl, formatCurrency, calcPct }
         className="w-52 h-44 flex-shrink-0 relative overflow-hidden"
         whileHover={{ scale: 1.02 }}
       >
-        <img src={imgSrc} alt={campaign.title}
-          className="w-full h-full object-cover"
-          onError={e => { e.target.src = "/assets/placeholder-campaign.jpg"; }} />
+        <CampaignImage
+          campaign={campaign}
+          className="w-full h-full"
+          imgClassName="w-full h-full object-cover"
+          variant="default"
+          alt={campaign.title}
+        />
       </motion.div>
       <div className="flex-1 p-5">
         <div className="flex items-start justify-between gap-3 mb-2">
@@ -703,7 +703,7 @@ const BrowseCampaigns = () => {
                         transition: { duration: 0.2 }
                       }}
                     >
-                      <ListCard campaign={campaign} navigate={navigate} buildImageUrl={buildImageUrl} formatCurrency={fmt} calcPct={calcPct} />
+                      <ListCard campaign={campaign} navigate={navigate} formatCurrency={fmt} calcPct={calcPct} />
                     </motion.div>
                   ))}
                 </AnimatePresence>

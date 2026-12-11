@@ -5,6 +5,7 @@ import { CustomNav } from '../../hooks/CustomNavigation';
 import { useAuth } from '../../context/AuthContext';
 import CountrySelector from '../ui/CountrySelector';
 import WavingFlag from '../ui/WavingFlag';
+import CampaignImage from '../ui/CampaignImage';
 import CampaignService from '../../services/CampaignService';
 
 const fadeUp = (delay = 0) => ({
@@ -48,12 +49,6 @@ const FeaturedCampaignCard = ({ campaign, onClick }) => {
   const fmt = (n) =>
     new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n || 0);
 
-  const imageUrl = campaign.main_image_url
-    ? campaign.main_image_url.startsWith('http')
-      ? campaign.main_image_url
-      : campaign.main_image_url
-    : null;
-
   return (
     <motion.div
       onClick={onClick}
@@ -61,14 +56,15 @@ const FeaturedCampaignCard = ({ campaign, onClick }) => {
       transition={{ duration: 0.3 }}
       className="relative h-full min-h-[400px] rounded-2xl overflow-hidden cursor-pointer group border border-gray-700/50"
     >
-      {imageUrl ? (
-        <img
-          src={imageUrl}
+      <div className="absolute inset-0">
+        <CampaignImage
+          campaign={campaign}
+          className="w-full h-full"
+          imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          variant="hero"
           alt={campaign.title}
-          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          onError={(e) => { e.target.style.display = 'none'; }}
         />
-      ) : null}
+      </div>
 
       {/* Gradient overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/30" />
