@@ -527,11 +527,28 @@ const CampaignDisplay = () => {
 
             {/* Action row */}
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={handleShare}
-                className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                {copied ? <Check className="h-4 w-4 text-primary-600" /> : <Share2 className="h-4 w-4" />}
-                {copied ? 'Link copied' : 'Share'}
-              </button>
+              <motion.button
+                onClick={handleShare}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all ${
+                  copied
+                    ? 'bg-green-100 text-green-700 border border-green-200'
+                    : 'bg-primary-600 text-white border border-primary-700 hover:bg-primary-700 hover:shadow-lg'
+                }`}
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    Link copied!
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-4 w-4" />
+                    Share this campaign
+                  </>
+                )}
+              </motion.button>
               {/* Phase 5: private tag button goes here */}
             </div>
 
@@ -657,14 +674,33 @@ const CampaignDisplay = () => {
           </aside>
         </div>
 
-        {/* Related */}
-        {related.length > 0 && (
-          <section className="mt-14 border-t border-gray-200 pt-10">
-            <h2 className="mb-6 text-xl font-bold text-gray-900">More in {c.category}</h2>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {related.map((r) => <CampaignCard key={r.id} campaign={r} />)}
+        {/* Similar campaigns section */}
+        {related && related.length > 0 && (
+          <motion.section
+            className="mt-16 border-t border-gray-200 pt-12"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-100px' }}
+            transition={{ duration: 0.5 }}
+          >
+            <div className="mb-8">
+              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Similar campaigns</h2>
+              <p className="text-gray-600">Explore more opportunities in <span className="font-semibold text-gray-900">{c.category}</span></p>
             </div>
-          </section>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {related.map((r, idx) => (
+                <motion.div
+                  key={r.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-50px' }}
+                  transition={{ duration: 0.4, delay: idx * 0.1 }}
+                >
+                  <CampaignCard campaign={r} />
+                </motion.div>
+              ))}
+            </div>
+          </motion.section>
         )}
       </main>
 
