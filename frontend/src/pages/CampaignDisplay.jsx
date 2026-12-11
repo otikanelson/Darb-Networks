@@ -1,691 +1,708 @@
-// CampaignDisplay - Phase 3 Redesign
-// Single-scroll layout: left content (media + sections), right sticky sidebar (funding + founder)
+// CampaignDisplay: one scrolling page. Media + sections on the left,
+// a sticky funding/founder column on the right (desktop).
 
-import React, { useState, useEffect, useReducedMotion, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { useInView } from "react-intersection-observer";
-import { motion } from "framer-motion";
-import { useAuth } from "../context/AuthContext";
-import { useTransition } from "../context/TransitionContext";
-import { buildImageUrl, buildApiUrl } from "../config/apiUrl";
-import ApiService from "../services/apiService";
-import DOMPurify from "dompurify";
-import { CountUp } from "../animations";
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { useInView } from 'react-intersection-observer';
+import DOMPurify from 'dompurify';
 import {
-  Share2, MapPin, Eye, Users, DollarSign,
-  ArrowLeft, Edit, Play, Star, CheckCircle, AlertTriangle,
-  TrendingUp, Building, BarChart2, Shield, Lightbulb,
-  Target, BookOpen, Award, ExternalLink, Check, ChevronLeft,
-  ChevronRight, Zap, Flag, FileText, X,
-} from "lucide-react";
-import UnifiedNavbar from "../components/layout/Navbars";
-import Footer from "../components/layout/Footer";
-import CampaignCard from "../components/ui/CampaignCard";
-import InvestmentModal from "../components/ui/InvestmentModal";
-import CampaignImage from "../components/ui/CampaignImage";
-import MilestoneTrail from "../components/campaign/MilestoneTrail";
+  AlertTriangle, ArrowLeft, Building, Check, ChevronLeft, ChevronRight,
+  Edit, ExternalLink, FileText, MapPin, Play, Share2, X,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useTransition } from '../context/TransitionContext';
+import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
+import ApiService from '../services/apiService';
+import UnifiedNavbar from '../components/layout/Navbars';
+import Footer from '../components/layout/Footer';
+import CampaignCard from '../components/ui/CampaignCard';
+import CampaignImage from '../components/ui/CampaignImage';
+import InvestmentModal from '../components/ui/InvestmentModal';
+import MilestoneTrail from '../components/campaign/MilestoneTrail';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const fmt = (n) =>
-  new Intl.NumberFormat("en-NG", {
-    style: "currency", currency: "NGN",
-    minimumFractionDigits: 0, maximumFractionDigits: 0,
-  }).format(n || 0);
+  new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n || 0);
 
-const pct = (cur, tgt) => (tgt > 0 ? Math.min((cur / tgt) * 100, 100) : 0);
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
 
-// Safely render HTML from rich editor OR plain text
-const RichContent = ({ html, className = "" }) => {
-  if (!html) return null;
+const textOf = (html) => (html ? String(html).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim() : '');
+const has = (html) => textOf(html).length > 0;
+
+const toUrl = (u) => (!u ? null : /^(https?:|data:|blob:)/i.test(u) ? u : buildImageUrl(u));
+
+const STATUS_BADGE = {
+  draft: { label: 'Draft', cls: 'bg-gray-100 text-gray-700' },
+  submitted: { label: 'Submitted', cls: 'bg-amber-50 text-amber-700' },
+  under_review: { label: 'In review', cls: 'bg-amber-50 text-amber-700' },
+  approved: { label: 'Live', cls: 'bg-primary-50 text-primary-700' },
+  rejected: { label: 'Needs changes', cls: 'bg-red-50 text-red-700' },
+  paused: { label: 'Paused', cls: 'bg-gray-100 text-gray-700' },
+  completed: { label: 'Completed', cls: 'bg-primary-50 text-primary-700' },
+  cancelled: { label: 'Cancelled', cls: 'bg-gray-100 text-gray-700' },
+};
+
+// Which sections exist for this campaign (empty ones are skipped)
+const getSections = (c, videoCount) => {
+  if (!c) return [];
+  const list = [];
+  if (videoCount > 0 || has(c.description)) list.push({ key: 'overview', label: 'Overview' });
+  if (has(c.problemStatement)) list.push({ key: 'problem', label: 'Problem' });
+  if (has(c.solution)) list.push({ key: 'solution', label: 'Solution' });
+  if (has(c.marketAnalysis) || has(c.competitiveAdvantage)) list.push({ key: 'market', label: 'Market' });
+  if (has(c.businessPlan) || has(c.financialProjections)) list.push({ key: 'business', label: 'Business' });
+  if (has(c.teamInformation)) list.push({ key: 'team', label: 'Team' });
+  if (has(c.risksAndChallenges)) list.push({ key: 'risks', label: 'Risks' });
+  if (c.milestones?.length) list.push({ key: 'milestones', label: 'Milestones' });
+  if (c.documents?.length) list.push({ key: 'documents', label: 'Documents' });
+  return list;
+};
+
+// ─── small components ─────────────────────────────────────────────────────────
+const RichContent = ({ html }) => {
+  if (!has(html)) return null;
   const isHtml = /<[a-z][\s\S]*>/i.test(html);
-  if (isHtml) {
-    return (
-      <div
-        className={`prose prose-sm max-w-none prose-headings:text-gray-900 prose-p:text-gray-700 prose-li:text-gray-700 prose-strong:text-gray-900 prose-a:text-primary-600 ${className}`}
-        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }}
-      />
-    );
-  }
-  return (
-    <p className={`text-gray-700 leading-relaxed whitespace-pre-wrap text-sm ${className}`}>
-      {html}
-    </p>
+  return isHtml ? (
+    <div
+      className="prose prose-gray max-w-none prose-headings:text-gray-900 prose-a:text-primary-700"
+      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }}
+    />
+  ) : (
+    <p className="whitespace-pre-wrap leading-relaxed text-gray-700">{html}</p>
   );
 };
 
-// Section block with icon + title
-const Section = ({ icon: Icon, title, children, accent = false, id = null }) => (
-  <div id={id} className={`rounded-2xl p-6 md:p-8 ${accent ? "bg-primary-50 border border-primary-100" : "bg-white border border-gray-100"} shadow-sm`}>
-    <div className="flex items-center gap-2 mb-4">
-      {Icon && <div className={`p-2 rounded-lg ${accent ? "bg-primary-100" : "bg-gray-100"}`}><Icon className={`h-4 w-4 ${accent ? "text-primary-700" : "text-gray-600"}`} /></div>}
-      <h3 className="text-base font-semibold text-gray-900">{title}</h3>
-    </div>
+const SectionCard = ({ id, title, children }) => (
+  <section id={`sec-${id}`} className="scroll-mt-32 rounded-2xl border border-gray-100 bg-white p-6 md:p-8">
+    <h2 className="mb-4 text-xl font-bold text-gray-900">{title}</h2>
     {children}
-  </div>
+  </section>
 );
 
-// Video embed helper
-const VideoEmbed = ({ url }) => {
-  if (!url) return null;
-  const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/);
-  const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
+const SubHeading = ({ children }) => (
+  <h3 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-gray-500">{children}</h3>
+);
 
-  if (ytMatch) {
+const VideoEmbed = ({ url }) => {
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/);
+  const vimeo = url.match(/vimeo\.com\/(\d+)/);
+  const src = yt ? `https://www.youtube.com/embed/${yt[1]}` : vimeo ? `https://player.vimeo.com/video/${vimeo[1]}` : null;
+  if (src) {
     return (
-      <div className="aspect-video rounded-xl overflow-hidden bg-black">
-        <iframe
-          src={`https://www.youtube.com/embed/${ytMatch[1]}`}
-          className="w-full h-full" allowFullScreen
-          title="Campaign video"
-        />
-      </div>
-    );
-  }
-  if (vimeoMatch) {
-    return (
-      <div className="aspect-video rounded-xl overflow-hidden bg-black">
-        <iframe
-          src={`https://player.vimeo.com/video/${vimeoMatch[1]}`}
-          className="w-full h-full" allowFullScreen
-          title="Campaign video"
-        />
+      <div className="aspect-video overflow-hidden rounded-xl bg-black">
+        <iframe src={src} className="h-full w-full" allowFullScreen title="Campaign video" />
       </div>
     );
   }
   return (
     <a href={url} target="_blank" rel="noopener noreferrer"
-      className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-900 text-white rounded-xl hover:bg-gray-800 text-sm font-medium transition">
-      <Play className="h-4 w-4" /> Watch Video <ExternalLink className="h-3.5 w-3.5" />
+      className="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800">
+      <Play className="h-4 w-4" /> Watch video <ExternalLink className="h-3.5 w-3.5" />
     </a>
   );
 };
 
-// Image gallery lightbox
-const Gallery = ({ images }) => {
-  const [open, setOpen] = useState(false);
-  const [idx, setIdx] = useState(0);
-  if (!images?.length) return null;
-
-  const prev = () => setIdx((i) => (i - 1 + images.length) % images.length);
-  const next = () => setIdx((i) => (i + 1) % images.length);
+const Lightbox = ({ images, index, onClose, onIndex }) => {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft') onIndex((index - 1 + images.length) % images.length);
+      if (e.key === 'ArrowRight') onIndex((index + 1) % images.length);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [index, images.length, onClose, onIndex]);
 
   return (
-    <>
-      <div className="grid grid-cols-3 gap-2">
-        {images.slice(0, 6).map((src, i) => (
-          <button key={i} onClick={() => { setIdx(i); setOpen(true); }}
-            className="relative aspect-square overflow-hidden rounded-xl bg-gray-100 hover:opacity-90 transition">
-            <img src={src} alt={`gallery-${i}`} className="w-full h-full object-cover" />
-            {i === 5 && images.length > 6 && (
-              <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white font-semibold text-lg">
-                +{images.length - 6}
-              </div>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {open && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setOpen(false)}>
-          <button onClick={(e) => { e.stopPropagation(); prev(); }}
-            className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/20 hover:bg-white/30 text-white p-3 rounded-lg">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4" onClick={onClose}>
+      <img src={images[index]} alt="" className="max-h-[85vh] max-w-[90vw] rounded-xl object-contain"
+        onClick={(e) => e.stopPropagation()} />
+      {images.length > 1 && (
+        <>
+          <button onClick={(e) => { e.stopPropagation(); onIndex((index - 1 + images.length) % images.length); }}
+            className="absolute left-4 top-1/2 -translate-y-1/2 rounded-lg bg-white/15 p-3 text-white hover:bg-white/25" aria-label="Previous image">
             <ChevronLeft className="h-6 w-6" />
           </button>
-          <img src={images[idx]} alt="" className="max-h-[85vh] max-w-[90vw] object-contain rounded-xl"
-            onClick={(e) => e.stopPropagation()} />
-          <button onClick={(e) => { e.stopPropagation(); next(); }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/20 hover:bg-white/30 text-white p-3 rounded-lg">
+          <button onClick={(e) => { e.stopPropagation(); onIndex((index + 1) % images.length); }}
+            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-lg bg-white/15 p-3 text-white hover:bg-white/25" aria-label="Next image">
             <ChevronRight className="h-6 w-6" />
           </button>
-          <button onClick={() => setOpen(false)}
-            className="absolute top-4 right-4 bg-white/20 hover:bg-white/30 text-white p-2 rounded-lg">
-            <X className="h-5 w-5" />
-          </button>
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/70 text-sm">
-            {idx + 1} / {images.length}
-          </div>
-        </div>
+        </>
       )}
-    </>
-  );
-};
-
-// Section navigation pills (scroll-spy)
-const SectionNav = ({ sections, activeSection, onSectionClick }) => {
-  const prefersReducedMotion = useReducedMotion();
-  
-  return (
-    <div className="sticky top-16 z-30 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b border-gray-100 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex overflow-x-auto gap-2 py-3">
-          {sections.map(section => (
-            <button
-              key={section.id}
-              onClick={() => onSectionClick(section.id)}
-              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
-                activeSection === section.id
-                  ? 'bg-primary-600 text-white shadow-md'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              {section.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <button onClick={onClose} className="absolute right-4 top-4 rounded-lg bg-white/15 p-2 text-white hover:bg-white/25" aria-label="Close">
+        <X className="h-5 w-5" />
+      </button>
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-white/70">{index + 1} / {images.length}</div>
     </div>
   );
 };
 
-// ─── Main component ───────────────────────────────────────────────────────────
+const Skeleton = () => (
+  <div className="mx-auto max-w-7xl animate-pulse px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mb-3 h-4 w-32 rounded bg-gray-200" />
+    <div className="mb-3 h-9 w-2/3 rounded bg-gray-200" />
+    <div className="mb-8 h-4 w-1/3 rounded bg-gray-100" />
+    <div className="grid gap-8 lg:grid-cols-12">
+      <div className="space-y-6 lg:col-span-8">
+        <div className="aspect-[16/10] rounded-2xl bg-gray-200" />
+        <div className="h-48 rounded-2xl bg-gray-100" />
+      </div>
+      <div className="lg:col-span-4">
+        <div className="h-80 rounded-2xl bg-gray-100" />
+      </div>
+    </div>
+  </div>
+);
+
+// ─── page ─────────────────────────────────────────────────────────────────────
 const CampaignDisplay = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const reduce = useReducedMotion();
   const { user, isAuthenticated } = useAuth();
   const { transitionState, endTransition } = useTransition();
-  const prefersReducedMotion = useReducedMotion();
-  const sectionRefsMap = useRef({});
 
   const [campaign, setCampaign] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [relatedCampaigns, setRelatedCampaigns] = useState([]);
-  const [showInvestmentModal, setShowInvestmentModal] = useState(false);
+  const [related, setRelated] = useState([]);
+  const [imgIndex, setImgIndex] = useState(0);
+  const [lightbox, setLightbox] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [showTransition, setShowTransition] = useState(() => transitionState.isTransitioning);
-  const [activeSection, setActiveSection] = useState("overview");
+  const [showInvest, setShowInvest] = useState(false);
+  const [active, setActive] = useState(null);
+  const pillRefs = useRef({});
 
-  // Intersection observers for scroll-spy
-  const observersMap = useRef({});
+  const { ref: fundingRef, inView: fundingInView } = useInView({ threshold: 0.1 });
+  const { ref: footerRef, inView: footerInView } = useInView({ threshold: 0.05 });
 
-  const { ref: fundingCardRef } = useInView({ threshold: 0.2 });
-  const { ref: footerRef } = useInView({ threshold: 0.1 });
-
-  useEffect(() => { 
-    if (id) { 
-      loadCampaign();
-      loadRelated();
-    } 
-  }, [id]);
-
+  // Any card → page transition just needs to be closed out
   useEffect(() => {
-    if (transitionState.isTransitioning) {
-      setShowTransition(true);
-      const timer = setTimeout(() => {
-        setShowTransition(false);
-        endTransition();
-      }, 700);
-      return () => clearTimeout(timer);
+    if (transitionState?.isTransitioning) {
+      const t = setTimeout(() => endTransition(), 300);
+      return () => clearTimeout(t);
     }
-  }, [transitionState.isTransitioning, endTransition]);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [id]);
-
-  // Setup scroll-spy observers
-  useEffect(() => {
-    if (!campaign) return;
-
-    const sections = getSections(campaign);
-    
-    sections.forEach(section => {
-      const element = document.getElementById(section.id);
-      if (!element) return;
-
-      const observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) {
-            setActiveSection(section.id);
-          }
-        },
-        { threshold: 0.3 }
-      );
-      observer.observe(element);
-      observersMap.current[section.id] = observer;
-    });
-
-    return () => {
-      Object.values(observersMap.current).forEach(obs => obs.disconnect());
-    };
-  }, [campaign]);
+    return undefined;
+  }, [transitionState?.isTransitioning, endTransition]);
 
   const loadCampaign = async () => {
+    setLoading(true);
+    setError(null);
     try {
-      if (!showTransition) {
-        setLoading(true);
-      }
-      setError(null);
-      
       const data = await ApiService.get(buildApiUrl(`/campaigns/${id}`));
       if (!data || !data.id) throw new Error('Campaign not found');
       setCampaign(data);
-    } catch (e) { 
-      setError(e.response?.data?.message || e.message); 
-    } finally { 
-      setLoading(false); 
+    } catch (e) {
+      setError(e.response?.status === 404 ? "This campaign doesn't exist or isn't public." : e.response?.data?.message || e.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   const loadRelated = async () => {
     try {
-      const res = await fetch(buildApiUrl(`/campaigns/${id}/related?limit=4`));
-      if (res.ok) { const r = await res.json(); if (r.success) setRelatedCampaigns(r.data || []); }
-    } catch { /* silent */ }
+      const data = await ApiService.get(buildApiUrl(`/campaigns/${id}/related?limit=4`));
+      setRelated(Array.isArray(data) ? data.slice(0, 4) : []);
+    } catch {
+      setRelated([]);
+    }
   };
 
-  const handleShare = () => {
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    setImgIndex(0);
+    setActive(null);
+    loadCampaign();
+    loadRelated();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  // Derived data (safe when campaign is null; hooks below must not be conditional)
+  const videoUrls = useMemo(
+    () => (campaign?.videoUrl ? campaign.videoUrl.split(',').map((v) => v.trim()).filter(Boolean) : []),
+    [campaign?.videoUrl]
+  );
+
+  const images = useMemo(() => {
+    if (!campaign) return [];
+    const list = [];
+    const main = toUrl(campaign.mainImageUrl || campaign.main_image_url);
+    if (main) list.push(main);
+    (campaign.galleryImages || []).forEach((g) => {
+      const u = toUrl(typeof g === 'string' ? g : g?.image_url);
+      if (u && !list.includes(u)) list.push(u);
+    });
+    return list;
+  }, [campaign]);
+
+  const sections = useMemo(() => getSections(campaign, videoUrls.length), [campaign, videoUrls.length]);
+  const sectionKeys = sections.map((s) => s.key).join(',');
+
+  // Scroll-spy
+  useEffect(() => {
+    if (!sectionKeys) return undefined;
+    const els = sectionKeys.split(',').map((k) => document.getElementById(`sec-${k}`)).filter(Boolean);
+    if (!els.length) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActive(visible[0].target.id.replace('sec-', ''));
+      },
+      { rootMargin: '-30% 0px -60% 0px' }
+    );
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [sectionKeys]);
+
+  // Keep the active pill visible inside the horizontal nav
+  useEffect(() => {
+    if (active) pillRefs.current[active]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, [active, reduce]);
+
+  const goToSection = (key) => {
+    document.getElementById(`sec-${key}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  const handleShare = async () => {
     const url = `${window.location.origin}/campaign/${id}`;
-    if (navigator.share) { navigator.share({ title: campaign?.title || 'Campaign', url }); }
-    else { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: campaign?.title || 'Campaign on Darb', url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch { /* user cancelled share */ }
   };
 
-  const displayCampaign = campaign || (showTransition ? transitionState.cardData : null);
+  // ── early returns (after all hooks) ──────────────────────────────────────
+  if (loading && !campaign) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <UnifiedNavbar variant="display" />
+        <Skeleton />
+      </div>
+    );
+  }
 
-  // ── Early returns ────
-  if (!displayCampaign && loading) return (
-    <div className="min-h-screen bg-gray-50">
-      <UnifiedNavbar variant="display" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="animate-pulse space-y-6">
-          <div className="h-96 bg-gray-200 rounded-2xl" />
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-4">
-              <div className="h-6 bg-gray-200 rounded w-3/4" />
-              <div className="h-4 bg-gray-200 rounded w-full" />
-              <div className="h-4 bg-gray-200 rounded w-5/6" />
-            </div>
-            <div className="space-y-4">
-              <div className="h-48 bg-gray-200 rounded-xl" />
-            </div>
+  if (error || !campaign) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <UnifiedNavbar variant="display" />
+        <div className="mx-auto max-w-xl px-4 py-24 text-center">
+          <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-amber-500" />
+          <h1 className="mb-2 text-2xl font-bold text-gray-900">Campaign unavailable</h1>
+          <p className="mb-8 text-gray-500">{error || 'Something went wrong.'}</p>
+          <div className="flex justify-center gap-3">
+            <button onClick={loadCampaign} className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-white">
+              Try again
+            </button>
+            <Link to="/campaigns" className="rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
+              Browse campaigns
+            </Link>
           </div>
         </div>
+        <Footer />
       </div>
-      <Footer />
-    </div>
-  );
+    );
+  }
 
-  if (error || !displayCampaign) return (
-    <div className="min-h-screen bg-gray-50">
-      <UnifiedNavbar variant="display" />
-      <div className="max-w-2xl mx-auto px-4 py-24 text-center">
-        <AlertTriangle className="mx-auto h-16 w-16 text-red-400 mb-4" />
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Campaign Not Found</h1>
-        <p className="text-gray-500 mb-8">{error}</p>
-        <button onClick={() => navigate("/campaigns")} className="bg-primary-600 text-white px-6 py-3 rounded-lg hover:bg-primary-700">Browse Campaigns</button>
-      </div>
-      <Footer />
-    </div>
-  );
+  // ── derived values ───────────────────────────────────────────────────────
+  const c = campaign;
+  const target = Number(c.targetAmount ?? c.target_amount) || 0;
+  const raised = Number(c.currentAmount ?? c.current_amount) || 0;
+  const progress = target > 0 ? Math.min(100, (raised / target) * 100) : 0;
+  const daysLeft = c.daysLeft ?? null;
+  const founder = c.founder || {};
+  const founderName = founder.fullName || 'Founder';
+  const avatar = toUrl(founder.profileImageUrl);
+  const badge = STATUS_BADGE[c.status] || STATUS_BADGE.draft;
+  const isEditable = ['draft', 'rejected'].includes(c.status);
 
-  const activeCampaign = displayCampaign;
-  const progress = pct(activeCampaign.currentAmount || activeCampaign.current_amount, activeCampaign.targetAmount || activeCampaign.target_amount);
-
-  const canInvest = () =>
+  const canInvest =
     isAuthenticated() &&
     user?.userType === 'investor' &&
-    !activeCampaign?.isOwner &&
-    activeCampaign?.status === "approved" &&
+    !c.isOwner &&
+    c.status === 'approved' &&
     progress < 100 &&
-    activeCampaign?.daysLeft > 0;
+    daysLeft > 0;
 
-  const canEdit = () =>
-    activeCampaign?.isOwner &&
-    ["draft", "rejected"].includes(activeCampaign?.status);
+  const blockedReason = (() => {
+    if (!isAuthenticated()) return 'login';
+    if (c.isOwner) return 'This is your campaign';
+    if (user?.userType === 'founder') return 'Investor accounts only';
+    if (user?.userType === 'admin') return "Admins can't invest";
+    if (c.status !== 'approved') return 'Not open for investment yet';
+    if (progress >= 100) return 'Fully funded';
+    if (daysLeft === 0) return 'Campaign ended';
+    return 'Not available';
+  })();
 
-  // Parse video URLs
-  const videoUrls = activeCampaign.videoUrl
-    ? activeCampaign.videoUrl.split(",").map(v => v.trim()).filter(Boolean)
-    : [];
+  const showInvestBar = canInvest && !fundingInView && !footerInView;
 
-  // Gallery images
-  const galleryImages = (activeCampaign.galleryImages || []).map(img => {
-    const url = img?.image_url || img;
-    return typeof url === 'string' ? url : null;
-  }).filter(Boolean);
-
-  const carouselImages = [];
-  if (activeCampaign.mainImageUrl || activeCampaign.main_image_url) {
-    const mainUrl = (activeCampaign.mainImageUrl || activeCampaign.main_image_url).startsWith('http') 
-      ? (activeCampaign.mainImageUrl || activeCampaign.main_image_url)
-      : buildImageUrl(activeCampaign.mainImageUrl || activeCampaign.main_image_url);
-    carouselImages.push(mainUrl);
-  }
-  galleryImages.forEach((url) => {
-    if (url && url !== carouselImages[0]) {
-      carouselImages.push(url);
+  const renderSection = ({ key }) => {
+    switch (key) {
+      case 'overview':
+        return (
+          <SectionCard key={key} id={key} title="Overview">
+            {videoUrls.length > 0 && (
+              <div className="mb-6 space-y-4">{videoUrls.map((u) => <VideoEmbed key={u} url={u} />)}</div>
+            )}
+            <RichContent html={c.description} />
+          </SectionCard>
+        );
+      case 'problem':
+        return <SectionCard key={key} id={key} title="The problem"><RichContent html={c.problemStatement} /></SectionCard>;
+      case 'solution':
+        return <SectionCard key={key} id={key} title="The solution"><RichContent html={c.solution} /></SectionCard>;
+      case 'market':
+        return (
+          <SectionCard key={key} id={key} title="Market">
+            <RichContent html={c.marketAnalysis} />
+            {has(c.competitiveAdvantage) && (
+              <>
+                <SubHeading>Competitive advantage</SubHeading>
+                <RichContent html={c.competitiveAdvantage} />
+              </>
+            )}
+          </SectionCard>
+        );
+      case 'business':
+        return (
+          <SectionCard key={key} id={key} title="Business & financials">
+            <RichContent html={c.businessPlan} />
+            {has(c.financialProjections) && (
+              <>
+                <SubHeading>Financial projections</SubHeading>
+                <RichContent html={c.financialProjections} />
+              </>
+            )}
+          </SectionCard>
+        );
+      case 'team':
+        return <SectionCard key={key} id={key} title="Team"><RichContent html={c.teamInformation} /></SectionCard>;
+      case 'risks':
+        return <SectionCard key={key} id={key} title="Risks & challenges"><RichContent html={c.risksAndChallenges} /></SectionCard>;
+      case 'milestones':
+        return <SectionCard key={key} id={key} title="Milestones"><MilestoneTrail milestones={c.milestones} /></SectionCard>;
+      case 'documents':
+        return (
+          <SectionCard key={key} id={key} title="Documents">
+            <ul className="divide-y divide-gray-100">
+              {c.documents.map((doc, i) => (
+                <li key={doc.url || i}>
+                  <a href={doc.url} target="_blank" rel="noopener noreferrer"
+                    className="group flex items-center gap-3 py-3 hover:text-primary-700">
+                    <FileText className="h-5 w-5 flex-shrink-0 text-gray-400 group-hover:text-primary-600" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-gray-900 group-hover:text-primary-700">
+                        {doc.name || doc.filename || `Document ${i + 1}`}
+                      </span>
+                      {doc.type && <span className="text-xs text-gray-500">{doc.type}</span>}
+                    </span>
+                    <span className="text-xs font-semibold text-primary-700">Open</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+        );
+      default:
+        return null;
     }
-  });
-
-  // Helper: get available sections based on campaign data
-  const getSections = (camp) => {
-    const sections = [
-      { id: "overview", label: "Overview" }
-    ];
-    if (camp.marketAnalysis || camp.competitiveAdvantage) sections.push({ id: "market", label: "Market & Competition" });
-    if (camp.businessPlan || camp.financialProjections) sections.push({ id: "business", label: "Business & Financials" });
-    if (camp.teamInformation || camp.risksAndChallenges) sections.push({ id: "team", label: "Team & Risks" });
-    if (camp.milestones?.length) sections.push({ id: "milestones", label: "Milestones" });
-    if (camp.documents?.length) sections.push({ id: "documents", label: "Documents" });
-    return sections;
   };
 
-  const sections = getSections(activeCampaign);
-
-  const handleSectionClick = (sectionId) => {
-    setActiveSection(sectionId);
-    const element = document.getElementById(sectionId);
-    if (element) {
-      const offset = 100;
-      const topPosition = element.getBoundingClientRect().top + window.scrollY - offset;
-      window.scrollTo({ top: topPosition, behavior: 'smooth' });
-    }
-  };
-
-  // ─── RENDER ───────────────────────────────────────────────────────────────
+  // ── render ───────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50">
       <UnifiedNavbar variant="display" />
 
-      {/* Section navigation (sticky) */}
-      {sections.length > 1 && (
-        <SectionNav sections={sections} activeSection={activeSection} onSectionClick={handleSectionClick} />
-      )}
+      <main className={`mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8 ${showInvestBar ? 'pb-28' : ''}`}>
+        <Link to="/campaigns" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
+          <ArrowLeft className="h-4 w-4" /> Back to campaigns
+        </Link>
 
-      {/* Main grid: left content + right sticky sidebar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* LEFT COLUMN: Media + Sections */}
-        <div className="lg:col-span-2 space-y-8">
-          {/* Hero image */}
-          <div className="rounded-2xl overflow-hidden aspect-video bg-gray-200 shadow-md">
-            <CampaignImage
-              campaign={activeCampaign}
-              variant="hero"
-              hideTitle
-              className="w-full h-full"
-              imgClassName="w-full h-full object-cover"
-            />
-          </div>
-
-          {/* Gallery (if has images) */}
-          {galleryImages.length > 0 && (
-            <Gallery images={galleryImages} />
-          )}
-
-          {/* Overview section */}
-          <div id="overview" className="space-y-6">
-            {/* Videos Section */}
-            {videoUrls.length > 0 && (
-              <Section icon={Play} title="Campaign Video">
-                <div className="space-y-4">
-                  {videoUrls.map((url, i) => <VideoEmbed key={i} url={url} />)}
-                </div>
-              </Section>
-            )}
-            
-            {activeCampaign.description && (
-              <Section icon={BookOpen} title="About This Campaign">
-                <RichContent html={activeCampaign.description} />
-              </Section>
-            )}
-
-            {activeCampaign.problemStatement && (
-              <Section icon={AlertTriangle} title="The Problem">
-                <RichContent html={activeCampaign.problemStatement} />
-              </Section>
-            )}
-
-            {activeCampaign.solution && (
-              <Section icon={Lightbulb} title="Our Solution" accent>
-                <RichContent html={activeCampaign.solution} />
-              </Section>
-            )}
-
-            {!activeCampaign.description && !activeCampaign.problemStatement && !activeCampaign.solution && !videoUrls.length && (
-              <div className="text-center py-16 text-gray-400">
-                <BookOpen className="mx-auto h-12 w-12 mb-3 opacity-40" />
-                <p>No overview content yet.</p>
+        {/* Owner strip */}
+        {c.isOwner && (
+          <div className="mb-6">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3">
+              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge.cls}`}>{badge.label}</span>
+              {isEditable && c.readiness && (
+                <span className="text-sm text-gray-600">
+                  <span className="font-semibold text-gray-900">{c.readiness.percent}%</span> ready
+                </span>
+              )}
+              <span className="text-sm text-gray-500">You're viewing your campaign as investors will see it.</span>
+              {isEditable && (
+                <button onClick={() => navigate(`/edit-campaign/${c.id}`)}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-gray-800">
+                  <Edit className="h-4 w-4" /> Continue editing
+                </button>
+              )}
+            </div>
+            {c.status === 'rejected' && c.adminComments && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+                <p className="mb-1 font-semibold text-amber-900">Admin feedback</p>
+                <p className="leading-relaxed text-amber-800">{c.adminComments}</p>
               </div>
             )}
           </div>
+        )}
 
-          {/* Market section */}
-          {(activeCampaign.marketAnalysis || activeCampaign.competitiveAdvantage) && (
-            <div id="market" className="space-y-6">
-              {activeCampaign.marketAnalysis && (
-                <Section icon={BarChart2} title="Market Analysis">
-                  <RichContent html={activeCampaign.marketAnalysis} />
-                </Section>
-              )}
-              {activeCampaign.competitiveAdvantage && (
-                <Section icon={Award} title="Competitive Advantage">
-                  <RichContent html={activeCampaign.competitiveAdvantage} />
-                </Section>
-              )}
-            </div>
-          )}
+        {/* Title block */}
+        <div className="mb-6 sm:mb-8">
+          <div className="mb-3 flex flex-wrap gap-2">
+            {c.category && (
+              <span className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700">{c.category}</span>
+            )}
+            {c.isFeatured && (
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">Featured</span>
+            )}
+          </div>
+          <h1 className="max-w-4xl text-3xl font-bold leading-tight tracking-tight text-gray-900 sm:text-4xl">{c.title}</h1>
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500">
+            {c.location && <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" />{c.location}</span>}
+            <span>by <span className="font-medium text-gray-700">{founderName}</span></span>
+            {c.createdAt && <span>Posted {fmtDate(c.createdAt)}</span>}
+          </p>
+        </div>
 
-          {/* Business section */}
-          {(activeCampaign.businessPlan || activeCampaign.financialProjections) && (
-            <div id="business" className="space-y-6">
-              {activeCampaign.businessPlan && (
-                <Section icon={Target} title="Business Plan">
-                  <RichContent html={activeCampaign.businessPlan} />
-                </Section>
-              )}
-              {activeCampaign.financialProjections && (
-                <Section icon={TrendingUp} title="Financial Projections">
-                  <RichContent html={activeCampaign.financialProjections} />
-                </Section>
-              )}
-            </div>
-          )}
+        <div className="grid gap-8 lg:grid-cols-12">
+          {/* ── LEFT ── */}
+          <div className="min-w-0 space-y-6 lg:col-span-8">
+            {/* Media */}
+            <div>
+              <div className="group relative aspect-[16/10] overflow-hidden rounded-2xl bg-gray-100">
+                {images.length > 0 ? (
+                  <>
+                    <button className="absolute inset-0 h-full w-full" onClick={() => setLightbox(true)} aria-label="Open image">
+                      <motion.img
+                        key={images[imgIndex]}
+                        src={images[imgIndex]}
+                        alt={c.title}
+                        className="h-full w-full object-cover"
+                        initial={reduce ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.25 }}
+                      />
+                    </button>
+                    {images.length > 1 && (
+                      <>
+                        <button onClick={() => setImgIndex((imgIndex - 1 + images.length) % images.length)}
+                          className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/60 lg:opacity-0 lg:group-hover:opacity-100"
+                          aria-label="Previous image">
+                          <ChevronLeft className="h-5 w-5" />
+                        </button>
+                        <button onClick={() => setImgIndex((imgIndex + 1) % images.length)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/60 lg:opacity-0 lg:group-hover:opacity-100"
+                          aria-label="Next image">
+                          <ChevronRight className="h-5 w-5" />
+                        </button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <CampaignImage campaign={c} variant="hero" hideTitle />
+                )}
+              </div>
 
-          {/* Team section */}
-          {(activeCampaign.teamInformation || activeCampaign.risksAndChallenges) && (
-            <div id="team" className="space-y-6">
-              {activeCampaign.teamInformation && (
-                <Section icon={Users} title="Team">
-                  <RichContent html={activeCampaign.teamInformation} />
-                </Section>
-              )}
-              {activeCampaign.risksAndChallenges && (
-                <Section icon={Shield} title="Risks & Challenges">
-                  <RichContent html={activeCampaign.risksAndChallenges} />
-                </Section>
-              )}
-            </div>
-          )}
-
-          {/* Milestones section */}
-          {activeCampaign.milestones?.length > 0 && (
-            <div id="milestones">
-              <Section icon={Zap} title="Milestones">
-                <MilestoneTrail milestones={activeCampaign.milestones} completed={0} />
-              </Section>
-            </div>
-          )}
-
-          {/* Documents section */}
-          {activeCampaign.documents?.length > 0 && (
-            <div id="documents">
-              <Section icon={FileText} title="Documents">
-                <div className="space-y-3">
-                  {activeCampaign.documents.map((doc, idx) => (
-                    <a key={idx} href={doc.url} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition group">
-                      <FileText className="h-4 w-4 text-gray-500 group-hover:text-primary-600 flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-700 group-hover:text-primary-600 truncate">{doc.name || `Document ${idx + 1}`}</p>
-                        {doc.size && <p className="text-xs text-gray-500">{(doc.size / 1024).toFixed(0)} KB</p>}
-                      </div>
-                      <ExternalLink className="h-4 w-4 text-gray-400 flex-shrink-0" />
-                    </a>
+              {images.length > 1 && (
+                <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                  {images.slice(0, 6).map((src, i) => (
+                    <button key={src} onClick={() => setImgIndex(i)}
+                      className={`h-16 w-24 flex-shrink-0 overflow-hidden rounded-lg ${i === imgIndex ? 'ring-2 ring-primary-500 ring-offset-2' : 'opacity-70 hover:opacity-100'}`}
+                      aria-label={`Show image ${i + 1}`}>
+                      <img src={src} alt="" className="h-full w-full object-cover" />
+                    </button>
                   ))}
                 </div>
-              </Section>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* RIGHT COLUMN: Sticky Sidebar (Funding Card + Founder Info) */}
-        <div className="lg:sticky lg:top-20 lg:h-fit space-y-6">
-          {/* Funding Card */}
-          <div ref={fundingCardRef} className="bg-white rounded-2xl p-6 shadow-md border border-gray-100">
-            <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-widest mb-4">Funding Status</h3>
+            {/* Action row */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={handleShare}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                {copied ? <Check className="h-4 w-4 text-primary-600" /> : <Share2 className="h-4 w-4" />}
+                {copied ? 'Link copied' : 'Share'}
+              </button>
+              {/* Phase 5: private tag button goes here */}
+            </div>
 
-            {/* Amount */}
-            <div className="mb-4">
-              <div className="flex justify-between items-baseline mb-2">
-                <span className="text-3xl font-bold text-gray-900">
-                  ₦<CountUp end={activeCampaign.currentAmount || activeCampaign.current_amount || 0} duration={1} format />
-                </span>
-                <span className="text-sm text-gray-500">of ₦{new Intl.NumberFormat("en-NG").format(activeCampaign.targetAmount || activeCampaign.target_amount || 0)}</span>
+            {/* Section nav */}
+            {sections.length > 1 && (
+              <nav className="sticky top-16 z-20 -mx-4 bg-gray-50/90 px-4 py-2 backdrop-blur sm:-mx-0 sm:px-0" aria-label="Campaign sections">
+                <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {sections.map((s) => (
+                    <button
+                      key={s.key}
+                      ref={(el) => { pillRefs.current[s.key] = el; }}
+                      onClick={() => goToSection(s.key)}
+                      aria-current={active === s.key ? 'true' : undefined}
+                      className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                        active === s.key ? 'bg-gray-900 text-white' : 'border border-gray-200 bg-white text-gray-700 hover:border-gray-400'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </nav>
+            )}
+
+            {/* Sections */}
+            {sections.length > 0 ? (
+              sections.map(renderSection)
+            ) : (
+              <div className="rounded-2xl border border-gray-100 bg-white p-10 text-center text-gray-500">
+                The founder hasn't added details yet.
               </div>
-              <p className="text-xs text-gray-500 mb-3">{progress.toFixed(0)}% funded</p>
+            )}
+          </div>
 
-              {/* Progress bar */}
-              <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-700 ${
-                    progress >= 100 ? 'bg-green-500' : 'bg-primary-600'
-                  }`}
-                  style={{ width: `${Math.min(progress, 100)}%` }}
+          {/* ── RIGHT ── */}
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
+            {/* Funding card */}
+            <div ref={fundingRef} className="rounded-2xl border border-gray-100 bg-white p-6">
+              <p className="text-3xl font-bold text-gray-900">{fmt(raised)}</p>
+              <p className="mt-1 text-sm text-gray-500">raised of <span className="font-semibold text-gray-800">{fmt(target)}</span> goal</p>
+
+              <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
+                <motion.div
+                  className="h-full rounded-full bg-primary-600"
+                  initial={reduce ? false : { width: 0 }}
+                  whileInView={{ width: `${progress}%` }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.8, ease: 'easeOut' }}
+                  style={reduce ? { width: `${progress}%` } : undefined}
                 />
               </div>
+              <p className="mt-1.5 text-xs text-gray-500">{Math.round(progress)}% funded</p>
+
+              <div className="mt-5 grid grid-cols-2 border-y border-gray-100 py-4 text-center">
+                <div>
+                  <p className="text-2xl font-bold text-gray-900">{Number(c.investorCount) || 0}</p>
+                  <p className="text-xs text-gray-500">Investors</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-gray-900">{daysLeft === null ? '—' : daysLeft}</p>
+                  <p className="text-xs text-gray-500">
+                    {daysLeft === null ? 'Starts on approval' : daysLeft === 0 ? 'Ended' : 'Days left'}
+                  </p>
+                </div>
+              </div>
+
+              <dl className="mt-4 space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-gray-500">Min. investment</dt>
+                  <dd className="font-semibold text-gray-900">{fmt(c.minimumInvestment)}</dd>
+                </div>
+                {Number(c.maximumInvestment) > 0 && (
+                  <div className="flex justify-between">
+                    <dt className="text-gray-500">Max. investment</dt>
+                    <dd className="font-semibold text-gray-900">{fmt(c.maximumInvestment)}</dd>
+                  </div>
+                )}
+                {c.endsAt && (
+                  <div className="flex justify-between">
+                    <dt className="text-gray-500">Ends</dt>
+                    <dd className="font-semibold text-gray-900">{fmtDate(c.endsAt)}</dd>
+                  </div>
+                )}
+              </dl>
+
+              <div className="mt-5">
+                {canInvest ? (
+                  <button onClick={() => setShowInvest(true)}
+                    className="w-full rounded-xl bg-primary-600 py-3.5 font-semibold text-white transition hover:bg-primary-700">
+                    Invest now
+                  </button>
+                ) : blockedReason === 'login' ? (
+                  <Link to="/login" state={{ from: location.pathname }}
+                    className="block w-full rounded-xl border border-primary-600 py-3.5 text-center font-semibold text-primary-700 hover:bg-primary-50">
+                    Log in to invest
+                  </Link>
+                ) : (
+                  <div className="w-full rounded-xl bg-gray-100 py-3.5 text-center text-sm font-semibold text-gray-500">
+                    {blockedReason}
+                  </div>
+                )}
+              </div>
+              <p className="mt-3 text-center text-xs text-gray-400">Payments run in Paystack test mode.</p>
             </div>
 
-            {/* Stats grid */}
-            <div className="grid grid-cols-2 gap-3 py-4 border-t border-b border-gray-100 mb-5">
-              <div className="text-center">
-                <div className="text-lg font-bold text-gray-900">{activeCampaign.investorCount || 0}</div>
-                <div className="text-xs text-gray-500">Investors</div>
-              </div>
-              <div className="text-center">
-                <div className="text-lg font-bold text-gray-900">{activeCampaign.daysLeft ?? "—"}</div>
-                <div className="text-xs text-gray-500">Days Left</div>
+            {/* Founder card */}
+            <div className="rounded-2xl border border-gray-100 bg-white p-6">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-gray-400">Founder</p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-50 text-lg font-bold text-primary-700">
+                  {avatar ? <img src={avatar} alt={founderName} className="h-full w-full object-cover" /> : founderName.charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-gray-900">{founderName}</p>
+                  {founder.companyName && (
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-gray-500">
+                      <Building className="h-3.5 w-3.5 flex-shrink-0" />{founder.companyName}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
+          </aside>
+        </div>
 
-            {/* Action buttons */}
-            {canInvest() && (
-              <button
-                onClick={() => setShowInvestmentModal(true)}
-                className="w-full bg-primary-600 text-white py-3 rounded-xl font-semibold hover:bg-primary-700 transition mb-3"
-              >
-                Invest Now
-              </button>
-            )}
+        {/* Related */}
+        {related.length > 0 && (
+          <section className="mt-14 border-t border-gray-200 pt-10">
+            <h2 className="mb-6 text-xl font-bold text-gray-900">More in {c.category}</h2>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {related.map((r) => <CampaignCard key={r.id} campaign={r} />)}
+            </div>
+          </section>
+        )}
+      </main>
 
-            {canEdit() && (
-              <button
-                onClick={() => navigate(`/campaign/${id}/edit`)}
-                className="w-full border-2 border-primary-600 text-primary-600 py-3 rounded-xl font-semibold hover:bg-primary-50 transition mb-3"
-              >
-                <Edit className="h-4 w-4 inline mr-2" /> Edit Campaign
-              </button>
-            )}
+      <div ref={footerRef}><Footer /></div>
 
-            {!canInvest() && !canEdit() && activeCampaign.status === "approved" && (
-              <div className="text-center py-3 text-sm text-gray-500">
-                {progress >= 100 ? "Fully funded" : "Funding in progress"}
-              </div>
-            )}
-
-            {activeCampaign.status !== "approved" && (
-              <div className="text-center py-3 text-sm text-amber-600 bg-amber-50 rounded-lg">
-                Campaign {activeCampaign.status}
-              </div>
-            )}
-
-            {/* Share button */}
-            <button
-              onClick={handleShare}
-              className="w-full border border-gray-200 text-gray-700 py-2.5 rounded-lg font-medium hover:bg-gray-50 transition flex items-center justify-center gap-2 text-sm"
-            >
-              <Share2 className="h-4 w-4" />
-              {copied ? "Copied!" : "Share"}
+      {/* Mobile sticky invest bar */}
+      {showInvestBar && (
+        <motion.div
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur-md lg:hidden"
+          initial={reduce ? false : { y: '100%' }}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.3, ease: 'easeOut' }}
+        >
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-gray-900">{c.title}</p>
+              <p className="text-xs text-gray-500"><span className="font-semibold text-primary-700">{Math.round(progress)}% funded</span> · {fmt(raised)}</p>
+            </div>
+            <button onClick={() => setShowInvest(true)}
+              className="flex-shrink-0 rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
+              Invest now
             </button>
           </div>
-
-          {/* Founder Card */}
-          <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Campaign Creator</p>
-            <div className="flex gap-3">
-              <div className="h-14 w-14 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold flex-shrink-0">
-                {(activeCampaign.founder?.fullName || "?").charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-1.5">
-                  <h4 className="font-semibold text-gray-900 text-sm">{activeCampaign.founder?.fullName || "Anonymous"}</h4>
-                  {activeCampaign.founder?.isVerified && <CheckCircle className="h-4 w-4 text-primary-500 flex-shrink-0" />}
-                </div>
-                {activeCampaign.founder?.companyName && (
-                  <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
-                    <Building className="h-3 w-3" />{activeCampaign.founder?.companyName}
-                  </p>
-                )}
-                <p className="text-xs text-gray-500 mt-1">{activeCampaign.creator_email || ""}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Campaign Meta */}
-          <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Campaign Details</p>
-            <div className="space-y-2.5 text-sm">
-              {[
-                { label: "Category", value: activeCampaign.category },
-                { label: "Location", value: activeCampaign.location },
-                { label: "Status", value: activeCampaign.status?.charAt(0).toUpperCase() + activeCampaign.status?.slice(1) },
-                activeCampaign.approvedAt && { label: "Approved", value: new Date(activeCampaign.approvedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) },
-                { label: "Ends", value: activeCampaign.endsAt ? new Date(activeCampaign.endsAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "On approval" },
-              ].filter(Boolean).map(({ label, value }) => (
-                <div key={label} className="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-0">
-                  <span className="text-gray-500 text-xs">{label}</span>
-                  <span className="font-medium text-gray-900 text-right text-xs max-w-[55%] truncate">{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Admin feedback (if any) */}
-          {activeCampaign.adminComments && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm">
-              <p className="font-semibold text-amber-800 mb-1">Admin Feedback</p>
-              <p className="text-amber-700 leading-relaxed text-xs">{activeCampaign.adminComments}</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Related campaigns */}
-      {relatedCampaigns.length > 0 && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 sm:pb-16">
-          <div className="border-t border-gray-200 pt-12">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-6">More in {activeCampaign.category}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              {relatedCampaigns.map(camp => (
-                <CampaignCard key={camp.id} campaign={camp} />
-              ))}
-            </div>
-          </div>
-        </div>
+        </motion.div>
       )}
 
-      {/* Investment modal */}
-      {showInvestmentModal && (
+      {lightbox && images.length > 0 && (
+        <Lightbox images={images} index={imgIndex} onIndex={setImgIndex} onClose={() => setLightbox(false)} />
+      )}
+
+      {showInvest && (
         <InvestmentModal
-          campaign={activeCampaign}
-          onClose={() => setShowInvestmentModal(false)}
-          onSuccess={() => { setShowInvestmentModal(false); loadCampaign(); }}
+          isOpen={showInvest}
+          campaign={c}
+          onClose={() => setShowInvest(false)}
+          onInvestmentSuccess={() => { setShowInvest(false); loadCampaign(); }}
         />
       )}
-
-      <div ref={footerRef}>
-        <Footer />
-      </div>
     </div>
   );
 };

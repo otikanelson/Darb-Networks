@@ -312,11 +312,13 @@ const getCampaignById = async (req, res) => {
       description: m.description,
       amount: parseFloat(m.target_amount || 0),
       targetAmount: parseFloat(m.target_amount || 0),
+      currentAmount: parseFloat(m.current_amount || 0),
       orderIndex: m.order_index,
       order_index: m.order_index,
       targetDate: m.target_date,
       target_date: m.target_date,
       status: m.status,
+      completedAt: m.completed_at || null,
       createdAt: m.createdAt,
       updatedAt: m.updatedAt
     }));
@@ -335,12 +337,19 @@ const getCampaignById = async (req, res) => {
       isFavorited = !!fav;
     }
 
-    // Get investor count - COUNT(DISTINCT investor_id) from completed investments
-    const [investorCountRow] = await db.sequelize.query(
-      'SELECT COUNT(DISTINCT investor_id) as investor_count FROM investments WHERE campaign_id = ? AND status = ?',
-      { replacements: [id, 'completed'], type: db.sequelize.QueryTypes.SELECT }
-    );
-    const investorCount = investorCountRow?.investor_count || 0;
+    // Get investor count - must not break the page if investments table differs
+    let investorCount = 0;
+    try {
+      const [row] = await db.sequelize.query(
+        `SELECT COUNT(DISTINCT investor_id) AS investor_count
+         FROM investments
+         WHERE campaign_id = ? AND payment_status = 'completed'`,
+        { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
+      );
+      investorCount = Number(row?.investor_count) || 0;
+    } catch (e) {
+      logger.warn('Investor count failed:', e.message);
+    }
 
     const formatted = formatCampaignCard(campaign);
 
@@ -371,6 +380,7 @@ const getCampaignById = async (req, res) => {
       }
     });
   } catch (error) {
+    logger.error('Error in getCampaignById:', error);
     res.status(500).send({ success: false, message: 'Error retrieving campaign' });
   }
 };
@@ -529,15 +539,15 @@ const getFundedCampaigns = async (req, res) => {
     }
 
     const fundedRaw = await db.sequelize.query(
-      `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar, MAX(inv.created_at) as last_invested
+      `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar, MAX(inv.investment_date) as last_invested
        FROM investments inv
        JOIN campaigns c ON inv.campaign_id = c.id
        JOIN users u ON c.founder_id = u.id
-       WHERE inv.investor_id = ? AND inv.status = 'completed'
+       WHERE inv.investor_id = ? AND inv.payment_status = 'completed'
        GROUP BY c.id, u.id
        ORDER BY last_invested DESC`,
       { replacements: [userId], type: db.sequelize.QueryTypes.SELECT }
-    ).catch(() => []);
+    ).catch((e) => { logger.warn('Funded query failed:', e.message); return []; });
 
     res.status(200).send({
       success: true,
@@ -586,15 +596,15 @@ const getAllMyCampaignsData = async (req, res) => {
     );
 
     const fundedRaw = await db.sequelize.query(
-      `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar, MAX(inv.created_at) as last_invested
+      `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar, MAX(inv.investment_date) as last_invested
        FROM investments inv
        JOIN campaigns c ON inv.campaign_id = c.id
        JOIN users u ON c.founder_id = u.id
-       WHERE inv.investor_id = ? AND inv.status = 'completed'
+       WHERE inv.investor_id = ? AND inv.payment_status = 'completed'
        GROUP BY c.id, u.id
        ORDER BY last_invested DESC`,
       { replacements: [userId], type: db.sequelize.QueryTypes.SELECT }
-    ).catch(() => []);
+    ).catch((e) => { logger.warn('Funded query failed:', e.message); return []; });
 
     res.status(200).send({
       success: true,

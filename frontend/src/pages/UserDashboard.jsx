@@ -348,7 +348,9 @@ const MyCampaigns = () => {
                         variant="default"
                         alt={selectedCampaign.title}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      {(selectedCampaign.main_image_url || selectedCampaign.mainImageUrl) && (
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      )}
 
                       {/* Status badge */}
                       <div className="absolute top-4 left-4 z-10">
@@ -356,10 +358,16 @@ const MyCampaigns = () => {
                       </div>
 
                       {/* Campaign info overlay */}
-                      <div className="absolute bottom-6 left-6 right-6 z-10">
-                        <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{selectedCampaign.title}</h1>
-                        {selectedCampaign.admin_comments && selectedCampaign.status === "rejected" && (
-                          <div className="bg-red-500/90 backdrop-blur-sm rounded-lg px-4 py-3 mb-3 max-w-2xl">
+                      {(selectedCampaign.main_image_url || selectedCampaign.mainImageUrl) && (
+                        <div className="absolute bottom-6 left-6 right-6 z-10">
+                          <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">{selectedCampaign.title}</h1>
+                        </div>
+                      )}
+
+                      {/* Admin feedback (shown below header if present) */}
+                      {selectedCampaign.admin_comments && selectedCampaign.status === "rejected" && (
+                        <div className="absolute bottom-6 left-6 right-6 z-10">
+                          <div className="bg-red-500/90 backdrop-blur-sm rounded-lg px-4 py-3 max-w-2xl">
                             <div className="flex gap-3">
                               <AlertCircle className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
                               <div>
@@ -368,8 +376,8 @@ const MyCampaigns = () => {
                               </div>
                             </div>
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Action buttons */}

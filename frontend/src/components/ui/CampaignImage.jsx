@@ -1,94 +1,62 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { buildImageUrl } from '../../config/apiUrl';
 import DraftCover from './DraftCover';
 
+const resolveUrl = (campaign) => {
+  const raw =
+    campaign?.mainImageUrl ||
+    campaign?.main_image_url ||
+    campaign?.coverImage ||
+    campaign?.cover_image ||
+    campaign?.image;
+  if (!raw || typeof raw !== 'string') return null;
+  return /^(https?:|data:|blob:)/i.test(raw) ? raw : buildImageUrl(raw);
+};
+
 /**
- * CampaignImage - intelligently renders campaign images or falls back to draft cover
- * Props:
- *   - campaign: campaign object (needs id, title, category, status, readiness)
- *   - className: container classes
- *   - imgClassName: image element classes
- *   - variant: 'card' | 'hero' (passed to DraftCover)
- *   - hideTitle: boolean (passed to DraftCover, hides the title overlay)
- *   - alt: alt text for image
+ * Renders the campaign's cover image, or the blueprint DraftCover when there is
+ * no image or it fails to load. Always fills its parent.
+ *
+ * Props: campaign, className, imgClassName, variant ('card' | 'hero'), alt, hideTitle, showStamp
  */
 const CampaignImage = ({
   campaign,
   className = '',
-  imgClassName = 'w-full h-full object-cover',
+  imgClassName = 'h-full w-full object-cover',
   variant = 'card',
+  alt,
   hideTitle = false,
-  alt = 'Campaign image',
+  showStamp,
 }) => {
-  const [imageError, setImageError] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
+  const url = resolveUrl(campaign);
+  const [failed, setFailed] = useState(false);
 
-  // Resolve image URL from campaign object
-  const resolveImageUrl = () => {
-    if (!campaign) return null;
-    
-    const rawUrl =
-      campaign.mainImageUrl ||
-      campaign.main_image_url ||
-      campaign.coverImage ||
-      campaign.cover_image ||
-      campaign.image;
+  // A new URL deserves a fresh attempt
+  useEffect(() => { setFailed(false); }, [url]);
 
-    if (!rawUrl) return null;
+  const cover = (
+    <DraftCover
+      campaign={campaign}
+      percent={campaign?.readiness?.percent}
+      variant={variant}
+      hideTitle={hideTitle}
+      showStamp={showStamp}
+    />
+  );
 
-    // If it's already a full URL, return as-is
-    if (typeof rawUrl === 'string' && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
-      return rawUrl;
-    }
-
-    // If it's a path, build the full URL
-    if (typeof rawUrl === 'string') {
-      return buildImageUrl(rawUrl);
-    }
-
-    return null;
-  };
-
-  const imageUrl = resolveImageUrl();
-  const readinessPercent = campaign?.readiness?.percent;
-
-  // If we have a valid image URL, try to render it
-  if (imageUrl) {
-    return (
-      <div className={`relative overflow-hidden ${className}`}>
-        <img
-          src={imageUrl}
-          alt={alt}
-          className={imgClassName}
-          onError={() => setImageError(true)}
-          onLoad={() => setImageLoaded(true)}
-        />
-        {/* Fallback if image fails to load */}
-        {imageError && (
-          <div className="absolute inset-0 w-full h-full">
-            <DraftCover
-              campaign={campaign}
-              percent={readinessPercent}
-              variant={variant}
-              hideTitle={hideTitle}
-              className="w-full h-full"
-            />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // No image URL, show draft cover
   return (
-    <div className={`${className}`}>
-      <DraftCover
-        campaign={campaign}
-        percent={readinessPercent}
-        variant={variant}
-        hideTitle={hideTitle}
-        className="w-full h-full"
-      />
+    <div className={`relative h-full w-full overflow-hidden ${className}`}>
+      {url && !failed ? (
+        <img
+          src={url}
+          alt={alt || campaign?.title || 'Campaign cover'}
+          loading="lazy"
+          className={imgClassName}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        cover
+      )}
     </div>
   );
 };
