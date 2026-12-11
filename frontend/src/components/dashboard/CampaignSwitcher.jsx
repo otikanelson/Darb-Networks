@@ -23,13 +23,13 @@ const CampaignSwitcher = ({ campaigns, selectedId, onSelect, loading }) => {
       {campaigns.map((campaign) => (
         <motion.button
           key={campaign.id}
-          onClick={() => onSelect(campaign.id)}
+          onClick={() => onSelect(String(campaign.id))}
           className={`w-56 flex-shrink-0 rounded-xl border overflow-hidden text-left transition-all ${
-            selectedId === campaign.id
+            selectedId === String(campaign.id)
               ? 'border-gray-900 ring-1 ring-gray-900 shadow-md'
               : 'border-gray-200 hover:border-gray-400'
           } bg-white`}
-          aria-pressed={selectedId === campaign.id}
+          aria-pressed={selectedId === String(campaign.id)}
           whileHover={{ translateY: -2 }}
           whileTap={{ scale: 0.98 }}
         >

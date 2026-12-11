@@ -42,7 +42,7 @@ const FounderView = ({ user }) => {
       // Set default campaign if not selected or selected one not in list
       if (!selectedCampaignId || !data?.find((c) => c.id.toString() === selectedCampaignId)) {
         if (data?.length > 0) {
-          setSearchParams({ campaign: data[0].id });
+          setSearchParams({ campaign: String(data[0].id) });
         }
       }
     } catch (err) {
