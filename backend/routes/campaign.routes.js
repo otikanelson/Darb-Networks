@@ -230,6 +230,16 @@ module.exports = function (app) {
     })
   );
 
+  /**
+   * STEP 6: Firebase Auth - Withdraw campaign from review (founder only)
+   * Authentication required: submitted or under_review campaigns can be withdrawn
+   */
+  app.post(
+    "/api/campaigns/:id/withdraw",
+    [firebaseAuth.verifyFirebaseToken],
+    controller.withdrawCampaign
+  );
+
   // ============= GENERAL ROUTES LAST =============
 
   /**

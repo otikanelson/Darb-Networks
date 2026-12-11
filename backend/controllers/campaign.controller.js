@@ -1237,6 +1237,49 @@ const deleteCampaign = async (req, res) => {
   }
 };
 
+// Withdraw campaign from review back to draft
+const withdrawCampaign = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const founderId = req.userId;
+
+    const [campaign] = await db.sequelize.query(
+      'SELECT id, founder_id, status FROM campaigns WHERE id = ? AND founder_id = ?',
+      { replacements: [id, founderId], type: db.sequelize.QueryTypes.SELECT }
+    );
+
+    if (!campaign) {
+      return res.status(404).send({
+        success: false,
+        message: 'Campaign not found or unauthorized'
+      });
+    }
+
+    if (!['submitted', 'under_review'].includes(campaign.status)) {
+      return res.status(400).send({
+        success: false,
+        message: 'Only campaigns under review can be withdrawn'
+      });
+    }
+
+    await db.sequelize.query(
+      'UPDATE campaigns SET status = ?, submitted_at = NULL, updatedAt = NOW() WHERE id = ?',
+      { replacements: ['draft', id], type: db.sequelize.QueryTypes.UPDATE }
+    );
+
+    res.status(200).send({
+      success: true,
+      data: { id: parseInt(id), status: 'draft' }
+    });
+  } catch (error) {
+    logger.error('Error withdrawing campaign:', error);
+    res.status(500).send({
+      success: false,
+      message: 'Error withdrawing campaign'
+    });
+  }
+};
+
 // ================= FAVORITES, VIEWS & INTERACTION =================
 
 // Toggle favorite status
@@ -1522,6 +1565,7 @@ module.exports = {
   getCampaignForEdit,
   updateCampaign,
   deleteCampaign,
+  withdrawCampaign,
 
   // Interactions
   toggleFavorite,
