@@ -254,7 +254,6 @@ const BrowseCampaigns = () => {
   const totalPages = Math.ceil(filteredCount / limit);
   const hasFilters = searchTerm || selectedCategory !== "All Categories" || selectedFilter !== "All Campaigns" || selectedLocation !== "All Locations";
 
-  const handleFavoriteToggle = async (id) => { try { return await CampaignService.toggleFavorite(id); } catch { return false; } };
   const handleViewClick = async (id) => { try { await CampaignService.trackView(id); } catch { } };
 
   // ── Sidebar category filter ─────────────────────────────────────────────────

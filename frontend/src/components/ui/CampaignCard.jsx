@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-  Heart, 
   Share2, 
   Clock, 
   Eye, 
@@ -23,15 +22,12 @@ const CampaignCard = ({
   showActions = true, 
   size = 'default', // 'default', 'compact', 'featured', 'preview'
   showStatus = true,
-  onFavoriteToggle,
   onViewClick 
 }) => {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const { startTransition } = useTransition();
   const cardRef = useRef(null);
-  const [isFavorited, setIsFavorited] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
   // Handle card click to view campaign
   const handleCardClick = () => {
@@ -50,28 +46,6 @@ const CampaignCard = ({
     window.scrollTo({ top: 0, behavior: 'instant' });
 
     navigate(`/campaign/${campaign.id}`);
-  };
-
-  // Handle favorite toggle
-  const handleFavoriteClick = async (e) => {
-    e.stopPropagation();
-    
-    if (!isAuthenticated()) {
-      alert('Please log in to save campaigns');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      if (onFavoriteToggle) {
-        const result = await onFavoriteToggle(campaign.id);
-        setIsFavorited(result);
-      }
-    } catch (error) {
-      console.error('Error toggling favorite:', error);
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   // Handle share
