@@ -653,7 +653,7 @@ const BrowseCampaigns = () => {
                         whileHover={{ scale: 1.02 }}
                         transition={{ duration: 0.2 }}
                       >
-                        <CampaignCard campaign={campaign} onFavoriteToggle={handleFavoriteToggle} onViewClick={handleViewClick} />
+                        <CampaignCard campaign={campaign} onViewClick={handleViewClick} />
                       </motion.div>
                     </motion.div>
                   ))}

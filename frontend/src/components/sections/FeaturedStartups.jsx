@@ -4,13 +4,10 @@ import { motion } from 'framer-motion';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import CampaignCard from '../ui/CampaignCard';
 import CampaignService from '../../services/CampaignService';
-import { useAuth } from '../../context/AuthContext';
-import { toast } from 'react-hot-toast';
 import DarbLoader from '../DarbLoader';
 
 const FeaturedStartups = () => {
   const navigate = CustomNav();
-  const { isAuthenticated } = useAuth();
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -30,14 +27,6 @@ const FeaturedStartups = () => {
     };
     fetch();
   }, []);
-
-  const handleFavoriteToggle = async (campaignId) => {
-    if (!isAuthenticated()) { 
-      toast.error('Please log in to save campaigns');
-      return false; 
-    }
-    try { return await CampaignService.toggleFavorite(campaignId); } catch { return false; }
-  };
 
   const handleViewClick = async (campaignId) => {
     try { await CampaignService.trackView(campaignId); } catch { }
@@ -105,7 +94,6 @@ const FeaturedStartups = () => {
                 >
                   <CampaignCard
                     campaign={campaign}
-                    onFavoriteToggle={handleFavoriteToggle}
                     onViewClick={handleViewClick}
                   />
                 </motion.div>
