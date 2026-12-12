@@ -27,30 +27,6 @@ class CampaignStatsService {
   }
 
   /**
-   * Update campaign favorite count
-   */
-  static async updateFavoriteCount(campaignId) {
-    try {
-      await db.sequelize.query(
-        `UPDATE campaigns 
-         SET favorite_count = (
-           SELECT COUNT(*) 
-           FROM campaign_favorites 
-           WHERE campaign_id = ?
-         ) 
-         WHERE id = ?`,
-        {
-          replacements: [campaignId, campaignId],
-          type: db.sequelize.QueryTypes.UPDATE
-        }
-      );
-      console.log(`✅ Updated favorite count for campaign ${campaignId}`);
-    } catch (error) {
-      console.error('❌ Error updating favorite count:', error);
-    }
-  }
-
-  /**
    * Update campaign investment statistics
    */
   static async updateInvestmentStats(campaignId) {
@@ -87,7 +63,6 @@ class CampaignStatsService {
     try {
       await Promise.all([
         this.updateViewCount(campaignId),
-        this.updateFavoriteCount(campaignId),
         this.updateInvestmentStats(campaignId)
       ]);
       console.log(`✅ Updated all stats for campaign ${campaignId}`);
@@ -129,7 +104,6 @@ class CampaignStatsService {
       const [stats] = await db.sequelize.query(
         `SELECT 
            view_count,
-           favorite_count,
            current_amount,
            investor_count,
            target_amount,
@@ -144,7 +118,6 @@ class CampaignStatsService {
 
       return stats || {
         view_count: 0,
-        favorite_count: 0,
         current_amount: 0,
         investor_count: 0,
         target_amount: 0,
@@ -165,7 +138,6 @@ class CampaignStatsService {
       const [campaign] = await db.sequelize.query(
         `SELECT 
            view_count as totalViews,
-           favorite_count as favorites,
            investor_count as investorCount,
            current_amount as amountRaised,
            target_amount as targetAmount
@@ -249,7 +221,6 @@ class CampaignStatsService {
       return {
         totalViews: campaign.totalViews,
         uniqueViewers: viewStats.uniqueViewers || campaign.totalViews,
-        favorites: campaign.favorites,
         investorCount: campaign.investorCount,
         amountRaised: campaign.amountRaised,
         targetAmount: campaign.targetAmount,

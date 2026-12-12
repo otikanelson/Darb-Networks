@@ -120,7 +120,6 @@ CREATE TABLE campaigns (
   
   -- Analytics
   view_count INT DEFAULT 0,
-  favorite_count INT DEFAULT 0,
   investor_count INT DEFAULT 0,
   share_count INT DEFAULT 0,
   
@@ -260,28 +259,31 @@ CREATE TABLE campaign_views (
 ) ENGINE=InnoDB;
 
 -- =============================================
--- CAMPAIGN FAVORITES TABLE
+-- CAMPAIGN TAGS TABLE
 -- =============================================
-DROP TABLE IF EXISTS campaign_favorites;
-CREATE TABLE campaign_favorites (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  campaign_id INT NOT NULL,
+DROP TABLE IF EXISTS campaign_tags;
+CREATE TABLE campaign_tags (
   user_id INT NOT NULL,
-  
+  campaign_id INT NOT NULL,
+  reason VARCHAR(50) NOT NULL,
+  note VARCHAR(140) NULL,
+  amount_at_tag DECIMAL(15,2) NULL,
+  milestones_done_at_tag INT DEFAULT 0,
+
   -- Timestamps
-  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  -- Primary Key
+  PRIMARY KEY (user_id, campaign_id),
+
   -- Foreign Keys
   FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  
-  -- Unique constraint to prevent duplicate favorites
-  UNIQUE KEY unique_user_campaign (user_id, campaign_id),
-  
+
   -- Indexes
   INDEX idx_campaign_id (campaign_id),
-  INDEX idx_user_id (user_id),
-  INDEX idx_createdAt (createdAt)
+  INDEX idx_user_id (user_id)
 ) ENGINE=InnoDB;
 
 -- =============================================
@@ -689,7 +691,6 @@ SELECT
   END as total_invested,
   
   -- General Statistics
-  (SELECT COUNT(*) FROM campaign_favorites WHERE user_id = u.id) as favorite_campaigns,
   (SELECT COUNT(*) FROM campaign_views WHERE user_id = u.id) as campaign_views
 
 FROM users u;

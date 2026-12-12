@@ -487,7 +487,8 @@ const routes = [
   { name: 'user', path: './routes/user.routes' },
   { name: 'campaign', path: './routes/campaign.routes' },
   { name: 'admin', path: './routes/admin.routes' },
-  { name: 'investment', path: './routes/investment.routes' }
+  { name: 'investment', path: './routes/investment.routes' },
+  { name: 'tag', path: './routes/tag.routes' }
 ];
 
 routes.forEach(route => {

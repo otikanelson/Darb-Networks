@@ -56,8 +56,6 @@ export const API_ENDPOINTS = {
     FEATURED: `${API_BASE_URL}/campaigns/featured`,
     RECENT: `${API_BASE_URL}/campaigns/recent`,
     SEARCH: `${API_BASE_URL}/campaigns/search`,
-    FAVORITES: `${API_BASE_URL}/campaigns/favorites`,
-    TOGGLE_FAVORITE: (id) => `${API_BASE_URL}/campaigns/${id}/favorite`,
     TRACK_VIEW: (id) => `${API_BASE_URL}/campaigns/${id}/view`
   },
 

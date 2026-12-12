@@ -225,9 +225,6 @@ const CampaignCard = ({
           {/* Action buttons */}
           {showActions && (
             <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button onClick={handleFavoriteClick} disabled={isLoading} className="p-1.5 sm:p-2 rounded-lg bg-white/90 backdrop-blur-sm hover:bg-white transition-colors shadow-md">
-                <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isFavorited ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} />
-              </button>
               <button onClick={handleShare} className="p-1.5 sm:p-2 rounded-lg bg-white/90 backdrop-blur-sm hover:bg-white transition-colors shadow-md">
                 <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-gray-600" />
               </button>
@@ -312,15 +309,6 @@ const CampaignCard = ({
         {/* Action Buttons */}
         {showActions && (
           <div className="absolute py-6 top-3 left-3 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button
-              onClick={handleFavoriteClick}
-              disabled={isLoading}
-              className="p-2 rounded-lg bg-white/90 backdrop-blur-sm hover:bg-white transition-colors shadow-md"
-            >
-              <Heart 
-                className={`h-4 w-4 ${isFavorited ? 'fill-red-500 text-red-500' : 'text-gray-600'}`}
-              />
-            </button>
             <button
               onClick={handleShare}
               className="p-2 rounded-lg bg-white/90 backdrop-blur-sm hover:bg-white transition-colors shadow-md"

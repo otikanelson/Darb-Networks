@@ -128,7 +128,6 @@ class CampaignService {
         current_amount: c.current_amount ?? c.currentAmount ?? 0,
         minimum_investment: c.minimum_investment ?? c.minimumInvestment ?? 0,
         view_count: c.view_count ?? c.viewCount ?? 0,
-        favorite_count: c.favorite_count ?? c.favoriteCount ?? 0,
         is_featured: c.is_featured ?? c.isFeatured ?? false,
         founder_name: c.founder_name || c.founderName || '',
         founder_company: c.founder_company || c.founderCompany || '',
@@ -174,29 +173,6 @@ class CampaignService {
   }
 
   /**
-   * Get campaigns the user has favorited
-   */
-  static async getFavoriteCampaigns() {
-    try {
-      console.log('❤️ Fetching favorite campaigns');
-
-      const response = await ApiService.get(`${API_BASE_URL}/campaigns/user/favorites`);
-
-      // Handle response format
-      if (response && Array.isArray(response)) {
-        return response;
-      } else if (response && response.data && Array.isArray(response.data)) {
-        return response.data;
-      } else {
-        return [];
-      }
-    } catch (error) {
-      console.error('❌ Error fetching favorite campaigns:', error);
-      return []; // Don't throw, just return empty array
-    }
-  }
-
-  /**
    * Get campaigns the user has funded (for investors)
    */
   static async getFundedCampaigns() {
@@ -216,30 +192,6 @@ class CampaignService {
     } catch (error) {
       console.error('❌ Error fetching funded campaigns:', error);
       return []; // Don't throw, just return empty array
-    }
-  }
-
-  /**
-   * Toggle favorite status for a campaign
-   */
-  static async toggleFavoriteCampaign(campaignId) {
-    try {
-      console.log(`💖 Toggling favorite for campaign ${campaignId}`);
-
-      const response = await ApiService.post(`${API_BASE_URL}/campaigns/${campaignId}/favorite`);
-
-      // Handle response format
-      if (response && typeof response.isFavorited === 'boolean') {
-        return response.isFavorited;
-      } else if (response && response.data && typeof response.data.isFavorited === 'boolean') {
-        return response.data.isFavorited;
-      } else {
-        // Default to true if we can't determine the status
-        return true;
-      }
-    } catch (error) {
-      console.error('❌ Error toggling favorite:', error);
-      throw error;
     }
   }
 
@@ -343,7 +295,6 @@ class CampaignService {
 
       const data = {
         viewed: [],
-        favorites: [],
         created: { drafts: [], submitted: [], approved: [], rejected: [], all: [] },
         funded: []
       };
@@ -351,22 +302,13 @@ class CampaignService {
       // Load data in parallel for better performance
       const promises = [];
 
-      // Always load viewed and favorites for all users
+      // Always load viewed campaigns
       promises.push(
         this.getViewedCampaigns()
           .then(result => { data.viewed = result; })
           .catch(error => {
             console.error('Error loading viewed campaigns:', error);
             data.viewed = [];
-          })
-      );
-
-      promises.push(
-        this.getFavoriteCampaigns()
-          .then(result => { data.favorites = result; })
-          .catch(error => {
-            console.error('Error loading favorite campaigns:', error);
-            data.favorites = [];
           })
       );
 
@@ -400,7 +342,6 @@ class CampaignService {
       console.error('❌ Error loading My Campaigns data:', error);
       return {
         viewed: [],
-        favorites: [],
         created: { drafts: [], submitted: [], approved: [], rejected: [], all: [] },
         funded: []
       };
@@ -408,13 +349,6 @@ class CampaignService {
   }
 
   // ============= BACKWARD COMPATIBILITY METHODS =============
-
-  /**
-   * Toggle favorite (alias for toggleFavoriteCampaign)
-   */
-  static async toggleFavorite(campaignId) {
-    return this.toggleFavoriteCampaign(campaignId);
-  }
 
   /**
    * Track view (alias for trackCampaignView)
@@ -452,7 +386,6 @@ class CampaignService {
       status: campaign.status,
       isFeatured: campaign.is_featured || campaign.isFeatured || false,
       viewCount: campaign.view_count || campaign.viewCount || 0,
-      favoriteCount: campaign.favorite_count || campaign.favoriteCount || 0,
       founderName: campaign.founder_name || campaign.founderName,
       founderCompany: campaign.founder_company || campaign.founderCompany,
       founderAvatar: campaign.founder_avatar || campaign.founderAvatar,

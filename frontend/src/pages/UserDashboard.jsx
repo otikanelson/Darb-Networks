@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
@@ -10,9 +10,10 @@ import CampaignImage from '../components/ui/CampaignImage';
 import CampaignService from '../services/CampaignService';
 import ApiService from '../services/apiService';
 import toast from 'react-hot-toast';
-import { RefreshCw, Plus, Eye, Heart, DollarSign, Bookmark } from 'lucide-react';
+import { RefreshCw, Plus, Eye, DollarSign, Bookmark } from 'lucide-react';
 import CampaignSwitcher from '../components/dashboard/CampaignSwitcher';
 import CampaignPanel from '../components/dashboard/CampaignPanel';
+import TaggedShelf from '../components/dashboard/TaggedShelf';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FOUNDER VIEW
@@ -26,6 +27,7 @@ const FounderView = ({ user }) => {
   const [refreshing, setRefreshing] = useState(false);
 
   const selectedCampaignId = searchParams.get('campaign');
+  const wantsTagged = useRef(searchParams.get('tab') === 'tagged');
 
   useEffect(() => {
     loadCampaigns();
@@ -55,6 +57,13 @@ const FounderView = ({ user }) => {
       setRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    if (!loading && wantsTagged.current) {
+      wantsTagged.current = false;
+      setTimeout(() => document.getElementById('tagged')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    }
+  }, [loading]);
 
   const handleSelectCampaign = (campaignId) => {
     setSearchParams({ campaign: campaignId });
@@ -97,6 +106,13 @@ const FounderView = ({ user }) => {
               Create a campaign
             </button>
           </motion.div>
+
+          <div className="mx-auto mt-16 max-w-3xl">
+            <TaggedShelf
+              title="Startups you're watching"
+              emptyText='While you build, tag live campaigns as competitors, inspiration or potential partners. Only you see them.'
+            />
+          </div>
         </div>
         <Footer />
       </div>
@@ -130,6 +146,11 @@ const FounderView = ({ user }) => {
 
         {/* Campaign panel */}
         {selectedCampaignId && <CampaignPanel campaignId={selectedCampaignId} onChanged={handleCampaignChanged} />}
+
+        {/* Private watchlist */}
+        <div className="mt-10">
+          <TaggedShelf title="Startups you're watching" />
+        </div>
       </div>
       <Footer />
     </div>
@@ -142,12 +163,16 @@ const FounderView = ({ user }) => {
 
 const InvestorView = ({ user }) => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [campaignData, setCampaignData] = useState({
     viewed: [],
-    favorites: [],
     funded: [],
   });
-  const [activeTab, setActiveTab] = useState('viewed');
+  const [activeTab, setActiveTab] = useState(() =>
+    ['viewed', 'funded', 'tagged'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'viewed'
+  );
+  const [tagCount, setTagCount] = useState(undefined);
+  const [shelfKey, setShelfKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -161,6 +186,7 @@ const InvestorView = ({ user }) => {
       if (force) setRefreshing(true);
       const data = await CampaignService.getAllMyCampaignsData(user);
       setCampaignData(data);
+      if (force) setShelfKey((k) => k + 1); // reload tags too
     } catch (err) {
       console.error('Error loading investor data:', err);
       toast.error('Some data could not be loaded. Please refresh.');
@@ -173,6 +199,7 @@ const InvestorView = ({ user }) => {
   const TABS = [
     { id: 'viewed', label: 'Recently Viewed', icon: Eye, count: campaignData.viewed?.length },
     { id: 'funded', label: 'Funded', icon: DollarSign, count: campaignData.funded?.length },
+    { id: 'tagged', label: 'Tagged', icon: Bookmark, count: tagCount },
   ];
 
   const getActiveCampaigns = () => {
@@ -256,8 +283,17 @@ const InvestorView = ({ user }) => {
           })}
         </div>
 
-        {/* Content */}
-        {loading ? (
+        {/* Content. The shelf stays mounted (hidden) so the Tagged count loads with the page */}
+        <div className={activeTab === 'tagged' ? '' : 'hidden'}>
+          <TaggedShelf
+            key={shelfKey}
+            title="Tagged startups"
+            onCount={setTagCount}
+            emptyText='Tag live campaigns as "Considering investing" or "Inspiration" to build a private shortlist.'
+          />
+        </div>
+
+        {activeTab === 'tagged' ? null : loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-48 bg-gray-200 rounded-lg animate-pulse" />

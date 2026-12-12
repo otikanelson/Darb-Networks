@@ -20,6 +20,7 @@ import CampaignCard from '../components/ui/CampaignCard';
 import CampaignImage from '../components/ui/CampaignImage';
 import InvestmentModal from '../components/ui/InvestmentModal';
 import MilestoneTrail from '../components/campaign/MilestoneTrail';
+import TagButton from '../components/campaign/TagButton';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const fmt = (n) =>
@@ -549,7 +550,10 @@ const CampaignDisplay = () => {
                   </>
                 )}
               </motion.button>
-              {/* Phase 5: private tag button goes here */}
+              <TagButton
+                campaign={c}
+                onChange={(tag) => setCampaign((prev) => (prev ? { ...prev, myTag: tag } : prev))}
+              />
             </div>
 
             {/* Section nav */}

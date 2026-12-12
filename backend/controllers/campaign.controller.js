@@ -4,6 +4,7 @@ const cloudinary = require('cloudinary').v2;
 const CampaignStatsService = require('../services/campaignStatsService');
 const { sendError } = require("../utils/http");
 const { getCampaignReadiness } = require('../utils/campaignReadiness');
+const { findTagForUser } = require('./tag.controller');
 const logger = console;
 
 // Helper to build image URLs
@@ -70,7 +71,6 @@ const formatCampaignCard = (campaign) => {
     endsAt,
     durationDays,
     viewsCount: campaign.view_count || campaign.viewCount || campaign.views_count || 0,
-    favoriteCount: campaign.favorite_count || campaign.favoriteCount || 0,
     adminComments: campaign.admin_comments || campaign.adminComments || null,
     createdAt: campaign.created_at || campaign.createdAt,
     submittedAt: campaign.submitted_at || campaign.submittedAt || null,
@@ -328,14 +328,8 @@ const getCampaignById = async (req, res) => {
       { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
     );
 
-    let isFavorited = false;
-    if (currentUserId) {
-      const [fav] = await db.sequelize.query(
-        'SELECT id FROM campaign_favorites WHERE campaign_id = ? AND user_id = ?',
-        { replacements: [id, currentUserId], type: db.sequelize.QueryTypes.SELECT }
-      );
-      isFavorited = !!fav;
-    }
+    // The caller's own private tag (null if none / signed out)
+    const myTag = await findTagForUser(currentUserId, id);
 
     // Get investor count - must not break the page if investments table differs
     let investorCount = 0;
@@ -376,7 +370,7 @@ const getCampaignById = async (req, res) => {
         documents: campaign.documents ? (typeof campaign.documents === 'string' ? JSON.parse(campaign.documents) : campaign.documents) : [],
         milestones: normalizedMilestones,
         galleryImages: galleryImages.map(img => ({ ...img, image_url: buildImageUrl(img.image_url) })),
-        isFavorited
+        myTag
       }
     });
   } catch (error) {
@@ -493,38 +487,6 @@ const getViewedCampaigns = async (req, res) => {
   }
 };
 
-// Get user's favorite campaigns
-const getFavoriteCampaigns = async (req, res) => {
-  try {
-    const userId = req.userId;
-
-    // If no userId, return empty array
-    if (!userId) {
-      return res.status(200).send({
-        success: true,
-        data: []
-      });
-    }
-
-    const favoritesRaw = await db.sequelize.query(
-      `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar
-       FROM campaign_favorites cf
-       JOIN campaigns c ON cf.campaign_id = c.id
-       JOIN users u ON c.founder_id = u.id
-       WHERE cf.user_id = ?
-       ORDER BY cf.createdAt DESC`,
-      { replacements: [userId], type: db.sequelize.QueryTypes.SELECT }
-    );
-
-    res.status(200).send({
-      success: true,
-      data: favoritesRaw.map(formatCampaignCard)
-    });
-  } catch (error) {
-    res.status(500).send({ success: false, message: 'Error fetching favorite campaigns' });
-  }
-};
-
 // Get user's funded campaigns
 const getFundedCampaigns = async (req, res) => {
   try {
@@ -585,16 +547,6 @@ const getAllMyCampaignsData = async (req, res) => {
       { replacements: [userId], type: db.sequelize.QueryTypes.SELECT }
     );
 
-    const favoritesRaw = await db.sequelize.query(
-      `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar
-       FROM campaign_favorites cf
-       JOIN campaigns c ON cf.campaign_id = c.id
-       JOIN users u ON c.founder_id = u.id
-       WHERE cf.user_id = ?
-       ORDER BY cf.createdAt DESC`,
-      { replacements: [userId], type: db.sequelize.QueryTypes.SELECT }
-    );
-
     const fundedRaw = await db.sequelize.query(
       `SELECT c.*, u.fullName as founder_name, u.companyName as founder_company, u.profileImageUrl as founder_avatar, MAX(inv.investment_date) as last_invested
        FROM investments inv
@@ -617,7 +569,6 @@ const getAllMyCampaignsData = async (req, res) => {
           rejected: formattedCreated.filter(c => c.status === 'rejected')
         },
         viewed: viewedRaw.map(formatCampaignCard),
-        favorites: favoritesRaw.map(formatCampaignCard),
         funded: fundedRaw.map(formatCampaignCard)
       }
     });
@@ -1205,14 +1156,23 @@ const deleteCampaign = async (req, res) => {
       'campaign_milestones',
       'campaign_images',
       'campaign_views',
-      'campaign_favorites'
+      'campaign_favorites',
+      'campaign_tags'
     ];
 
     for (const table of childTables) {
-      await db.sequelize.query(
-        `DELETE FROM ${table} WHERE campaign_id = ?`,
-        { replacements: [id], transaction, type: db.sequelize.QueryTypes.DELETE }
-      );
+      try {
+        await db.sequelize.query(
+          `DELETE FROM ${table} WHERE campaign_id = ?`,
+          { replacements: [id], transaction, type: db.sequelize.QueryTypes.DELETE }
+        );
+      } catch (e) {
+        // Production was created by an older script and may lack some child tables.
+        // A missing table means there is nothing to delete; anything else is a real error.
+        const errno = e.original?.errno ?? e.parent?.errno;
+        if (errno !== 1146) throw e;
+        logger.warn(`deleteCampaign: table ${table} does not exist, skipped`);
+      }
     }
 
     // Delete campaign itself
@@ -1280,61 +1240,7 @@ const withdrawCampaign = async (req, res) => {
   }
 };
 
-// ================= FAVORITES, VIEWS & INTERACTION =================
-
-// Toggle favorite status
-const toggleFavorite = async (req, res) => {
-  try {
-    const { campaignId } = req.params;
-    const userId = req.userId;
-
-    const [campaign] = await db.sequelize.query(
-      'SELECT id, favorite_count FROM campaigns WHERE id = ?',
-      { replacements: [campaignId], type: db.sequelize.QueryTypes.SELECT }
-    );
-
-    if (!campaign) {
-      return res.status(404).send({ success: false, message: 'Campaign not found' });
-    }
-
-    const [existingFav] = await db.sequelize.query(
-      'SELECT id FROM campaign_favorites WHERE campaign_id = ? AND user_id = ?',
-      { replacements: [campaignId, userId], type: db.sequelize.QueryTypes.SELECT }
-    );
-
-    let isFavorited = false;
-
-    if (existingFav) {
-      await db.sequelize.query(
-        'DELETE FROM campaign_favorites WHERE campaign_id = ? AND user_id = ?',
-        { replacements: [campaignId, userId], type: db.sequelize.QueryTypes.DELETE }
-      );
-      await db.sequelize.query(
-        'UPDATE campaigns SET favorite_count = GREATEST(0, COALESCE(favorite_count, 1) - 1) WHERE id = ?',
-        { replacements: [campaignId], type: db.sequelize.QueryTypes.UPDATE }
-      );
-      isFavorited = false;
-    } else {
-      await db.sequelize.query(
-        'INSERT INTO campaign_favorites (campaign_id, user_id) VALUES (?, ?)',
-        { replacements: [campaignId, userId], type: db.sequelize.QueryTypes.INSERT }
-      );
-      await db.sequelize.query(
-        'UPDATE campaigns SET favorite_count = COALESCE(favorite_count, 0) + 1 WHERE id = ?',
-        { replacements: [campaignId], type: db.sequelize.QueryTypes.UPDATE }
-      );
-      isFavorited = true;
-    }
-
-    res.status(200).send({
-      success: true,
-      message: isFavorited ? 'Added to favorites' : 'Removed from favorites',
-      data: { isFavorited }
-    });
-  } catch (error) {
-    res.status(500).send({ success: false, message: 'Error toggling favorite' });
-  }
-};
+// ================= VIEWS & INTERACTION =================
 
 // Track view count - optional auth, de-duplicated per 24 hours
 const trackCampaignView = async (req, res) => {
@@ -1412,8 +1318,7 @@ const getFounderStats = async (req, res) => {
         COUNT(id) as total_campaigns,
         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as active_campaigns,
         COALESCE(SUM(current_amount), 0) as total_raised,
-        COALESCE(SUM(view_count), 0) as total_views,
-        COALESCE(SUM(favorite_count), 0) as total_favorites
+        COALESCE(SUM(view_count), 0) as total_views
        FROM campaigns WHERE founder_id = ?`,
       { replacements: [founderId], type: db.sequelize.QueryTypes.SELECT }
     );
@@ -1430,7 +1335,7 @@ const getCampaignStats = async (req, res) => {
     const { id } = req.params;
 
     const [stats] = await db.sequelize.query(
-      `SELECT id, target_amount, current_amount, view_count, favorite_count, status
+      `SELECT id, target_amount, current_amount, view_count, status
        FROM campaigns WHERE id = ?`,
       { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
     );
@@ -1445,7 +1350,6 @@ const getCampaignStats = async (req, res) => {
         targetAmount: parseFloat(stats.target_amount || 0),
         current_amount: parseFloat(stats.current_amount || 0),
         viewCount: parseInt(stats.view_count || 0),
-        favoriteCount: parseInt(stats.favorite_count || 0),
         status: stats.status
       }
     });
@@ -1553,7 +1457,6 @@ module.exports = {
   // User Specific
   getMyCampaigns,
   getViewedCampaigns,
-  getFavoriteCampaigns,
   getFundedCampaigns,
   getAllMyCampaignsData,
 
@@ -1568,7 +1471,6 @@ module.exports = {
   withdrawCampaign,
 
   // Interactions
-  toggleFavorite,
   trackCampaignView,
 
   // Analytics & Stats

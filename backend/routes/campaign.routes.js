@@ -56,18 +56,6 @@ module.exports = function (app) {
   );
 
   /**
-   * STEP 6: Firebase Auth - Get favorite campaigns (authenticated users)
-   * Authentication required: get user's favorited campaigns
-   */
-  app.get(
-    "/api/campaigns/user/favorites",
-    [firebaseAuth.verifyFirebaseToken],
-    controller.getFavoriteCampaigns || ((req, res) => {
-      res.status(200).send({ success: true, data: [] });
-    })
-  );
-
-  /**
    * STEP 6: Firebase Auth - Get funded campaigns (investors)
    * Authentication required: get campaigns user has invested in
    */
@@ -119,18 +107,6 @@ module.exports = function (app) {
     "/api/campaigns/:campaignId/documents",
     [firebaseAuth.verifyFirebaseToken],
     controller.uploadCampaignDocument
-  );
-
-  /**
-   * STEP 6: Firebase Auth - Toggle favorite status
-   * Authentication required
-   */
-  app.post(
-    "/api/campaigns/:campaignId/favorite",
-    [firebaseAuth.verifyFirebaseToken],
-    controller.toggleFavorite || ((req, res) => {
-      res.status(501).send({ message: "Favorites not implemented yet" });
-    })
   );
 
   /**

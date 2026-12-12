@@ -13,7 +13,7 @@ import CampaignService from "../services/CampaignService";
 import { CustomNav } from "../hooks/CustomNavigation";
 import {
   Search, Grid, List, ChevronDown, Text, CheckCircle, Filter,
-  Eye, Heart, PenLine, DollarSign, FileText, ArrowUpDown,
+  Eye, Bookmark, PenLine, DollarSign, FileText, ArrowUpDown,
   X, SlidersHorizontal, MapPin, Building, Star, Sparkles,
   TrendingUp, Plus, ChevronLeft, ChevronRight,
   Zap, Palette, Users, Leaf, LayoutGrid,
@@ -97,7 +97,6 @@ const ListCard = ({ campaign, navigate, formatCurrency, calcPct }) => {
           <span>of {formatCurrency(campaign.target_amount)}</span>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1"><Eye className="h-3 w-3" />{campaign.view_count || 0}</span>
-            <span className="flex items-center gap-1"><Heart className="h-3 w-3" />{campaign.favorite_count || 0}</span>
           </div>
         </div>
       </div>
@@ -529,7 +528,7 @@ const BrowseCampaigns = () => {
                   <h3 className="font-bold text-gray-900 mb-3 text-sm uppercase tracking-wider">Quick Links</h3>
                   <div className="space-y-1">
                     {[
-                      { to: "/dashboard?tab=favorites", icon: <Heart className="h-4 w-4" />, label: "Favorites" },
+                      { to: "/dashboard?tab=tagged", icon: <Bookmark className="h-4 w-4" />, label: "Tagged" },
                       ...(isFounder ? [
                         { to: "/dashboard?tab=created", icon: <PenLine className="h-4 w-4" />, label: "My Campaigns" },
                         { to: "/dashboard?tab=drafts", icon: <FileText className="h-4 w-4" />, label: "Drafts" },
