@@ -11,6 +11,13 @@ const stripHtml = (html) => html?.replace(/<[^>]*>/g, '').trim() || '';
 /**
  * Validate campaign data
  * Returns { isValid: boolean, errors: { fieldName: string } }
+ *
+ * DRAFTS vs SUBMISSION
+ * Drafts are auto-saved while the founder is typing, so a draft must never be rejected for
+ * being unfinished (a 9-character title, a half-written description, a milestone without an
+ * amount yet, a document picked but not uploaded). For drafts we only enforce limits that
+ * protect the database: maximum lengths, maximum counts and allowed values.
+ * Everything else (minimums, required fields, cross-field rules) is enforced on submission.
  */
 const validateCampaign = (data, isDraft = true) => {
   const errors = {};
@@ -60,10 +67,8 @@ const validateCampaign = (data, isDraft = true) => {
       }
     }
   } else {
-    // DRAFT: Only validate format if provided, don't require
-    if (data.title && data.title.length < VALIDATION_RULES.title.min) {
-      errors.title = `Title must be at least ${VALIDATION_RULES.title.min} characters`;
-    } else if (data.title && data.title.length > VALIDATION_RULES.title.max) {
+    // DRAFT: only hard limits, no minimums (the founder may still be typing)
+    if (data.title && data.title.length > VALIDATION_RULES.title.max) {
       errors.title = `Title must not exceed ${VALIDATION_RULES.title.max} characters`;
     }
 
@@ -81,9 +86,7 @@ const validateCampaign = (data, isDraft = true) => {
 
     if (data.description) {
       const plainText = stripHtml(data.description);
-      if (plainText.length < VALIDATION_RULES.description.min) {
-        errors.description = `Description must be at least ${VALIDATION_RULES.description.min} characters of plain text`;
-      } else if (plainText.length > VALIDATION_RULES.description.max) {
+      if (plainText.length > VALIDATION_RULES.description.max) {
         errors.description = `Description must not exceed ${VALIDATION_RULES.description.max} characters of plain text`;
       }
     }
@@ -165,8 +168,8 @@ const validateCampaign = (data, isDraft = true) => {
     // For drafts, skip validation even if provided
   }
 
-  // Maximum investment
-  if (data.maximumInvestment) {
+  // Maximum investment (relations to min/target are only checked on submit)
+  if (!isDraft && data.maximumInvestment) {
     const max = parseFloat(data.maximumInvestment);
     const min = parseFloat(data.minimumInvestment);
     const target = parseFloat(data.targetAmount);
@@ -184,7 +187,7 @@ const validateCampaign = (data, isDraft = true) => {
     if (urls.length > VALIDATION_RULES.videoUrls.max) {
       errors.videoUrl = `Maximum ${VALIDATION_RULES.videoUrls.max} videos allowed`;
     }
-    const validUrls = urls.every(url => {
+    const validUrls = isDraft || urls.every(url => {
       try {
         const urlObj = new URL(url);
         const host = urlObj.hostname.toLowerCase();
@@ -211,8 +214,15 @@ const validateCampaign = (data, isDraft = true) => {
       errors.milestones = `Maximum ${VALIDATION_RULES.milestones.max} milestones allowed`;
     }
 
-    // Validate each milestone
-    for (let i = 0; i < filtered.length; i++) {
+    // Drafts: only the max title length (a milestone may not have an amount or date yet)
+    if (isDraft) {
+      if (!errors.milestones && filtered.some(m => m.title.trim().length > VALIDATION_RULES.milestoneTitleLength.max)) {
+        errors.milestones = `Milestone titles must not exceed ${VALIDATION_RULES.milestoneTitleLength.max} characters`;
+      }
+    }
+
+    // Validate each milestone (submission only)
+    for (let i = 0; !isDraft && i < filtered.length; i++) {
       const m = filtered[i];
       if (!m.title?.trim()) {
         errors.milestones = 'All milestones must have a title';
@@ -230,7 +240,7 @@ const validateCampaign = (data, isDraft = true) => {
     }
 
     // Check dates are in order
-    if (!errors.milestones) {
+    if (!isDraft && !errors.milestones) {
       const withDates = filtered.filter(m => m.targetDate);
       for (let i = 0; i < withDates.length - 1; i++) {
         if (new Date(withDates[i].targetDate) >= new Date(withDates[i + 1].targetDate)) {
@@ -241,7 +251,7 @@ const validateCampaign = (data, isDraft = true) => {
     }
 
     // Check dates not after end date
-    if (!errors.milestones && data.endDate) {
+    if (!isDraft && !errors.milestones && data.endDate) {
       const endDate = new Date(data.endDate);
       for (const m of filtered) {
         if (m.targetDate && new Date(m.targetDate) > endDate) {
@@ -252,7 +262,7 @@ const validateCampaign = (data, isDraft = true) => {
     }
 
     // Check sum doesn't exceed target
-    if (!errors.milestones && data.targetAmount) {
+    if (!isDraft && !errors.milestones && data.targetAmount) {
       const sum = filtered.reduce((acc, m) => acc + (parseFloat(m.amount) || 0), 0);
       const target = parseFloat(data.targetAmount);
       if (sum > target) {
@@ -269,9 +279,27 @@ const validateCampaign = (data, isDraft = true) => {
       errors.documents = `Maximum ${VALIDATION_RULES.documents.max} documents allowed`;
     }
 
-    // Validate each document
+    // Validate each document.
+    // Drafts: a file the founder picked has no URL until it is uploaded (uploads happen after the
+    // save, into the same slot by index), so a missing URL is fine. A URL that IS present must
+    // still be HTTPS, and names must still fit the column.
     for (let i = 0; i < filtered.length; i++) {
       const d = filtered[i];
+      if (isDraft) {
+        if (d.name && d.name.trim().length > VALIDATION_RULES.documentNameLength.max) {
+          errors.documents = `Document names must not exceed ${VALIDATION_RULES.documentNameLength.max} characters`;
+          break;
+        }
+        if (d.url?.trim() && !d.url.trim().startsWith('https://')) {
+          errors.documents = 'Document links must start with https://';
+          break;
+        }
+        if (d.type && !DOCUMENT_TYPES.includes(d.type)) {
+          errors.documents = 'Invalid document type';
+          break;
+        }
+        continue;
+      }
       if (!d.name?.trim()) {
         errors.documents = 'All documents must have a name';
         break;

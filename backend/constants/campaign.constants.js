@@ -18,6 +18,9 @@ const CAMPAIGN_COUNTRIES = [
 ];
 
 const DOCUMENT_TYPES = [
+  // 'file' and 'link' are what the campaign editor actually sends (uploaded file vs. pasted link)
+  'file',
+  'link',
   'registration',
   'financial',
   'pitch_deck',
