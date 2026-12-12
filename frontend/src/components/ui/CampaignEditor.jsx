@@ -1,6 +1,6 @@
-// CampaignEditor
+﻿// CampaignEditor
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import DarbLoader from '../DarbLoader';
 import { useNavigate } from 'react-router-dom';
 import { getAuth } from 'firebase/auth';
@@ -14,6 +14,7 @@ import RichEditor from './RichEditor';
 import toast from 'react-hot-toast';
 import { saveDraftToLocalStorage } from '../../utils/draftManager';
 import { FadeIn, Stagger, LottiePlayer } from '../../animations/components';
+import SaveStatusIndicator from '../campaign/SaveStatusIndicator';
 import {
   ChevronLeft, ChevronRight, Check, AlertCircle, Save, Mail,
   Send, X, Plus, Trash2, Image as ImageIcon,
@@ -433,6 +434,166 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const [milestones, setMilestones] = useState(initialData.milestones?.length ? initialData.milestones : [emptyMs()]);
   const [documents, setDocuments] = useState(initialData.documents ? (Array.isArray(initialData.documents) ? initialData.documents : []) : []);
 
+  // ── auto-save state ──────────────────────────────────────────────────────
+  // Live campaign id: starts from prop, may be set after first POST
+  const [liveCampaignId, setLiveCampaignId] = useState(campaignId || null);
+  const liveCampaignIdRef = useRef(campaignId || null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState({ isSaving: false, lastSaved: null, error: null });
+
+  // Refs that don't need to trigger re-renders
+  const creatingRef = useRef(false);      // first POST in flight
+  const savingRef = useRef(false);        // any auto-save in flight
+  const dirtyRef = useRef(false);         // change arrived while save was in flight
+  const lastSavedPayloadRef = useRef(null);
+  const autoSaveTimerRef = useRef(null);
+
+  // Keep the ref in sync whenever the live id changes
+  useEffect(() => { liveCampaignIdRef.current = liveCampaignId; }, [liveCampaignId]);
+
+  // ── payload builder (also used by manual save) ──────────────────────────
+  const payload = useCallback((isDraft) => ({
+    title: form.title, description: form.description,
+    category: form.category, location: form.location,
+    problemStatement: form.problemStatement, solution: form.solution,
+    marketAnalysis: form.marketAnalysis, competitiveAdvantage: form.competitiveAdvantage,
+    businessPlan: form.businessPlan, financialProjections: form.financialProjections,
+    teamInformation: form.teamInformation, risksAndChallenges: form.risksAndChallenges,
+    targetAmount: parseFloat(String(form.targetAmount).replace(/,/g, '')) || 0,
+    minimumInvestment: parseFloat(String(form.minimumInvestment).replace(/,/g, '')) || 0,
+    maximumInvestment: form.maximumInvestment ? parseFloat(String(form.maximumInvestment).replace(/,/g, '')) : null,
+    videoUrl: videos.filter(Boolean).join(','),
+    endDate: form.endDate || null,
+    milestones: milestones.filter(m => m.title.trim()),
+    documents: documents.map(doc => ({ type: doc.type, name: doc.name, url: doc.url || null, uploadedAt: doc.uploadedAt })),
+    isDraft,
+  }), [form, videos, milestones, documents]);
+
+  // ── core auto-save executor ──────────────────────────────────────────────
+  const execAutoSave = useCallback(async () => {
+    // Don't auto-save rejected campaigns or while submitting
+    if (initialData?.status === 'rejected') return;
+    if (submitting) return;
+
+    const p = payload(true);
+    const serialised = JSON.stringify(p);
+
+    // Skip if nothing changed since last successful save
+    if (serialised === lastSavedPayloadRef.current) return;
+
+    // Only one request at a time; mark dirty so we retry after
+    if (savingRef.current) { dirtyRef.current = true; return; }
+
+    const id = liveCampaignIdRef.current;
+
+    // First save: only POST when title is long enough; don't start while a POST is already in flight
+    if (!id) {
+      if (form.title.trim().length < 3) return;
+      if (creatingRef.current) { dirtyRef.current = true; return; }
+
+      creatingRef.current = true;
+      savingRef.current = true;
+      dirtyRef.current = false;
+      setAutoSaveStatus(s => ({ ...s, isSaving: true, error: null }));
+
+      try {
+        const result = await ApiService.post(buildApiUrl('/campaigns'), p);
+        const newId = result.id || result.campaign?.id;
+        if (!newId) throw new Error('No id in response');
+
+        liveCampaignIdRef.current = newId;
+        setLiveCampaignId(newId);
+        lastSavedPayloadRef.current = serialised;
+        setAutoSaveStatus({ isSaving: false, lastSaved: new Date(), error: null });
+
+        // Replace history entry so a refresh lands on the edit page, not create
+        navigate(`/edit-campaign/${newId}`, { replace: true });
+      } catch (err) {
+        const userId = auth.currentUser?.uid;
+        if (userId) {
+          saveDraftToLocalStorage(userId, { ...form, milestones, videos, step });
+          setAutoSaveStatus({ isSaving: false, lastSaved: null, error: 'offline' });
+        } else {
+          setAutoSaveStatus({ isSaving: false, lastSaved: null, error: err.message || 'error' });
+        }
+      } finally {
+        creatingRef.current = false;
+        savingRef.current = false;
+        if (dirtyRef.current) {
+          dirtyRef.current = false;
+          scheduleAutoSave();
+        }
+      }
+      return;
+    }
+
+    // Subsequent saves: PUT
+    savingRef.current = true;
+    dirtyRef.current = false;
+    setAutoSaveStatus(s => ({ ...s, isSaving: true, error: null }));
+
+    try {
+      await ApiService.put(buildApiUrl(`/campaigns/${id}`), p);
+      lastSavedPayloadRef.current = serialised;
+      setAutoSaveStatus({ isSaving: false, lastSaved: new Date(), error: null });
+    } catch (err) {
+      const userId = auth.currentUser?.uid;
+      if (userId) {
+        saveDraftToLocalStorage(userId, { ...form, milestones, videos, step });
+        setAutoSaveStatus({ isSaving: false, lastSaved: null, error: 'offline' });
+      } else {
+        setAutoSaveStatus({ isSaving: false, lastSaved: null, error: err.message || 'error' });
+      }
+    } finally {
+      savingRef.current = false;
+      if (dirtyRef.current) {
+        dirtyRef.current = false;
+        scheduleAutoSave();
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payload, form, milestones, videos, step, submitting, initialData?.status, navigate]);
+
+  // ── debounced scheduler ──────────────────────────────────────────────────
+  const scheduleAutoSave = useCallback(() => {
+    clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(() => execAutoSave(), 1500);
+  }, [execAutoSave]);
+
+  // Trigger auto-save whenever form values, milestones, or videos change
+  useEffect(() => {
+    scheduleAutoSave();
+    return () => clearTimeout(autoSaveTimerRef.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, milestones, videos]);
+
+  // ── unsaved-changes guard ────────────────────────────────────────────────
+  const hasUnsavedChanges = useCallback(() => {
+    if (submitting) return false;
+    const serialised = JSON.stringify(payload(true));
+    return serialised !== lastSavedPayloadRef.current;
+  }, [payload, submitting]);
+
+  // Flush on route change
+  useEffect(() => {
+    return () => {
+      clearTimeout(autoSaveTimerRef.current);
+      if (hasUnsavedChanges()) execAutoSave();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Browser close / reload warning
+  useEffect(() => {
+    const handler = (e) => {
+      if (!hasUnsavedChanges()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [hasUnsavedChanges]);
+
+  // ── field setter ─────────────────────────────────────────────────────────
   const set = (field, value) => {
     setForm(p => ({ ...p, [field]: value }));
     setErrors(p => ({ ...p, [field]: null }));
@@ -508,11 +669,18 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     setSaving(true);
     try {
       const p = payload(true); // isDraft = true
-      const url = mode === 'create' ? buildApiUrl('/campaigns') : buildApiUrl(`/campaigns/${campaignId}`);
+      const resolvedId = liveCampaignIdRef.current;
+      const url = resolvedId ? buildApiUrl(`/campaigns/${resolvedId}`) : buildApiUrl('/campaigns');
+      const method = resolvedId ? 'put' : 'post';
       
       try {
-        const result = await ApiService[mode === 'create' ? 'post' : 'put'](url, p);
-        const cId = result.data?.id || result.id || campaignId;
+        const result = await ApiService[method](url, p);
+        const cId = result.id || result.campaign?.id || resolvedId;
+        
+        if (cId && !liveCampaignIdRef.current) {
+          liveCampaignIdRef.current = cId;
+          setLiveCampaignId(cId);
+        }
         
         if (mainImageFile && cId) {
           await uploadImg(mainImageFile, cId, false);
@@ -545,23 +713,6 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       setSaving(false);
     }
   };
-
-  const payload = (isDraft) => ({
-    title: form.title, description: form.description,
-    category: form.category, location: form.location,
-    problemStatement: form.problemStatement, solution: form.solution,
-    marketAnalysis: form.marketAnalysis, competitiveAdvantage: form.competitiveAdvantage,
-    businessPlan: form.businessPlan, financialProjections: form.financialProjections,
-    teamInformation: form.teamInformation, risksAndChallenges: form.risksAndChallenges,
-    targetAmount: parseFloat(String(form.targetAmount).replace(/,/g, '')) || 0,
-    minimumInvestment: parseFloat(String(form.minimumInvestment).replace(/,/g, '')) || 0,
-    maximumInvestment: form.maximumInvestment ? parseFloat(String(form.maximumInvestment).replace(/,/g, '')) : null,
-    videoUrl: videos.filter(Boolean).join(','),
-    endDate: form.endDate || null,
-    milestones: milestones.filter(m => m.title.trim()),
-    documents: documents.map(doc => ({ type: doc.type, name: doc.name, url: doc.url || null, uploadedAt: doc.uploadedAt })),
-    isDraft,
-  });
 
   const uploadImg = async (file, cId, isGallery = false) => {
     const url = isGallery 
@@ -604,18 +755,28 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     try {
       const p = payload(isDraft);
       
-      const url = mode === 'create' ? buildApiUrl('/campaigns') : buildApiUrl(`/campaigns/${campaignId}`);
+      // Use the live id (may have been created by auto-save) instead of the prop
+      const resolvedId = liveCampaignIdRef.current;
+      const url = resolvedId ? buildApiUrl(`/campaigns/${resolvedId}`) : buildApiUrl('/campaigns');
+      const method = resolvedId ? 'put' : 'post';
       
-      const result = await ApiService[mode === 'create' ? 'post' : 'put'](url, p);
+      const result = await ApiService[method](url, p);
       
       if (!result.success && !result.data?.id && !result.id) {
-        console.log('  Å’ Request failed!');
         throw new Error(result.message || result.error || 'Save failed');
       }
       
-      const cId = result.data?.id || result.id || campaignId;
-      console.log('  Å“    Campaign ID:', cId);
-      console.log(' °Å¸   ¸ Gallery files to upload:', galleryFiles.length);
+      const cId = result.id || result.campaign?.id || resolvedId;
+
+      // Keep live id and payload ref in sync after a manual save too
+      if (cId && !liveCampaignIdRef.current) {
+        liveCampaignIdRef.current = cId;
+        setLiveCampaignId(cId);
+      }
+      if (isDraft) {
+        lastSavedPayloadRef.current = JSON.stringify(p);
+        setAutoSaveStatus({ isSaving: false, lastSaved: new Date(), error: null });
+      }
       
       if (mainImageFile && cId) {
         try {
@@ -662,7 +823,6 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         }
       }
       
-      console.log('  Å“    Save successful!');
       toast.success(isDraft ? 'Draft saved!' : 'Campaign submitted for review!');
       
       // For non-draft (submission), show success screen instead of immediate navigation
@@ -672,15 +832,9 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       }
       
       const navUrl = '/my-campaigns';
-      console.log(' °Å¸§­ Navigating to:', navUrl);
       navigate(navUrl);
       
-      console.log(' °Å¸   ¾ ===== CAMPAIGN EDITOR SAVE END =====');
     } catch (err) {
-      console.error('  Å’ ===== CAMPAIGN EDITOR SAVE ERROR =====');
-      console.error('  Å’ Error:', err);
-      console.error('  Å’ Error message:', err.message);
-      console.error('  Å’ Error response:', err.response?.data);
       console.error('  Å’ ======================================');
       
       // Handle EMAIL_NOT_VERIFIED specially: saved as draft, show banner
@@ -1048,12 +1202,20 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
               </nav>
 
               {/* save draft shortcut */}
-              <div className="mt-8 pt-6 border-t border-gray-100">
+              <div className="mt-8 pt-6 border-t border-gray-100 space-y-2">
+                {/* Don't show manual save button for rejected campaigns — auto-save is disabled there */}
                 <button type="button" onClick={() => save(true)} disabled={saving}
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-gray-200 text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition disabled:opacity-40">
                   {saving ? <DarbLoader size={14} variant="spinner" /> : <Save className="h-3.5 w-3.5" />}
                   Save draft
                 </button>
+                <div className="flex justify-center">
+                  <SaveStatusIndicator
+                    isSaving={autoSaveStatus.isSaving}
+                    lastSaved={autoSaveStatus.lastSaved}
+                    error={autoSaveStatus.error}
+                  />
+                </div>
               </div>
             </aside>
 
@@ -1161,6 +1323,15 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
                       {saving ? <DarbLoader size={14} variant="spinner" /> : <Save className="h-3.5 w-3.5" />}
                       Draft
                     </button>
+
+                    {/* mobile auto-save indicator */}
+                    <span className="lg:hidden">
+                      <SaveStatusIndicator
+                        isSaving={autoSaveStatus.isSaving}
+                        lastSaved={autoSaveStatus.lastSaved}
+                        error={autoSaveStatus.error}
+                      />
+                    </span>
 
                     {isLast ? (
                       <button type="button" onClick={() => save(false)} 

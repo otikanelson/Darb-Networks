@@ -2,55 +2,62 @@
  * Save status indicator for autosave feedback
  */
 
-import React, { useState, useEffect } from 'react';
-import { Check, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Check, AlertCircle, WifiOff } from 'lucide-react';
 import DarbLoader from '../DarbLoader';
 
 const SaveStatusIndicator = ({ lastSaved, isSaving, error }) => {
-  const [showStatus, setShowStatus] = useState(false);
+  const [, forceRender] = useState(0);
+  const tickRef = useRef(null);
 
-  // Show status for 2 seconds after save
+  // Tick every 30s so the relative timestamp stays current
   useEffect(() => {
-    if (lastSaved || error) {
-      setShowStatus(true);
-      const timer = setTimeout(() => setShowStatus(false), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [lastSaved, error]);
+    if (!lastSaved) return;
+    tickRef.current = setInterval(() => forceRender(n => n + 1), 30_000);
+    return () => clearInterval(tickRef.current);
+  }, [lastSaved]);
+
+  const formatTime = (date) => {
+    const diffMs = Date.now() - date;
+    const diffSecs = Math.floor(diffMs / 1000);
+    const diffMins = Math.floor(diffSecs / 60);
+    const diffHrs = Math.floor(diffMins / 60);
+    if (diffSecs < 60) return 'just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    return `${diffHrs}h ago`;
+  };
 
   if (isSaving) {
     return (
-      <div className="flex items-center gap-2 text-sm text-gray-600">
-        <DarbLoader size={16} variant="spinner" />
+      <div className="flex items-center gap-1.5 text-xs text-gray-500">
+        <DarbLoader size={12} variant="spinner" />
         <span>Saving…</span>
+      </div>
+    );
+  }
+
+  if (error === 'offline') {
+    return (
+      <div className="flex items-center gap-1.5 text-xs text-amber-600">
+        <WifiOff className="h-3.5 w-3.5" />
+        <span>Offline, saved on this device</span>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center gap-2 text-sm text-red-600">
-        <AlertCircle className="h-4 w-4" />
+      <div className="flex items-center gap-1.5 text-xs text-red-500">
+        <AlertCircle className="h-3.5 w-3.5" />
         <span>Save failed</span>
       </div>
     );
   }
 
-  if (showStatus && lastSaved) {
-    const formatTime = (date) => {
-      const now = new Date();
-      const diffMs = now - date;
-      const diffSecs = Math.floor(diffMs / 1000);
-      const diffMins = Math.floor(diffSecs / 60);
-
-      if (diffSecs < 60) return 'just now';
-      if (diffMins < 60) return \\m ago\;
-      return \\h ago\;
-    };
-
+  if (lastSaved) {
     return (
-      <div className="flex items-center gap-2 text-sm text-green-600">
-        <Check className="h-4 w-4" />
+      <div className="flex items-center gap-1.5 text-xs text-green-600">
+        <Check className="h-3.5 w-3.5" />
         <span>Saved · {formatTime(lastSaved)}</span>
       </div>
     );

@@ -291,7 +291,7 @@ const SearchPanel = ({ onClose }) => {
                   onClick={goToResults}
                   className="mt-3 text-sm font-semibold text-primary-700 hover:underline"
                 >
-                  Open the campaigns page instead
+                  Open the Discover Startups page instead
                 </button>
               </div>
             )}

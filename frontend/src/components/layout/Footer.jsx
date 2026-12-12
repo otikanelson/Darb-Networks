@@ -8,7 +8,7 @@ const Footer = () => {
 
   const links = {
     Explore: [
-      { label: 'Browse Campaigns', to: '/campaigns' },
+      { label: 'Discover Startups', to: '/campaigns' },
       { label: 'How It Works', to: '/#how-it-works' },
     ],
     Account: [
