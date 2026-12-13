@@ -7,8 +7,9 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useInView } from 'react-intersection-observer';
 import DOMPurify from 'dompurify';
 import {
-  AlertTriangle, ArrowLeft, Building, Check, ChevronLeft, ChevronRight,
-  Edit, ExternalLink, FileText, MapPin, Play, Share2, X,
+  AlertTriangle, ArrowLeft, BookOpen, Briefcase, Building, Check, ChevronDown, ChevronLeft, ChevronRight,
+  Clock, Edit, ExternalLink, FileText, Flag, Lightbulb, Link2, Linkedin, MapPin, MessageCircle, PieChart,
+  Play, Share2, ShieldAlert, ShieldCheck, Sparkles, Target, TrendingUp, Trophy, Twitter, Users, Wallet, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTransition } from '../context/TransitionContext';
@@ -21,6 +22,7 @@ import CampaignImage from '../components/ui/CampaignImage';
 import InvestmentModal from '../components/ui/InvestmentModal';
 import MilestoneTrail from '../components/campaign/MilestoneTrail';
 import TagButton from '../components/campaign/TagButton';
+import WordsOfSupport from '../components/campaign/WordsOfSupport';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const fmt = (n) =>
@@ -28,6 +30,29 @@ const fmt = (n) =>
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+
+const timeAgo = (date) => {
+  const s = Math.max(0, (Date.now() - new Date(date).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min${s < 120 ? '' : 's'} ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
+  return fmtDate(date);
+};
+
+// Icon + colour per section. Gives a long page visual anchors so it isn't a wall of text.
+const SECTION_META = {
+  overview: { icon: BookOpen, tone: 'bg-sky-50 text-sky-600' },
+  problem: { icon: Target, tone: 'bg-rose-50 text-rose-600' },
+  solution: { icon: Lightbulb, tone: 'bg-amber-50 text-amber-600' },
+  market: { icon: PieChart, tone: 'bg-violet-50 text-violet-600' },
+  business: { icon: Briefcase, tone: 'bg-emerald-50 text-emerald-600' },
+  team: { icon: Users, tone: 'bg-indigo-50 text-indigo-600' },
+  risks: { icon: ShieldAlert, tone: 'bg-orange-50 text-orange-600' },
+  milestones: { icon: Flag, tone: 'bg-primary-50 text-primary-600' },
+  documents: { icon: FileText, tone: 'bg-gray-100 text-gray-600' },
+  support: { icon: MessageCircle, tone: 'bg-pink-50 text-pink-600' },
+};
 
 const textOf = (html) => (html ? String(html).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim() : '');
 const has = (html) => textOf(html).length > 0;
@@ -58,6 +83,7 @@ const getSections = (c, videoCount) => {
   if (has(c.risksAndChallenges)) list.push({ key: 'risks', label: 'Risks' });
   if (c.milestones?.length) list.push({ key: 'milestones', label: 'Milestones' });
   if (c.documents?.length) list.push({ key: 'documents', label: 'Documents' });
+  if (c.status === 'approved') list.push({ key: 'support', label: 'Support' });
   return list;
 };
 
@@ -75,12 +101,124 @@ const RichContent = ({ html }) => {
   );
 };
 
-const SectionCard = ({ id, title, children }) => (
-  <section id={`sec-${id}`} className="scroll-mt-32 rounded-2xl border border-gray-100 bg-white p-6 md:p-8">
-    <h2 className="mb-4 text-xl font-bold text-gray-900">{title}</h2>
-    {children}
-  </section>
-);
+const SectionCard = ({ id, title, aside, children }) => {
+  const meta = SECTION_META[id];
+  const Icon = meta?.icon;
+  return (
+    <section id={`sec-${id}`} className="scroll-mt-32 rounded-2xl border border-gray-100 bg-white p-6 md:p-8">
+      <div className="mb-5 flex items-center gap-3">
+        {Icon && (
+          <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${meta.tone}`}>
+            <Icon className="h-5 w-5" />
+          </span>
+        )}
+        <h2 className="text-xl font-bold text-gray-900">{title}</h2>
+        {aside && <span className="ml-auto">{aside}</span>}
+      </div>
+      {children}
+    </section>
+  );
+};
+
+// Long sections start collapsed with a fade and "Read more" (like GoFundMe's story)
+const Collapsible = ({ children, maxHeight = 320 }) => {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    if (ref.current) setTall(ref.current.scrollHeight > maxHeight + 80);
+  }, [children, maxHeight]);
+  return (
+    <div>
+      <div
+        ref={ref}
+        className="relative overflow-hidden transition-[max-height] duration-500"
+        style={{ maxHeight: tall && !open ? maxHeight : 'none' }}
+      >
+        {children}
+        {tall && !open && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-transparent" />}
+      </div>
+      {tall && (
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900"
+        >
+          {open ? 'Show less' : 'Read more'}
+          <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      )}
+    </div>
+  );
+};
+
+// Circular progress like GoFundMe's ring, in Darb green
+const ProgressRing = ({ percent, size = 64, stroke = 6, reduce }) => {
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(100, percent));
+  return (
+    <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-gray-100" />
+        <motion.circle
+          cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round"
+          className="stroke-primary-600"
+          strokeDasharray={circ}
+          initial={reduce ? false : { strokeDashoffset: circ }}
+          whileInView={{ strokeDashoffset: circ * (1 - pct / 100) }}
+          viewport={{ once: true }}
+          transition={{ duration: 1, ease: 'easeOut' }}
+          style={reduce ? { strokeDashoffset: circ * (1 - pct / 100) } : undefined}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-gray-900">{Math.round(pct)}%</span>
+    </div>
+  );
+};
+
+// Share card: the cheapest way to help a campaign is to pass it on
+const ShareCard = ({ campaign, title, url, image, onCopy, copied }) => {
+  const text = encodeURIComponent(`Check out "${title}" on Darb`);
+  const u = encodeURIComponent(url);
+  const links = [
+    { label: 'WhatsApp', href: `https://wa.me/?text=${text}%20${u}`, icon: MessageCircle, cls: 'hover:border-green-300 hover:bg-green-50 hover:text-green-700' },
+    { label: 'X', href: `https://twitter.com/intent/tweet?text=${text}&url=${u}`, icon: Twitter, cls: 'hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900' },
+    { label: 'LinkedIn', href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`, icon: Linkedin, cls: 'hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700' },
+  ];
+  return (
+    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
+      <div className="grid gap-0 sm:grid-cols-5">
+        <div className="p-6 sm:col-span-3 md:p-8">
+          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">
+            <Sparkles className="h-3.5 w-3.5" /> Sharing helps more than you think
+          </span>
+          <h2 className="text-xl font-bold text-gray-900">Know someone who should see this?</h2>
+          <p className="mt-1 text-sm text-gray-500">Most early backers find a startup through someone they trust. A share costs nothing.</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {links.map(({ label, href, icon: Icon, cls }) => (
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+                className={`inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-700 transition ${cls}`}>
+                <Icon className="h-4 w-4" /> {label}
+              </a>
+            ))}
+            <button onClick={onCopy}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition ${copied ? 'border-green-200 bg-green-50 text-green-700' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+              {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />} {copied ? 'Copied' : 'Copy link'}
+            </button>
+          </div>
+        </div>
+        <div className="relative hidden bg-gradient-to-br from-primary-50 to-white p-6 sm:col-span-2 sm:flex sm:items-center sm:justify-center">
+          <div className="w-full max-w-[13rem] rotate-2 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5">
+            <div className="aspect-[4/3] bg-gray-100">
+              {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <CampaignImage campaign={campaign} variant="card" hideTitle showStamp={false} className="h-full w-full" />}
+            </div>
+            <p className="line-clamp-2 p-3 text-xs font-semibold text-gray-900">{title}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
 
 const SubHeading = ({ children }) => (
   <h3 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-gray-500">{children}</h3>
@@ -175,6 +313,7 @@ const CampaignDisplay = () => {
   const [copied, setCopied] = useState(false);
   const [showInvest, setShowInvest] = useState(false);
   const [active, setActive] = useState(null);
+  const [supportCount, setSupportCount] = useState(0);
   const pillRefs = useRef({});
 
   const { ref: fundingRef, inView: fundingInView } = useInView({ threshold: 0.1 });
@@ -269,6 +408,14 @@ const CampaignDisplay = () => {
     document.getElementById(`sec-${key}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   };
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/campaign/${id}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard blocked */ }
+  };
+
   const handleShare = async () => {
     const url = `${window.location.origin}/campaign/${id}`;
     try {
@@ -355,41 +502,45 @@ const CampaignDisplay = () => {
             {videoUrls.length > 0 && (
               <div className="mb-6 space-y-4">{videoUrls.map((u) => <VideoEmbed key={u} url={u} />)}</div>
             )}
-            <RichContent html={c.description} />
+            <Collapsible maxHeight={360}><RichContent html={c.description} /></Collapsible>
           </SectionCard>
         );
       case 'problem':
-        return <SectionCard key={key} id={key} title="The problem"><RichContent html={c.problemStatement} /></SectionCard>;
+        return <SectionCard key={key} id={key} title="The problem"><Collapsible><RichContent html={c.problemStatement} /></Collapsible></SectionCard>;
       case 'solution':
-        return <SectionCard key={key} id={key} title="The solution"><RichContent html={c.solution} /></SectionCard>;
+        return <SectionCard key={key} id={key} title="The solution"><Collapsible><RichContent html={c.solution} /></Collapsible></SectionCard>;
       case 'market':
         return (
           <SectionCard key={key} id={key} title="Market">
-            <RichContent html={c.marketAnalysis} />
-            {has(c.competitiveAdvantage) && (
-              <>
-                <SubHeading>Competitive advantage</SubHeading>
-                <RichContent html={c.competitiveAdvantage} />
-              </>
-            )}
+            <Collapsible>
+              <RichContent html={c.marketAnalysis} />
+              {has(c.competitiveAdvantage) && (
+                <>
+                  <SubHeading>Competitive advantage</SubHeading>
+                  <RichContent html={c.competitiveAdvantage} />
+                </>
+              )}
+            </Collapsible>
           </SectionCard>
         );
       case 'business':
         return (
           <SectionCard key={key} id={key} title="Business & financials">
-            <RichContent html={c.businessPlan} />
-            {has(c.financialProjections) && (
-              <>
-                <SubHeading>Financial projections</SubHeading>
-                <RichContent html={c.financialProjections} />
-              </>
-            )}
+            <Collapsible>
+              <RichContent html={c.businessPlan} />
+              {has(c.financialProjections) && (
+                <>
+                  <SubHeading>Financial projections</SubHeading>
+                  <RichContent html={c.financialProjections} />
+                </>
+              )}
+            </Collapsible>
           </SectionCard>
         );
       case 'team':
-        return <SectionCard key={key} id={key} title="Team"><RichContent html={c.teamInformation} /></SectionCard>;
+        return <SectionCard key={key} id={key} title="Team"><Collapsible><RichContent html={c.teamInformation} /></Collapsible></SectionCard>;
       case 'risks':
-        return <SectionCard key={key} id={key} title="Risks & challenges"><RichContent html={c.risksAndChallenges} /></SectionCard>;
+        return <SectionCard key={key} id={key} title="Risks & challenges"><Collapsible><RichContent html={c.risksAndChallenges} /></Collapsible></SectionCard>;
       case 'milestones':
         return <SectionCard key={key} id={key} title="Milestones"><MilestoneTrail milestones={c.milestones} /></SectionCard>;
       case 'documents':
@@ -400,18 +551,33 @@ const CampaignDisplay = () => {
                 <li key={doc.url || i}>
                   <a href={doc.url} target="_blank" rel="noopener noreferrer"
                     className="group flex items-center gap-3 py-3 hover:text-primary-700">
-                    <FileText className="h-5 w-5 flex-shrink-0 text-gray-400 group-hover:text-primary-600" />
+                    <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gray-50 group-hover:bg-primary-50">
+                      {doc.type === 'link'
+                        ? <Link2 className="h-4 w-4 text-gray-500 group-hover:text-primary-600" />
+                        : <FileText className="h-4 w-4 text-gray-500 group-hover:text-primary-600" />}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-gray-900 group-hover:text-primary-700">
                         {doc.name || doc.filename || `Document ${i + 1}`}
                       </span>
-                      {doc.type && <span className="text-xs text-gray-500">{doc.type}</span>}
+                      <span className="text-xs text-gray-500">{doc.type === 'link' ? 'External link' : 'File'}</span>
                     </span>
-                    <span className="text-xs font-semibold text-primary-700">Open</span>
+                    <ExternalLink className="h-4 w-4 text-gray-300 group-hover:text-primary-600" />
                   </a>
                 </li>
               ))}
             </ul>
+          </SectionCard>
+        );
+      case 'support':
+        return (
+          <SectionCard
+            key={key}
+            id={key}
+            title="Words of support"
+            aside={supportCount > 0 ? <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">{supportCount}</span> : null}
+          >
+            <WordsOfSupport campaignId={c.id} isOwner={c.isOwner} onCount={setSupportCount} />
           </SectionCard>
         );
       default:
@@ -472,6 +638,26 @@ const CampaignDisplay = () => {
             <span>by <span className="font-medium text-gray-700">{founderName}</span></span>
             {c.createdAt && <span>Posted {fmtDate(c.createdAt)}</span>}
           </p>
+          {c.status === 'approved' && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">
+                <ShieldCheck className="h-3.5 w-3.5" /> Reviewed by Darb
+              </span>
+              {c.milestones?.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700">
+                  <Flag className="h-3.5 w-3.5 text-gray-400" /> {c.milestones.length} milestone{c.milestones.length === 1 ? '' : 's'}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700">
+                <Users className="h-3.5 w-3.5 text-gray-400" /> {Number(c.investorCount) || 0} investor{Number(c.investorCount) === 1 ? '' : 's'}
+              </span>
+              {daysLeft !== null && (
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${daysLeft > 0 && daysLeft <= 7 ? 'bg-amber-50 text-amber-800' : 'border border-gray-200 bg-white text-gray-700'}`}>
+                  <Clock className="h-3.5 w-3.5" /> {daysLeft === 0 ? 'Ended' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid gap-8 lg:grid-cols-12">
@@ -526,30 +712,58 @@ const CampaignDisplay = () => {
               )}
             </div>
 
-            {/* Action row */}
-            <div className="flex flex-wrap items-center gap-2">
-              <motion.button
-                onClick={handleShare}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all ${
-                  copied
-                    ? 'bg-green-100 text-green-700 border border-green-200'
-                    : 'bg-primary-600 text-white border border-primary-700 hover:bg-primary-700 hover:shadow-lg'
-                }`}
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4" />
-                    Link copied!
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="h-4 w-4" />
-                    Share this campaign
-                  </>
+            {/* Founder (organizer) row */}
+            <div className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3">
+              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-50 text-base font-bold text-primary-700">
+                {avatar ? <img src={avatar} alt={founderName} className="h-full w-full object-cover" /> : founderName.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm text-gray-500"><span className="font-semibold text-gray-900">{founderName}</span> is raising for this startup</p>
+                {founder.companyName && (
+                  <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-gray-500">
+                    <Building className="h-3.5 w-3.5 flex-shrink-0" />{founder.companyName}
+                  </p>
                 )}
-              </motion.button>
+              </div>
+              {c.location && (
+                <span className="hidden items-center gap-1 text-xs text-gray-500 sm:inline-flex"><MapPin className="h-3.5 w-3.5" />{c.location}</span>
+              )}
+            </div>
+
+            {/* Mobile funding summary (the full card sits at the bottom on small screens) */}
+            <div className="rounded-2xl border border-gray-100 bg-white p-4 lg:hidden">
+              <div className="flex items-center gap-4">
+                <ProgressRing percent={progress} size={56} stroke={5} reduce={reduce} />
+                <div className="min-w-0">
+                  <p className="text-xl font-bold text-gray-900">{fmt(raised)}</p>
+                  <p className="text-xs text-gray-500">raised of {fmt(target)} · {Number(c.investorCount) || 0} investors</p>
+                </div>
+              </div>
+              {c.fundingActivity?.last24h > 0 && (
+                <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-primary-700">
+                  <TrendingUp className="h-3.5 w-3.5" /> {c.fundingActivity.last24h} investment{c.fundingActivity.last24h === 1 ? '' : 's'} in the last 24 hours
+                </p>
+              )}
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {canInvest ? (
+                  <button onClick={() => setShowInvest(true)} className="rounded-xl bg-primary-600 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
+                    Invest now
+                  </button>
+                ) : blockedReason === 'login' ? (
+                  <Link to="/login" state={{ from: location.pathname }} className="rounded-xl border border-primary-600 py-2.5 text-center text-sm font-semibold text-primary-700">
+                    Log in to invest
+                  </Link>
+                ) : (
+                  <span className="rounded-xl bg-gray-100 py-2.5 text-center text-xs font-semibold text-gray-500">{blockedReason}</span>
+                )}
+                <button onClick={handleShare} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2.5 text-sm font-semibold text-gray-800">
+                  {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />} {copied ? 'Copied' : 'Share'}
+                </button>
+              </div>
+            </div>
+
+            {/* Private tag (renders nothing for owners, admins, signed-out users) */}
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
               <TagButton
                 campaign={c}
                 onChange={(tag) => setCampaign((prev) => (prev ? { ...prev, myTag: tag } : prev))}
@@ -570,7 +784,8 @@ const CampaignDisplay = () => {
                         active === s.key ? 'bg-gray-900 text-white' : 'border border-gray-200 bg-white text-gray-700 hover:border-gray-400'
                       }`}
                     >
-                      {s.label}
+                      {(() => { const I = SECTION_META[s.key]?.icon; return I ? <I className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px" /> : null; })()}
+                      {s.label}{s.key === 'support' && supportCount > 0 ? ` (${supportCount})` : ''}
                     </button>
                   ))}
                 </div>
@@ -578,48 +793,60 @@ const CampaignDisplay = () => {
             )}
 
             {/* Sections */}
-            {sections.length > 0 ? (
-              sections.map(renderSection)
+            {sections.some((x) => x.key !== 'support') ? (
+              sections.filter((x) => x.key !== 'support').map(renderSection)
             ) : (
               <div className="rounded-2xl border border-gray-100 bg-white p-10 text-center text-gray-500">
                 The founder hasn't added details yet.
               </div>
             )}
+
+            {c.status === 'approved' && (
+              <ShareCard
+                campaign={c}
+                title={c.title}
+                url={`${window.location.origin}/campaign/${c.id}`}
+                image={images[0]}
+                onCopy={copyLink}
+                copied={copied}
+              />
+            )}
+
+            {sections.some((x) => x.key === 'support') && renderSection({ key: 'support' })}
           </div>
 
           {/* ── RIGHT ── */}
           <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
             {/* Funding card */}
             <div ref={fundingRef} className="rounded-2xl border border-gray-100 bg-white p-6">
-              <p className="text-3xl font-bold text-gray-900">{fmt(raised)}</p>
-              <p className="mt-1 text-sm text-gray-500">raised of <span className="font-semibold text-gray-800">{fmt(target)}</span> goal</p>
-
-              <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
-                <motion.div
-                  className="h-full rounded-full bg-primary-600"
-                  initial={reduce ? false : { width: 0 }}
-                  whileInView={{ width: `${progress}%` }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.8, ease: 'easeOut' }}
-                  style={reduce ? { width: `${progress}%` } : undefined}
-                />
-              </div>
-              <p className="mt-1.5 text-xs text-gray-500">{Math.round(progress)}% funded</p>
-
-              <div className="mt-5 grid grid-cols-2 border-y border-gray-100 py-4 text-center">
-                <div>
-                  <p className="text-2xl font-bold text-gray-900">{Number(c.investorCount) || 0}</p>
-                  <p className="text-xs text-gray-500">Investors</p>
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-gray-900">{daysLeft === null ? '—' : daysLeft}</p>
-                  <p className="text-xs text-gray-500">
-                    {daysLeft === null ? 'Starts on approval' : daysLeft === 0 ? 'Ended' : 'Days left'}
-                  </p>
+<div className="flex items-center gap-4">
+                <ProgressRing percent={progress} reduce={reduce} />
+                <div className="min-w-0">
+                  <p className="text-2xl font-bold text-gray-900 sm:text-3xl">{fmt(raised)}</p>
+                  <p className="text-sm text-gray-500">raised of <span className="font-semibold text-gray-800">{fmt(target)}</span></p>
                 </div>
               </div>
 
-              <dl className="mt-4 space-y-2 text-sm">
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="flex items-center gap-2.5 rounded-xl bg-gray-50 px-3 py-2.5">
+                  <Users className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                  <div>
+                    <p className="text-lg font-bold leading-none text-gray-900">{Number(c.investorCount) || 0}</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">Investors</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 rounded-xl bg-gray-50 px-3 py-2.5">
+                  <Clock className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                  <div>
+                    <p className="text-lg font-bold leading-none text-gray-900">{daysLeft === null ? '—' : daysLeft}</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">
+                      {daysLeft === null ? 'Starts on approval' : daysLeft === 0 ? 'Ended' : 'Days left'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+                            <dl className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-gray-500">Min. investment</dt>
                   <dd className="font-semibold text-gray-900">{fmt(c.minimumInvestment)}</dd>
@@ -655,26 +882,50 @@ const CampaignDisplay = () => {
                   </div>
                 )}
               </div>
-              <p className="mt-3 text-center text-xs text-gray-400">Payments run in Paystack test mode.</p>
-            </div>
+              <button onClick={handleShare}
+                className={`mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition ${copied ? 'border-green-200 bg-green-50 text-green-700' : 'border-gray-200 text-gray-800 hover:bg-gray-50'}`}>
+                {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />} {copied ? 'Link copied' : 'Share'}
+              </button>
+              <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-gray-400">
+                <ShieldCheck className="h-3.5 w-3.5" /> Secured by Paystack (test mode)
+              </p>
 
-            {/* Founder card */}
-            <div className="rounded-2xl border border-gray-100 bg-white p-6">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-gray-400">Founder</p>
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-50 text-lg font-bold text-primary-700">
-                  {avatar ? <img src={avatar} alt={founderName} className="h-full w-full object-cover" /> : founderName.charAt(0).toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-gray-900">{founderName}</p>
-                  {founder.companyName && (
-                    <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-gray-500">
-                      <Building className="h-3.5 w-3.5 flex-shrink-0" />{founder.companyName}
+              {/* Momentum + recent investments: amounts and times only, investors are never named */}
+              {c.fundingActivity?.recent?.length > 0 && (
+                <div className="mt-5 border-t border-gray-100 pt-5">
+                  {c.fundingActivity.last24h > 0 && (
+                    <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary-700">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-50">
+                        <TrendingUp className="h-4 w-4" />
+                      </span>
+                      {c.fundingActivity.last24h} investment{c.fundingActivity.last24h === 1 ? '' : 's'} in the last 24 hours
                     </p>
                   )}
+                  <ul className="space-y-3">
+                    {c.fundingActivity.recent.slice(0, 3).map((inv, i) => {
+                      const isTop = inv.amount === c.fundingActivity.topAmount && c.fundingActivity.recent.length > 1;
+                      const isFirst = c.fundingActivity.firstAt && new Date(inv.at).getTime() === new Date(c.fundingActivity.firstAt).getTime();
+                      return (
+                        <li key={`${inv.at}-${i}`} className="flex items-center gap-3">
+                          <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full ${isTop ? 'bg-amber-50 text-amber-600' : 'bg-gray-100 text-gray-500'}`}>
+                            {isTop ? <Trophy className="h-4 w-4" /> : <Wallet className="h-4 w-4" />}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-gray-900">An investor</p>
+                            <p className="text-xs text-gray-500">
+                              <span className="font-semibold text-gray-700">{fmt(inv.amount)}</span>
+                              {' · '}
+                              {isTop ? 'Top investment' : isFirst ? 'First investment' : i === 0 ? 'Most recent' : timeAgo(inv.at)}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
-              </div>
+              )}
             </div>
+
           </aside>
         </div>
 

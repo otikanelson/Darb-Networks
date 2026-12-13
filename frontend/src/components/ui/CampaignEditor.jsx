@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { getAuth } from 'firebase/auth';
 import { AnimatePresence, motion } from 'framer-motion';
 import Confetti from 'react-confetti';
-import { buildApiUrl } from '../../config/apiUrl';
+import { buildApiUrl, buildImageUrl } from '../../config/apiUrl';
 import { useCountry } from '../../context/CountryContext';
 import { useAuth } from '../../context/AuthContext';
 import ApiService from '../../services/apiService';
@@ -136,6 +136,21 @@ const inp = (err) =>
    focus:ring-2 focus:ring-primary-500 focus:border-transparent
    ${err ? 'border-red-300 bg-red-50' : 'border-gray-200 bg-white hover:border-gray-300'}`;
 
+// Preview URL for anything the media step can hold:
+//  - a File/Blob the founder just picked  → object URL (cached, so re-renders don't leak new ones)
+//  - a saved image: a URL string, or an object from the API like { id, image_url }
+// Saved gallery images arrive as objects; passing those to createObjectURL crashed the whole step.
+const objectUrlCache = new WeakMap();
+const previewSrc = (item) => {
+  if (!item) return '';
+  if (item instanceof Blob) {
+    if (!objectUrlCache.has(item)) objectUrlCache.set(item, URL.createObjectURL(item));
+    return objectUrlCache.get(item);
+  }
+  const url = typeof item === 'string' ? item : item.image_url || item.imageUrl || item.url || '';
+  return /^(https?:|data:|blob:)/i.test(url) ? url : buildImageUrl(url);
+};
+
 // ── ImageUploadZone ───────────────────────────────────────────────────────
 const ImageUploadZone = ({ value, onChange, onRemove, multiple = false, compact = false }) => {
   const onDrop = useCallback((e) => {
@@ -144,7 +159,7 @@ const ImageUploadZone = ({ value, onChange, onRemove, multiple = false, compact 
     if (files.length) onChange(multiple ? files : files[0]);
   }, [onChange, multiple]);
 
-  const src = (item) => typeof item === 'string' ? item : URL.createObjectURL(item);
+  const src = previewSrc;
 
   return (
     <div className="space-y-3">
@@ -452,7 +467,10 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
 
   const [mainImage, setMainImage] = useState(initialData.mainImageUrl || null);
   const [mainImageFile, setMainImageFile] = useState(null);
-  const [galleryImages] = useState(initialData.galleryImages || []);
+  // Saved gallery images ({ id, image_url } from the API). Removable via DELETE /campaigns/:id/images/:imageId
+  const [galleryImages, setGalleryImages] = useState(
+    (initialData.galleryImages || []).filter((g) => g && (typeof g === 'string' || g.image_url || g.imageUrl || g.url))
+  );
   const [galleryFiles, setGalleryFiles] = useState([]);
   const [videos, setVideos] = useState(
     initialData.videoUrl ? initialData.videoUrl.split(',').map(v => v.trim()).filter(Boolean) : ['']
@@ -1012,7 +1030,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
             <Label sub="Shown on every campaign card. High-quality, relevant to your product.">Cover Image</Label>
             <ImageUploadZone
               value={mainImageFile || mainImage}
-              onChange={f => { setMainImageFile(f); setMainImage(URL.createObjectURL(f)); }}
+              onChange={f => { if (f) { setMainImageFile(f); setMainImage(previewSrc(f)); } }}
               onRemove={() => { setMainImageFile(null); setMainImage(null); }}
             />
           </div>
@@ -1023,14 +1041,29 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
               compact
               value={[...galleryImages, ...galleryFiles]}
               onChange={files => {
-                setGalleryFiles(p => {
-                  const newFiles = [...p, ...files].slice(0, 8);
-                  return newFiles;
-                });
+                // 8 images total, counting the ones already saved
+                const room = Math.max(0, 8 - galleryImages.length);
+                setGalleryFiles(p => [...p, ...files].slice(0, room));
+                if (galleryImages.length + galleryFiles.length + files.length > 8) toast('Gallery holds up to 8 images');
               }}
-              onRemove={i => {
-                if (i < galleryImages.length) return;
-                setGalleryFiles(p => p.filter((_, idx) => idx !== i - galleryImages.length));
+              onRemove={async i => {
+                if (i >= galleryImages.length) {
+                  setGalleryFiles(p => p.filter((_, idx) => idx !== i - galleryImages.length));
+                  return;
+                }
+                // A saved image: delete it on the server, then drop it from the list
+                const img = galleryImages[i];
+                const cId = liveCampaignIdRef.current;
+                if (!img?.id || !cId) {
+                  setGalleryImages(p => p.filter((_, idx) => idx !== i));
+                  return;
+                }
+                try {
+                  await ApiService.delete(buildApiUrl(`/campaigns/${cId}/images/${img.id}`));
+                  setGalleryImages(p => p.filter((_, idx) => idx !== i));
+                } catch (err) {
+                  toast.error(err.response?.data?.message || 'Could not remove that image');
+                }
               }}
             />
           </div>

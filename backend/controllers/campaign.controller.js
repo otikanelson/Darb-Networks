@@ -382,6 +382,32 @@ const getCampaignById = async (req, res) => {
       logger.warn('Investor count failed:', e.message);
     }
 
+    // Funding activity for the campaign page. Investors are NEVER named here:
+    // amounts and times only, so backing a startup stays private.
+    let fundingActivity = { recent: [], last24h: 0, topAmount: 0, firstAt: null };
+    try {
+      const recent = await db.sequelize.query(
+        `SELECT amount, investment_date FROM investments
+         WHERE campaign_id = ? AND payment_status = 'completed'
+         ORDER BY investment_date DESC LIMIT 5`,
+        { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
+      );
+      const [agg] = await db.sequelize.query(
+        `SELECT MAX(amount) AS top_amount, MIN(investment_date) AS first_at,
+                SUM(investment_date >= DATE_SUB(NOW(), INTERVAL 1 DAY)) AS last_24h
+         FROM investments WHERE campaign_id = ? AND payment_status = 'completed'`,
+        { replacements: [id], type: db.sequelize.QueryTypes.SELECT }
+      );
+      fundingActivity = {
+        recent: recent.map((r) => ({ amount: Number(r.amount) || 0, at: r.investment_date })),
+        last24h: Number(agg?.last_24h) || 0,
+        topAmount: Number(agg?.top_amount) || 0,
+        firstAt: agg?.first_at || null,
+      };
+    } catch (e) {
+      logger.warn('Funding activity failed:', e.message);
+    }
+
     const formatted = formatCampaignCard(campaign);
 
     // Add isOwner flag and readiness object
@@ -395,6 +421,7 @@ const getCampaignById = async (req, res) => {
         isOwner,
         readiness,
         investorCount,
+        fundingActivity,
         problemStatement: campaign.problem_statement,
         solution: campaign.solution,
         businessPlan: campaign.business_plan,
