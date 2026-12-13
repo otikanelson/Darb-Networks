@@ -71,7 +71,10 @@ const CampaignPanel = ({ campaignId, onChanged }) => {
     try {
       await ApiService.post(buildApiUrl(`/campaigns/${campaignId}/withdraw`), {});
       toast.success('Moved back to draft');
-      onChanged();
+      // Refresh this panel too: the parent only reloads the campaign list, and this panel keeps
+      // its own copy of the campaign, so it kept showing "Submitted" and the Withdraw button.
+      await loadCampaign();
+      onChanged?.();
     } catch (err) {
       throw new Error(err.response?.data?.message || 'Failed to withdraw');
     }

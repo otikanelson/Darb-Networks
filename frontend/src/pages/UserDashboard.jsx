@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
@@ -344,9 +344,10 @@ const UserDashboard = () => {
   const isFounder = user?.userType?.toLowerCase() === 'founder';
   const isInvestor = user?.userType?.toLowerCase() === 'investor';
 
+  // Admins have their own panel. (This used to navigate to /dashboard, the page we're already
+  // on, so admins got a blank screen.)
   if (!isFounder && !isInvestor) {
-    navigate('/dashboard');
-    return null;
+    return <Navigate to={user?.userType?.toLowerCase() === 'admin' ? '/admin' : '/'} replace />;
   }
 
   return isFounder ? <FounderView user={user} /> : <InvestorView user={user} />;
