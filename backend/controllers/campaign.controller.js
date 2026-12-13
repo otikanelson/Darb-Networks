@@ -106,6 +106,43 @@ const upload = multer({
   },
 });
 
+// Documents get their own uploader. They used to go through `upload` above, whose filter only
+// allows images, so every PDF/Word upload threw "Only image files are allowed!" and became a 500.
+// Vercel rejects request bodies over ~4.5 MB before our code runs, so cap documents at 4 MB here
+// and in the editor, so founders get a clear message instead of a failed request.
+const DOCUMENT_MAX_BYTES = 4 * 1024 * 1024;
+const DOCUMENT_MIME_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain',
+  'text/csv',
+];
+const documentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: DOCUMENT_MAX_BYTES },
+  fileFilter: (req, file, cb) => {
+    if (DOCUMENT_MIME_TYPES.includes(file.mimetype)) return cb(null, true);
+    const err = new Error('Unsupported file type. Upload a PDF, Word, Excel, PowerPoint, TXT or CSV file.');
+    err.status = 400;
+    return cb(err, false);
+  },
+});
+
+// Runs multer and turns its errors into a 400 with a readable message (instead of a 500)
+const acceptDocument = (req, res, next) =>
+  documentUpload.single('documentFile')(req, res, (err) => {
+    if (!err) return next();
+    const message = err.code === 'LIMIT_FILE_SIZE'
+      ? 'File is too large. Documents can be up to 4 MB.'
+      : err.message || 'Could not read the uploaded file.';
+    return res.status(400).send({ success: false, message });
+  });
+
 // ================= PUBLIC RETRIEVAL & DISCOVERY =================
 
 const getFeaturedCampaigns = async (req, res) => {
@@ -793,7 +830,7 @@ const uploadCampaignImage = [
 
 // Upload campaign document
 const uploadCampaignDocument = [
-  upload.single('documentFile'),
+  acceptDocument,
   async (req, res) => {
     try {
       const { campaignId } = req.params;
@@ -827,8 +864,11 @@ const uploadCampaignDocument = [
         const stream = cloudinary.uploader.upload_stream(
           {
             folder: 'darb/campaigns/documents',
-            resource_type: 'auto',
+            // 'raw', not 'auto': as 'auto' a PDF becomes an image asset, and Cloudinary blocks
+            // PDF delivery by default, so the link would 401 for investors.
+            resource_type: 'raw',
             use_filename: true,
+            unique_filename: true, // raw public_ids keep the extension (pitch_x1y2.pdf)
           },
           (error, result) => { if (error) reject(error); else resolve(result); }
         );
@@ -880,7 +920,7 @@ const uploadCampaignDocument = [
       });
     } catch (error) {
       console.error('Error uploading document:', error);
-      res.status(500).send({ success: false, message: 'Error uploading document' });
+      res.status(500).send({ success: false, message: error?.message ? `Upload failed: ${error.message}` : 'Error uploading document' });
     }
   }
 ];

@@ -215,6 +215,9 @@ const VideoList = ({ videos, onChange }) => {
   );
 };
 
+// Vercel rejects request bodies over ~4.5 MB, so the backend caps documents at 4 MB. Check here first.
+const DOC_MAX_BYTES = 4 * 1024 * 1024;
+
 // ── DocumentUploadZone ────────────────────────────────────────────────────
 const DocumentUploadZone = ({ documents, onChange }) => {
   const [inputType, setInputType] = useState('url'); // 'url' or 'file'
@@ -225,6 +228,10 @@ const DocumentUploadZone = ({ documents, onChange }) => {
   const addDocument = () => {
     if (inputType === 'url') {
       if (!urlInput.trim() || !nameInput.trim()) return;
+      if (!/^https:\/\//i.test(urlInput.trim())) {
+        toast.error('Links must start with https://');
+        return;
+      }
       onChange([...documents, { type: 'link', name: nameInput, url: urlInput, uploadedAt: new Date().toISOString() }]);
       setUrlInput('');
       setNameInput('');
@@ -233,10 +240,17 @@ const DocumentUploadZone = ({ documents, onChange }) => {
 
   const handleFileSelect = (e) => {
     const file = e.target.files?.[0];
-    if (!file || !nameInput.trim()) return;
-    
+    e.target.value = ''; // allow picking the same file again after an error
+    if (!file) return;
+    if (file.size > DOC_MAX_BYTES) {
+      toast.error(`"${file.name}" is ${(file.size / 1048576).toFixed(1)} MB. Documents can be up to 4 MB. Try compressing it or add it as a link.`);
+      return;
+    }
+    // No name typed? Use the file name without its extension instead of silently doing nothing
+    const name = nameInput.trim() || file.name.replace(/\.[^.]+$/, '').slice(0, 100);
+
     // Store file object with metadata
-    onChange([...documents, { type: 'file', name: nameInput, file, size: file.size, uploadedAt: new Date().toISOString() }]);
+    onChange([...documents, { type: 'file', name, file, size: file.size, uploadedAt: new Date().toISOString() }]);
     setNameInput('');
     e.target.value = ''; // Reset input
   };
@@ -380,7 +394,7 @@ const DocumentUploadZone = ({ documents, onChange }) => {
             >
               <Download className="h-8 w-8 text-blue-500 mx-auto mb-2" />
               <p className="text-sm font-medium text-gray-700">Click to select a file</p>
-              <p className="text-xs text-gray-500 mt-1">PDF, Word, Excel, PowerPoint, TXT, CSV</p>
+              <p className="text-xs text-gray-500 mt-1">PDF, Word, Excel, PowerPoint, TXT, CSV · max 4 MB</p>
             </button>
           </div>
         )}
