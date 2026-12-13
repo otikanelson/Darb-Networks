@@ -1,92 +1,85 @@
-import { lazy, Suspense, useState } from 'react';
+import React, { Component, Suspense, lazy, useEffect, useState } from 'react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
-const DotLottie = lazy(() =>
-  import('lottie-react')
-    .then((m) => ({
-      default: m.DotLottieReactor || m.default,
-    }))
-    .catch(() => null)
-);
+// lottie-react's default export is the <Lottie> component. It needs the animation JSON as
+// `animationData`; it does NOT accept a `src` path. The old version passed `src`, which threw
+// during render and took the whole page down (e.g. after submitting a campaign).
+const Lottie = lazy(() => import('lottie-react'));
+
+// Cache fetched animations so revisiting a page doesn't refetch the JSON
+const cache = new Map();
+
+/** Keeps a broken animation from crashing the page it sits on */
+class AnimationBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    console.warn('Animation failed to render:', error?.message);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 /**
- * LottiePlayer Component
- * Renders Lottie animations with accessibility and performance considerations
- *
- * @component
- * @param {Object} props - Component props
- * @param {string} props.src - Path or URL to the Lottie JSON file
- * @param {boolean} [props.loop=true] - Whether the animation should loop
- * @param {boolean} [props.autoplay=true] - Whether the animation should autoplay
- * @param {number} [props.speed=1] - Playback speed multiplier
- * @param {string} [props.className] - CSS classes to apply to the container
- * @returns {React.ReactElement} The rendered Lottie player component
+ * LottiePlayer
+ * @param {string} src            Path/URL to a Lottie JSON file (e.g. /animations/success-check.json)
+ * @param {object} [animationData] Already-loaded JSON (skips the fetch)
+ * @param {boolean} [loop=true]
+ * @param {boolean} [autoplay=true] (autoPlay is accepted too)
+ * @param {string} [className]
+ * Renders an empty box (never an error) if the file is missing, invalid, or motion is reduced.
  */
-export const LottiePlayer = ({
-  src,
-  loop = true,
-  autoplay = true,
-  speed = 1,
-  className,
-}) => {
-  const [error, setError] = useState(false);
+export const LottiePlayer = ({ src, animationData, loop = true, autoplay, autoPlay, className }) => {
   const prefersReducedMotion = useReducedMotion();
+  const [data, setData] = useState(animationData || (src && cache.get(src)) || null);
+  const [failed, setFailed] = useState(false);
 
-  // Show static placeholder if user prefers reduced motion
-  if (prefersReducedMotion) {
-    return (
-      <div
-        className={className}
-        style={{
-          background: '#f0f0f0',
-          display: 'inline-block',
-        }}
-        aria-label="Animation disabled: prefers reduced motion"
-      />
-    );
-  }
+  useEffect(() => {
+    if (animationData || !src || cache.has(src)) return undefined;
+    let alive = true;
+    fetch(src)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((json) => {
+        cache.set(src, json);
+        if (alive) setData(json);
+      })
+      .catch((err) => {
+        console.warn(`Could not load animation ${src}:`, err.message);
+        if (alive) setFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [src, animationData]);
 
-  // Show error state if animation failed to load
-  if (error) {
-    return (
-      <div
-        className={className}
-        style={{
-          background: '#ffe0e0',
-          display: 'inline-block',
-          border: '1px solid #ffcccc',
-        }}
-        aria-label="Animation failed to load"
-      />
-    );
-  }
+  const placeholder = <div className={className} aria-hidden="true" />;
+
+  if (prefersReducedMotion || failed || !data) return placeholder;
 
   return (
-    <Suspense
-      fallback={
-        <div
-          className={className}
-          style={{
-            background: '#f0f0f0',
-            display: 'inline-block',
-          }}
-          aria-label="Loading animation"
-        />
-      }
-    >
-      <div
-        onError={() => setError(true)}
-        style={{ display: 'inline-block' }}
-      >
-        <DotLottie
-          src={src}
+    <AnimationBoundary fallback={placeholder}>
+      <Suspense fallback={placeholder}>
+        <Lottie
+          animationData={data}
           loop={loop}
-          autoplay={autoplay}
-          speed={speed}
+          autoplay={autoplay ?? autoPlay ?? true}
           className={className}
+          aria-hidden="true"
         />
-      </div>
-    </Suspense>
+      </Suspense>
+    </AnimationBoundary>
   );
 };
 
