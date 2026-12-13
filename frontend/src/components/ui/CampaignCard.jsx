@@ -57,7 +57,7 @@ const CampaignCard = ({
     if (navigator.share) {
       navigator.share({
         title: campaign.title,
-        text: campaign.description,
+        text: plainDescription,
         url: campaignUrl
       });
     } else {
@@ -82,6 +82,18 @@ const CampaignCard = ({
     const target = Number(campaign.target_amount || 1);
     return Math.min(Math.round((current / target) * 100), 100);
   };
+
+  // The list API sends camelCase (fullName / founder.fullName, minimumInvestment) and the
+  // description as HTML. The card used to read only snake_case and print the HTML raw,
+  // so it showed "Anonymous", a ₦0 minimum and literal <p> tags.
+  const founderDisplayName =
+    campaign.founder_name || campaign.founderName || campaign.founder?.fullName || campaign.fullName || 'Anonymous';
+  const minInvestment = Number(campaign.minimum_investment ?? campaign.minimumInvestment ?? 0);
+  const plainDescription = String(campaign.description || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   // Days left comes from the backend (approved_at + duration_days). The old placeholder always said 30.
   const getDaysLeft = () => {
@@ -239,24 +251,24 @@ const CampaignCard = ({
           <div className="flex items-center mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-100 space-x-2">
             <div className="h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-600 font-medium text-xs overflow-hidden flex-shrink-0">
               {(() => {
-                const avatarUrl = campaign.founder_avatar || campaign.founderAvatar;
-                if (!avatarUrl) return (campaign.founder_name || campaign.founderName || 'A').charAt(0).toUpperCase();
+                const avatarUrl = campaign.founder_avatar || campaign.founderAvatar || campaign.founder?.profileImageUrl;
+                if (!avatarUrl) return founderDisplayName.charAt(0).toUpperCase();
                 const src = avatarUrl.startsWith('http') ? avatarUrl : buildImageUrl(avatarUrl.startsWith('/') ? avatarUrl : `/uploads/profiles/${avatarUrl}`);
                 return (
                   <img
                     src={src}
-                    alt={campaign.founder_name || campaign.founderName || 'Founder'}
+                    alt={founderDisplayName}
                     className="h-full w-full object-cover rounded-full"
                     onError={(e) => {
                       e.target.style.display = 'none';
-                      e.target.parentNode.insertAdjacentText('beforeend', (campaign.founder_name || campaign.founderName || 'A').charAt(0).toUpperCase());
+                      e.target.parentNode.insertAdjacentText('beforeend', founderDisplayName.charAt(0).toUpperCase());
                     }}
                   />
                 );
               })()}
             </div>
             <span className="text-xs text-gray-500 truncate">
-              {campaign.founder_name || campaign.founderName || 'Anonymous'}
+              {founderDisplayName}
             </span>
           </div>
         </div>
@@ -325,7 +337,7 @@ const CampaignCard = ({
         
         {/* Description */}
         <p className="text-gray-600 text-sm mb-3 sm:mb-4 line-clamp-2">
-          {campaign.description}
+          {plainDescription}
         </p>
 
         {/* Progress Section */}
@@ -380,7 +392,7 @@ const CampaignCard = ({
           <div className="flex justify-between items-center mt-1">
             <span className="text-xs font-medium text-gray-600">Min Investment</span>
             <span className="text-xs text-gray-700">
-              {formatCurrency(campaign.minimum_investment)}
+              {formatCurrency(minInvestment)}
             </span>
           </div>
         </div>
@@ -394,7 +406,7 @@ const CampaignCard = ({
                   src={
                     // Handle different possible avatar field names and URL formats
                     (() => {
-                      const avatarUrl = campaign.founder_avatar || campaign.founderAvatar;
+                      const avatarUrl = campaign.founder_avatar || campaign.founderAvatar || campaign.founder?.profileImageUrl;
                       if (!avatarUrl) return null;
                       
                       // If it's already a full URL, use it as is
@@ -411,7 +423,7 @@ const CampaignCard = ({
                       return buildImageUrl(`/uploads/profiles/${avatarUrl}`);
                     })()
                   }
-                  alt={campaign.founder_name || campaign.founderName || 'Founder'}
+                  alt={founderDisplayName}
                   className="h-full w-full object-cover rounded-full"
                   onError={(e) => {
                     // If image fails to load, hide it and show initials
@@ -427,12 +439,12 @@ const CampaignCard = ({
                   campaign.founder_avatar || campaign.founderAvatar ? 'hidden' : 'flex'
                 } items-center justify-center h-full w-full`}
               >
-                {(campaign.founder_name || campaign.founderName || 'Anonymous').charAt(0).toUpperCase()}
+                {founderDisplayName.charAt(0).toUpperCase()}
               </span>
             </div>
             <div className="ml-2 min-w-0">
               <div className="text-xs sm:text-sm font-medium text-gray-900 truncate">
-                {campaign.founder_name || campaign.founderName || 'Anonymous'}
+                {founderDisplayName}
               </div>
               {(campaign.founder_company || campaign.founderCompany) && (
                 <div className="text-xs text-gray-500 truncate">

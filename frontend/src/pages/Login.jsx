@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import DarbLoader from '../components/DarbLoader';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { auth } from '../config/firebaseConfig';
 import { Eye, EyeOff, Mail, Lock, ArrowRight, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -29,7 +30,7 @@ const Login = () => {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, user } = useAuth();
 
   useEffect(() => {
     if (location.state?.from) {
@@ -38,14 +39,20 @@ const Login = () => {
   }, [location]);
 
   const goAfterLogin = () => {
-    const redirectPath = localStorage.getItem('redirectPath');
-    if (redirectPath) {
-      localStorage.removeItem('redirectPath');
-      navigate(redirectPath);
-    } else {
-      navigate('/dashboard');
-    }
+    const saved = localStorage.getItem('redirectPath');
+    localStorage.removeItem('redirectPath');
+    // Never "return" to an auth page: that looked like being bounced back to login
+    const safe = saved && !/^\/(login|register|forgot-password|reset-password)/.test(saved) ? saved : '/dashboard';
+    navigate(safe, { replace: true });
   };
+
+  // Leave this page as soon as the app actually has the signed-in user, however it got there.
+  // Previously we navigated right after sign-in, before the profile had loaded (always for Google),
+  // so the next page saw "no user" for a moment and sent people back here.
+  useEffect(() => {
+    if (user) goAfterLogin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -53,9 +60,16 @@ const Login = () => {
     setIsLoading(true);
     try {
       await login({ email, password });
-      goAfterLogin();
+      // Navigation happens in the effect above once `user` is set
     } catch (err) {
       console.error('Login error:', err);
+      if (auth.currentUser) {
+        // The password was right (Firebase signed in) but loading the profile failed, usually a
+        // backend cold start. Don't call it a wrong password: the session check will finish and
+        // the effect above moves on. Keep the spinner going meanwhile.
+        toast('Signed in. Loading your account…');
+        return;
+      }
       setError('Invalid email or password. Please try again.');
       toast.error('Invalid email or password. Please try again.');
       setIsLoading(false);
@@ -66,7 +80,7 @@ const Login = () => {
     setIsLoading(true);
     try {
       await FirebaseAuthService.signInWithGoogle();
-      goAfterLogin();
+      // Don't navigate yet: wait for the session check to load the profile (effect above)
     } catch (err) {
       console.error('Google login error:', err);
       if (err.message === 'profile_not_found') {
