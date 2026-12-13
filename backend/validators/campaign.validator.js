@@ -153,8 +153,15 @@ const validateCampaign = (data, isDraft = true) => {
       }
     }
 
+    // Campaign length. Product rule: the clock starts when the campaign is APPROVED
+    // (deadline = approved_at + duration_days), so the editor sends a length in days, not a date.
+    // A fixed end date is still accepted for older clients.
     if (!data.endDate) {
-      errors.endDate = 'End date is required';
+      const days = parseInt(data.durationDays, 10);
+      const { minDaysFromNow: minDays, maxDaysFromNow: maxDays } = VALIDATION_RULES.endDate;
+      if (!days || days < minDays || days > maxDays) {
+        errors.durationDays = `Campaign length must be between ${minDays} and ${maxDays} days`;
+      }
     } else {
       const endDate = new Date(data.endDate);
       const today = new Date();

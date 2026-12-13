@@ -439,6 +439,15 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const auth = getAuth();
   
   const [step, setStep] = useState(0);
+  // Furthest step reached. Editing an existing campaign unlocks every step, so a filled-out
+  // draft can jump straight to Funding/Submit instead of clicking Continue nine times.
+  const [furthest, setFurthest] = useState(mode === 'edit' ? STEPS.length - 1 : 0);
+  const jumpTo = (i) => {
+    if (i > furthest || i === step) return;
+    setErrors({}); setGlobalError('');
+    setStep(i);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [errors, setErrors] = useState({});
   const [globalError, setGlobalError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -471,6 +480,8 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     minimumInvestment: initialData.minimumInvestment ? String(initialData.minimumInvestment) : '',
     maximumInvestment: initialData.maximumInvestment ? String(initialData.maximumInvestment) : '',
     endDate: initialData.endDate ? initialData.endDate.split('T')[0] : '',
+    // Campaign length in days. The clock starts on approval (deadline = approved_at + duration_days).
+    durationDays: String(initialData.durationDays || initialData.duration_days || 60),
   });
 
   const [mainImage, setMainImage] = useState(initialData.mainImageUrl || null);
@@ -517,7 +528,8 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     minimumInvestment: parseFloat(String(form.minimumInvestment).replace(/,/g, '')) || 0,
     maximumInvestment: form.maximumInvestment ? parseFloat(String(form.maximumInvestment).replace(/,/g, '')) : null,
     videoUrl: videos.filter(Boolean).join(','),
-    endDate: form.endDate || null,
+    endDate: null, // replaced by durationDays; clear any old fixed date
+    durationDays: parseInt(form.durationDays, 10) || 60,
     milestones: milestones.filter(m => m.title.trim()),
     // Keep size/filename: the upload endpoint stores them, and leaving them out here made every
     // later auto-save overwrite them (documents came back as "0 B").
@@ -685,6 +697,8 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     }
     if (idx === 1 && !stripHtml(form.problemStatement)) e.problemStatement = 'Required';
     if (idx === 2 && !stripHtml(form.solution)) e.solution = 'Required';
+    // Media: the server requires a cover image to submit
+    if (idx === 6 && !mainImageFile && !mainImage) e.mainImage = 'Add a cover image before submitting';
     if (idx === 8) {
       const t = parseFloat(String(form.targetAmount).replace(/,/g, ''));
       if (!form.targetAmount || isNaN(t)) e.targetAmount = 'Required';
@@ -698,7 +712,11 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     const e = validate(step);
     if (Object.keys(e).length) { setErrors(e); setGlobalError('Fix the highlighted fields to continue.'); return; }
     setErrors({}); setGlobalError('');
-    setStep(s => Math.min(s + 1, STEPS.length - 1));
+    setStep(s => {
+      const next = Math.min(s + 1, STEPS.length - 1);
+      setFurthest(f => Math.max(f, next));
+      return next;
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const goBack = () => { setStep(s => Math.max(s - 1, 0)); window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -842,7 +860,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const save = async (isDraft) => {
     if (!isDraft) {
       const all = {};
-      [0, 1, 2, 8].forEach(i => Object.assign(all, validate(i)));
+      [0, 1, 2, 6, 8].forEach(i => Object.assign(all, validate(i)));
       if (Object.keys(all).length) {
         setErrors(all);
         setGlobalError('Some required fields are missing. Please review all steps before submitting.');
@@ -1167,13 +1185,20 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
               </div>
             </div>
             <div>
-              <Label sub="When does this campaign close?">Campaign Deadline</Label>
+              <Label required sub="The clock starts when Darb approves your campaign.">Campaign Length</Label>
               <div className="relative">
                 <Calendar className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-300" />
-                <input type="date" value={form.endDate} onChange={e => set('endDate', e.target.value)}
-                  min={new Date().toISOString().split('T')[0]}
-                  className={inp(false) + ' pl-10'} />
+                <select value={form.durationDays} onChange={e => set('durationDays', e.target.value)}
+                  className={inp(errors.durationDays) + ' pl-10'}>
+                  {[30, 45, 60, 90, 120, 180].map(d => <option key={d} value={String(d)}>{d} days</option>)}
+                </select>
               </div>
+              <p className="mt-1.5 text-xs text-gray-400">
+                If approved today, it would close on{' '}
+                {new Date(Date.now() + (parseInt(form.durationDays, 10) || 60) * 864e5)
+                  .toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}.
+              </p>
+              <Err msg={errors.durationDays} />
             </div>
           </div>
 
@@ -1304,16 +1329,21 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
 
               <nav className="space-y-0.5 flex-1">
                 {STEPS.map((st, i) => {
-                  const done = i < step;
                   const active = i === step;
+                  const reachable = i <= furthest;
+                  // A tick means the step's required fields are actually filled, not just visited
+                  const complete = reachable && !active && Object.keys(validate(i)).length === 0;
+                  const needsWork = reachable && !active && !complete;
                   return (
                     <button key={st.id} type="button"
-                      onClick={() => { if (i < step) { setStep(i); window.scrollTo({ top: 0 }); } }}
+                      onClick={() => jumpTo(i)}
+                      disabled={!reachable}
+                      title={needsWork ? 'Some required fields here are empty' : undefined}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all
-                        ${active ? 'bg-primary-50 text-primary-800' : done ? 'text-gray-600 hover:bg-gray-50 cursor-pointer' : 'text-gray-300 cursor-default'}`}>
+                        ${active ? 'bg-primary-50 text-primary-800' : reachable ? 'text-gray-600 hover:bg-gray-50 cursor-pointer' : 'text-gray-300 cursor-default'}`}>
                       <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold transition-all
-                        ${done ? 'bg-primary-500 text-white' : active ? 'bg-primary-700 text-white' : 'bg-gray-100 text-gray-300'}`}>
-                        {done ? <Check className="h-3 w-3" /> : i + 1}
+                        ${complete ? 'bg-primary-500 text-white' : active ? 'bg-primary-700 text-white' : needsWork ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-300'}`}>
+                        {complete ? <Check className="h-3 w-3" /> : needsWork ? '!' : i + 1}
                       </div>
                       <span className={`text-sm font-medium ${active ? 'text-primary-800' : ''}`}>{st.label}</span>
                     </button>
@@ -1398,9 +1428,24 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
                     transition={{ duration: 0.3, ease: 'easeOut' }}
                     className="mb-8"
                   >
-                    <p className="text-xs font-semibold text-primary-600 uppercase tracking-widest mb-2">
+                    <p className={`text-xs font-semibold text-primary-600 uppercase tracking-widest mb-2 ${furthest > 0 ? 'hidden lg:block' : ''}`}>
                       Step {step + 1} of {STEPS.length} · {s.label}
                     </p>
+                    {furthest > 0 && (
+                      // Mobile has no sidebar: let people jump between reached steps from here
+                      <select
+                        value={step}
+                        onChange={e => jumpTo(Number(e.target.value))}
+                        aria-label="Jump to step"
+                        className="lg:hidden mb-2 -ml-1 bg-transparent border-0 p-1 pr-7 text-xs font-semibold text-primary-600 uppercase tracking-widest focus:ring-1 focus:ring-primary-500 rounded"
+                      >
+                        {STEPS.map((st, i) => (
+                          <option key={st.id} value={i} disabled={i > furthest}>
+                            Step {i + 1} of {STEPS.length} · {st.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">{s.title}</h1>
                     <p className="text-gray-500 mt-2 text-sm leading-relaxed max-w-lg">{s.description}</p>
                   </motion.div>
