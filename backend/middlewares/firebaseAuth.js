@@ -24,9 +24,25 @@ const verifyFirebaseToken = async (req, res, next) => {
       });
     }
 
-    // Try Firebase token first
+    // 1) Verify the token. Only a failure HERE means the session is invalid (401).
+    let decodedToken;
     try {
-      const decodedToken = await verifyIdToken(token);
+      decodedToken = await verifyIdToken(token);
+    } catch (firebaseError) {
+      if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
+        console.error(' Auth library failed:', firebaseError.message);
+        return res.status(503).json({ success: false, message: "Authentication service unavailable" });
+      }
+      return res.status(401).send({
+        message: "Unauthorized! Invalid or expired token.",
+        error: firebaseError.message
+      });
+    }
+
+    // 2) Database work. Failures here (e.g. TiDB waking up on a cold start) used to be reported
+    // as 401 "invalid token", and the frontend signs people out on 401, so a database hiccup
+    // logged users out right after a successful login. They now return 503: try again, stay signed in.
+    try {
       const firebaseUid = decodedToken.uid;
 
       // Look up user in MySQL by firebase_uid
@@ -71,27 +87,18 @@ const verifyFirebaseToken = async (req, res, next) => {
       }
 
       return next();
-    } catch (firebaseError) {
-      // Check if this is an auth library failure
-      if (firebaseError.message && firebaseError.message.includes('Authentication service unavailable')) {
-        console.error(' Auth library failed:', firebaseError.message);
-        return res.status(503).json({
-          success: false,
-          message: "Authentication service unavailable"
-        });
-      }
-
-      // Firebase verification failed
-      return res.status(401).send({
-        message: "Unauthorized! Invalid or expired token.",
-        error: firebaseError.message
+    } catch (dbError) {
+      console.error("Auth lookup failed (database):", dbError.message);
+      return res.status(503).send({
+        success: false,
+        message: "Service temporarily unavailable. Please try again.",
       });
     }
   } catch (error) {
     console.error("Token verification error:", error.message);
-    return res.status(401).send({
-      message: "Unauthorized! Invalid or expired token.",
-      error: error.message
+    return res.status(503).send({
+      success: false,
+      message: "Service temporarily unavailable. Please try again.",
     });
   }
 };

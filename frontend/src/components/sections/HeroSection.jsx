@@ -5,7 +5,7 @@ import { CustomNav } from '../../hooks/CustomNavigation';
 import { useAuth } from '../../context/AuthContext';
 import CountrySelector from '../ui/CountrySelector';
 import WavingFlag from '../ui/WavingFlag';
-import CampaignImage from '../ui/CampaignImage';
+import { buildImageUrl } from '../../config/apiUrl';
 import CampaignService from '../../services/CampaignService';
 
 const fadeUp = (delay = 0) => ({
@@ -36,75 +36,6 @@ const AnimatedHeadline = ({ text, hasGradient = false }) => {
         </motion.span>
       ))}
     </span>
-  );
-};
-
-// Featured campaign card component (right column only when campaigns exist)
-const FeaturedCampaignCard = ({ campaign, onClick }) => {
-  const pct = Math.min(
-    Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
-    100
-  );
-
-  const fmt = (n) =>
-    new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n || 0);
-
-  return (
-    <motion.div
-      onClick={onClick}
-      whileHover={{ scale: 1.02 }}
-      transition={{ duration: 0.3 }}
-      className="relative h-full min-h-[400px] rounded-2xl overflow-hidden cursor-pointer group border border-gray-700/50"
-    >
-      <div className="absolute inset-0">
-        <CampaignImage
-          campaign={campaign}
-          className="w-full h-full"
-          imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          variant="hero"
-          alt={campaign.title}
-        />
-      </div>
-
-      {/* Gradient overlay */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/30" />
-
-      {/* Badge */}
-      <div className="absolute top-4 left-4 text-xs font-bold px-3 py-1 rounded-full bg-primary-600/90 text-white">
-        FEATURED
-      </div>
-
-      {/* Content */}
-      <div className="absolute bottom-0 left-0 right-0 p-6">
-        <span className="text-xs font-semibold text-primary-300 uppercase tracking-widest">{campaign.category}</span>
-        <h3 className="text-xl font-bold text-white mt-2 mb-1 leading-snug line-clamp-2">
-          {campaign.title}
-        </h3>
-        <p className="text-gray-200 text-sm line-clamp-1 mb-4">{campaign.founder_name || 'Anonymous'}</p>
-
-        {/* Progress */}
-        <div className="mb-4">
-          <div className="flex justify-between text-xs text-gray-300 mb-1">
-            <span>{fmt(campaign.current_amount)} raised</span>
-            <span className="text-primary-300 font-semibold">{pct}%</span>
-          </div>
-          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-
-        <button
-          onClick={onClick}
-          className="inline-flex items-center gap-2 text-primary-300 text-sm font-semibold hover:text-primary-200 transition-colors"
-        >
-          <span>View campaign</span>
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-    </motion.div>
   );
 };
 
@@ -144,21 +75,27 @@ const HeroSection = () => {
     return () => clearInterval(interval);
   }, [campaigns.length]);
 
+  const hasCampaigns = campaigns.length > 0;
+  const currentCampaign = campaigns[currentIndex];
+
+  // "View Campaign" opens the campaign currently on screen. Without campaigns the button is
+  // "Start Your Campaign": founders go to the editor, everyone else to sign-up.
   const handleCampaignClick = () => {
-    if (user?.userType?.toLowerCase() === 'founder') {
-      navigate('/pages/CreateCampaign');
+    if (hasCampaigns && currentCampaign?.id) {
+      navigate(`/campaign/${currentCampaign.id}`);
+    } else if (user?.userType?.toLowerCase() === 'founder') {
+      navigate('/create-campaign');
     } else {
       navigate('/register');
     }
   };
 
-  const hasCampaigns = campaigns.length > 0;
-  const currentCampaign = campaigns[currentIndex];
-  const backgroundImage = currentCampaign?.main_image_url || DEFAULT_IMAGE;
+  const rawImage = currentCampaign?.mainImageUrl || currentCampaign?.main_image_url;
+  const backgroundImage = rawImage ? (/^(https?:|data:)/i.test(rawImage) ? rawImage : buildImageUrl(rawImage)) : DEFAULT_IMAGE;
 
   // Determine content: use campaign data if available, else use defaults
   const displayTitle = hasCampaigns ? currentCampaign?.title : 'Fund your startup';
-  const displaySubtitle = hasCampaigns ? currentCampaign?.description : 'Launch a campaign, find backers who share your vision, and track every milestone.';
+  const displaySubtitle = hasCampaigns ? null : 'Launch a campaign, find backers who share your vision, and track every milestone.';
   const displayCategory = hasCampaigns ? currentCampaign?.category : null;
   const displayFounder = hasCampaigns ? currentCampaign?.founder_name : null;
 
@@ -179,11 +116,13 @@ const HeroSection = () => {
             <img
               src={backgroundImage}
               alt=""
-              className="w-full h-full object-cover opacity-40"
+              className="w-full h-full object-cover opacity-70"
             />
           </motion.div>
         </AnimatePresence>
-        <div className="absolute inset-0 bg-gradient-to-br from-gray-950 via-gray-900 to-primary-950/60" />
+        {/* Dark on the left for the text, letting the photo show through on the right */}
+        <div className="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/80 to-gray-950/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-gray-950/80 via-transparent to-transparent" />
       </div>
 
       {/* Waving Flag - Faded Background, No Pole - Hidden on mobile */}
@@ -204,13 +143,12 @@ const HeroSection = () => {
 
       {/* Main content */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+        <div className="max-w-3xl">
           {/* Left: Text Content - Full width on mobile, spreads on desktop if no campaigns */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.8 }}
-            className={!hasCampaigns ? 'lg:col-span-2' : ''}
           >
             {/* Badge */}
             <motion.div {...fadeUp(0)} className="inline-flex items-center space-x-2 border border-primary-500/25 px-3 py-1.5 sm:px-4 sm:py-2 mb-6 sm:mb-8">
@@ -262,8 +200,8 @@ const HeroSection = () => {
               </motion.div>
             )}
 
-            {/* Subheadline */}
-            <AnimatePresence mode="wait">
+            {/* Subheadline (fallback hero only; campaign slides show no description) */}
+            {displaySubtitle && <AnimatePresence mode="wait">
               <motion.p
                 key={`desc-${currentIndex}`}
                 className="text-base sm:text-lg md:text-lg text-gray-300 leading-relaxed mb-8 sm:mb-10 max-w-2xl"
@@ -274,7 +212,7 @@ const HeroSection = () => {
               >
                 {displaySubtitle}
               </motion.p>
-            </AnimatePresence>
+            </AnimatePresence>}
 
             {/* CTAs */}
             <motion.div {...fadeUp(0.5)} className="flex flex-col sm:flex-row gap-2 sm:gap-3">
@@ -292,26 +230,23 @@ const HeroSection = () => {
                 <span>Explore Startups</span>
               </button>
             </motion.div>
-          </motion.div>
 
-          {/* Right: Featured Campaign Card - Only shown when campaigns exist */}
-          {hasCampaigns && (
-            <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-              className="hidden lg:block"
-            >
-              {loading ? (
-                <div className="h-96 bg-gray-800/50 rounded-2xl animate-pulse" />
-              ) : (
-                <FeaturedCampaignCard 
-                  campaign={campaigns[0]}
-                  onClick={() => navigate(`/campaign/${campaigns[0].id}`)}
-                />
-              )}
-            </motion.div>
-          )}
+            {/* Which featured campaign is showing; click to jump */}
+            {campaigns.length > 1 && (
+              <div className="mt-8 flex gap-2" role="tablist" aria-label="Featured campaigns">
+                {campaigns.map((c, i) => (
+                  <button
+                    key={c.id}
+                    role="tab"
+                    aria-selected={i === currentIndex}
+                    aria-label={c.title}
+                    onClick={() => setCurrentIndex(i)}
+                    className={`h-1.5 rounded-full transition-all ${i === currentIndex ? 'w-8 bg-primary-400' : 'w-3 bg-white/30 hover:bg-white/50'}`}
+                  />
+                ))}
+              </div>
+            )}
+          </motion.div>
         </div>
       </div>
     </div>

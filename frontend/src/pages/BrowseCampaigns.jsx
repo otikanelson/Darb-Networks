@@ -622,10 +622,16 @@ const BrowseCampaigns = () => {
                 animate="visible"
               >
                 <AnimatePresence mode="popLayout">
-                  {paginated.map((campaign) => (
+                  {paginated.map((campaign, idx) => (
                     <motion.div
                       key={campaign.id}
                       layout
+                      // Animate each card on its own (with a small stagger). Driving them from the
+                      // parent's variants left cards stuck invisible when they mounted after the
+                      // parent's animation had already run.
+                      initial="hidden"
+                      animate="visible"
+                      custom={idx}
                       variants={{
                         hidden: { opacity: 0, scale: 0.9, y: 20 },
                         visible: {
@@ -678,10 +684,16 @@ const BrowseCampaigns = () => {
                 animate="visible"
               >
                 <AnimatePresence mode="popLayout">
-                  {paginated.map((campaign) => (
+                  {paginated.map((campaign, idx) => (
                     <motion.div
                       key={campaign.id}
                       layout
+                      // Animate each card on its own (with a small stagger). Driving them from the
+                      // parent's variants left cards stuck invisible when they mounted after the
+                      // parent's animation had already run.
+                      initial="hidden"
+                      animate="visible"
+                      custom={idx}
                       variants={{
                         hidden: { opacity: 0, x: -20, y: 10 },
                         visible: {

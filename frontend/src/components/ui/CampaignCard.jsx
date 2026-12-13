@@ -83,10 +83,10 @@ const CampaignCard = ({
     return Math.min(Math.round((current / target) * 100), 100);
   };
 
-  // Get days left (placeholder calculation)
+  // Days left comes from the backend (approved_at + duration_days). The old placeholder always said 30.
   const getDaysLeft = () => {
-    // This would typically come from campaign end date
-    return campaign.days_left || 30;
+    const d = campaign.daysLeft ?? campaign.days_left;
+    return typeof d === 'number' ? d : 0;
   };
 
   // Get main image URL   ” handles both snake_case (list) and camelCase (detail) field names
@@ -189,6 +189,8 @@ const CampaignCard = ({
         <div className={`relative ${getImageHeight()} overflow-hidden`}>
           <CampaignImage 
             campaign={campaign}
+            hideTitle
+            showStamp={false}
             imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             variant="preview"
             alt={campaign.title}
@@ -269,6 +271,8 @@ const CampaignCard = ({
       <div className={`relative ${getImageHeight()} overflow-hidden`}>
         <CampaignImage 
           campaign={campaign}
+          hideTitle
+          showStamp={false}
           imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           variant={size}
           alt={campaign.title}

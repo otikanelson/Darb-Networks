@@ -71,6 +71,13 @@ module.exports = (sequelize, Sequelize) => {
       type: Sequelize.BOOLEAN,
       defaultValue: false
     },
+    // Was missing from the model even though the column exists and the code uses it everywhere.
+    // Without it, Sequelize silently ignored every "mark email verified" update, so the column
+    // stayed false and investing failed with "Please verify your email" for verified users.
+    isEmailVerified: {
+      type: Sequelize.BOOLEAN,
+      defaultValue: false
+    },
     emailVerifiedAt: {
       type: Sequelize.DATE,
       allowNull: true
