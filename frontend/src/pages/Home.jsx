@@ -28,7 +28,6 @@ const Home = () => (
 
         <UnderTheHood />
 
-        <BuiltBy />
       </PageTransition>
     </main>
 
