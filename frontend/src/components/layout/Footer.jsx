@@ -24,7 +24,7 @@ const Footer = () => {
         <div className="grid grid-cols-1 gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 md:grid-cols-4">
           {/* Brand */}
           <div className="sm:col-span-2 md:col-span-1">
-            <img src="/assets/Logo.png" alt="Darb Network" className="h-10 w-auto mb-4" />
+            <img src="/assets/Logo3.png" alt="Darb Network" className="h-10 w-auto mb-4" />
             <p className="text-xs leading-relaxed text-gray-400 max-w-xs">
               African founders raising from believers. Test mode.
             </p>

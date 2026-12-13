@@ -26,8 +26,6 @@ const Home = () => (
 
         <SplitCTA />
 
-        <UnderTheHood />
-
       </PageTransition>
     </main>
 
