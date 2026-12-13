@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import ApiService from '../services/apiService';
+import DOMPurify from 'dompurify';
 import {
   Users,
   FileText,
@@ -127,19 +128,16 @@ const AdminDashboard = () => {
   ) => {
     try {
       console.log(`✅ Approving campaign ${campaignId}`);
-      const result = await ApiService.put(
+      // ApiService throws on non-2xx and returns only `data`, so reaching the next line means success
+      await ApiService.put(
         buildApiUrl(`/admin/campaigns/${campaignId}/approve`),
         { comments, isFeatured }
       );
 
-      if (result.success || result.message === "Campaign approved successfully") {
-        setSuccess("Campaign approved successfully");
-        fetchCampaigns();
-        fetchDashboardStats();
-        setTimeout(() => setSuccess(""), 3000);
-      } else {
-        setError(result.message || "Failed to approve campaign");
-      }
+      setSuccess("Campaign approved successfully");
+      fetchCampaigns();
+      fetchDashboardStats();
+      setTimeout(() => setSuccess(""), 3000);
     } catch (error) {
       console.error("❌ Error approving campaign:", error);
       setError(error.response?.data?.message || "Failed to approve campaign");
@@ -154,19 +152,16 @@ const AdminDashboard = () => {
 
     try {
       console.log(`❌ Rejecting campaign ${campaignId}`);
-      const result = await ApiService.put(
+      // ApiService throws on non-2xx and returns only `data`, so reaching the next line means success
+      await ApiService.put(
         buildApiUrl(`/admin/campaigns/${campaignId}/reject`),
         { comments }
       );
 
-      if (result.success || result.message === "Campaign rejected successfully") {
-        setSuccess("Campaign rejected successfully");
-        fetchCampaigns();
-        fetchDashboardStats();
-        setTimeout(() => setSuccess(""), 3000);
-      } else {
-        setError(result.message || "Failed to reject campaign");
-      }
+      setSuccess("Campaign rejected successfully");
+      fetchCampaigns();
+      fetchDashboardStats();
+      setTimeout(() => setSuccess(""), 3000);
     } catch (error) {
       console.error("❌ Error rejecting campaign:", error);
       setError(error.response?.data?.message || "Failed to reject campaign");
@@ -775,12 +770,22 @@ const CampaignReviewCard = ({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap gap-2 justify-between items-center">
-          <button
-            onClick={() => setShowDetails(!showDetails)}
-            className="text-blue-600 hover:text-blue-700 text-sm font-medium"
-          >
-            {showDetails ? "Hide Details" : "View Details"}
-          </button>
+          <div className="flex items-center gap-4">
+            {/* The full campaign page shows everything investors will see (milestones, documents,
+                gallery, video, team, risks) with an approve/reject bar for admins */}
+            <a
+              href={`/campaign/${campaign.id}`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-gray-800"
+            >
+              <Eye className="h-4 w-4" /> Review full campaign
+            </a>
+            <button
+              onClick={() => setShowDetails(!showDetails)}
+              className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+            >
+              {showDetails ? "Hide summary" : "Quick summary"}
+            </button>
+          </div>
 
           {campaign.status === "submitted" && (
             <div className="flex gap-2">
@@ -818,7 +823,7 @@ const CampaignReviewCard = ({
           <div className="mt-6 pt-6 border-t border-gray-200 space-y-4">
             <div>
               <h4 className="font-medium text-gray-900 mb-2">Description</h4>
-              <p className="text-gray-600 text-sm">{campaign.description}</p>
+              <div className="prose prose-sm max-w-none text-gray-600" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.description || '') }} />
             </div>
 
             {campaign.problem_statement && (
@@ -826,16 +831,14 @@ const CampaignReviewCard = ({
                 <h4 className="font-medium text-gray-900 mb-2">
                   Problem Statement
                 </h4>
-                <p className="text-gray-600 text-sm">
-                  {campaign.problem_statement}
-                </p>
+                <div className="prose prose-sm max-w-none text-gray-600" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.problem_statement || '') }} />
               </div>
             )}
 
             {campaign.solution && (
               <div>
                 <h4 className="font-medium text-gray-900 mb-2">Solution</h4>
-                <p className="text-gray-600 text-sm">{campaign.solution}</p>
+                <div className="prose prose-sm max-w-none text-gray-600" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.solution || '') }} />
               </div>
             )}
 
@@ -844,9 +847,7 @@ const CampaignReviewCard = ({
                 <h4 className="font-medium text-gray-900 mb-2">
                   Business Plan
                 </h4>
-                <p className="text-gray-600 text-sm">
-                  {campaign.business_plan}
-                </p>
+                <div className="prose prose-sm max-w-none text-gray-600" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.business_plan || '') }} />
               </div>
             )}
 

@@ -295,6 +295,89 @@ const Skeleton = () => (
   </div>
 );
 
+// Admin review bar: approve/reject while looking at the full campaign, exactly as investors will see it
+const AdminReviewBar = ({ campaign, onDone }) => {
+  const [busy, setBusy] = useState(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+  const [message, setMessage] = useState(null);
+  const reviewable = ['submitted', 'under_review'].includes(campaign.status);
+
+  const act = async (kind) => {
+    setBusy(kind);
+    setMessage(null);
+    try {
+      if (kind === 'reject') {
+        await ApiService.put(buildApiUrl(`/admin/campaigns/${campaign.id}/reject`), { comments: reason.trim() });
+      } else {
+        await ApiService.put(buildApiUrl(`/admin/campaigns/${campaign.id}/approve`), { comments: '', isFeatured: kind === 'feature' });
+      }
+      // ApiService throws on non-2xx, so reaching here means it worked
+      setMessage({ ok: true, text: kind === 'reject' ? 'Rejected. The founder will see your feedback.' : 'Approved. The campaign is live.' });
+      setRejecting(false);
+      setReason('');
+      onDone?.();
+    } catch (err) {
+      setMessage({ ok: false, text: err.response?.data?.message || 'Action failed' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white">
+          <ShieldCheck className="h-3.5 w-3.5" /> Admin review
+        </span>
+        <span className="text-sm text-indigo-900">
+          {reviewable ? 'Read the full campaign below, then decide.' : `Status: ${STATUS_BADGE[campaign.status]?.label || campaign.status}`}
+        </span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Link to="/admin" className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100">
+            Back to admin
+          </Link>
+          {reviewable && (
+            <>
+              <button onClick={() => act('approve')} disabled={!!busy}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
+                <Check className="h-4 w-4" /> {busy === 'approve' ? 'Approving…' : 'Approve'}
+              </button>
+              <button onClick={() => act('feature')} disabled={!!busy}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50">
+                <Sparkles className="h-4 w-4" /> {busy === 'feature' ? 'Approving…' : 'Approve & feature'}
+              </button>
+              <button onClick={() => setRejecting((v) => !v)} disabled={!!busy}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                <X className="h-4 w-4" /> Reject
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {rejecting && (
+        <div className="mt-4">
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3}
+            placeholder="What should the founder change? They will see this exactly as written."
+            className="w-full rounded-lg border border-red-200 bg-white p-3 text-sm focus:border-red-400 focus:outline-none focus:ring-1 focus:ring-red-400" />
+          <div className="mt-2 flex justify-end gap-2">
+            <button onClick={() => { setRejecting(false); setReason(''); }} className="rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-white">Cancel</button>
+            <button onClick={() => act('reject')} disabled={!reason.trim() || !!busy}
+              className="rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+              {busy === 'reject' ? 'Rejecting…' : 'Send feedback & reject'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {message && (
+        <p className={`mt-3 text-sm font-medium ${message.ok ? 'text-green-700' : 'text-red-700'}`}>{message.text}</p>
+      )}
+    </div>
+  );
+};
+
 // ─── page ─────────────────────────────────────────────────────────────────────
 const CampaignDisplay = () => {
   const { id } = useParams();
@@ -594,6 +677,10 @@ const CampaignDisplay = () => {
         <Link to="/campaigns" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
           <ArrowLeft className="h-4 w-4" /> Back to campaigns
         </Link>
+
+        {user?.userType === 'admin' && !c.isOwner && (
+          <AdminReviewBar campaign={c} onDone={loadCampaign} />
+        )}
 
         {/* Owner strip */}
         {c.isOwner && (
