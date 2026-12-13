@@ -534,7 +534,7 @@ const CampaignDisplay = () => {
               Try again
             </button>
             <Link to="/campaigns" className="rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
-              Browse campaigns
+              Discover Startups
             </Link>
           </div>
         </div>

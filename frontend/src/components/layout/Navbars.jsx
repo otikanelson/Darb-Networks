@@ -102,7 +102,7 @@ const Navbars = ({
 
     if (!isAuthenticated()) {
       return [
-        { to: '/campaigns', label: 'Campaigns' },
+        { to: '/campaigns', label: 'Discover Startups' },
         { to: '/about', label: 'About' },
       ];
     }

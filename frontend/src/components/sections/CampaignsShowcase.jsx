@@ -234,7 +234,7 @@ const CampaignsShowcase = () => {
             <p className="text-gray-600 text-lg mb-6">No campaigns available yet.</p>
             <button onClick={() => navigate('/campaigns')}
               className="bg-primary-600 hover:bg-primary-700 text-white px-8 py-3 rounded-lg inline-flex items-center gap-2 font-medium">
-              <span>Browse campaigns</span><ArrowRight className="h-5 w-5" />
+              <span>Discover Startups</span><ArrowRight className="h-5 w-5" />
             </button>
           </div>
         ) : (

@@ -281,14 +281,19 @@ const AdminDashboard = () => {
     <div className="min-h-screen bg-gray-50">
       <UnifiedNavbar variant="admin" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
-          <p className="text-gray-600">
-            Manage campaigns, users, and platform settings
-          </p>
+      {/* Hero banner */}
+      <div className="relative overflow-hidden bg-gray-900 h-40 md:h-52">
+        <img src="/assets/featured-bg.png" alt="" className="absolute inset-0 w-full h-full object-cover opacity-10" />
+        <div className="absolute inset-0 bg-gradient-to-r from-gray-900 via-gray-900/85 to-primary-900/60" />
+        <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 h-full flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-white">Admin Dashboard</h1>
+            <p className="text-gray-400 text-xs md:text-sm mt-1">Manage campaigns and platform activity</p>
+          </div>
         </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {/* Debug Info (only in development)
         {renderDebugInfo()} */}

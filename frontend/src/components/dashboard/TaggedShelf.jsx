@@ -78,7 +78,7 @@ const TaggedShelf = ({ title = 'Tagged startups', emptyText, onCount, bare = fal
             {emptyText || 'Use "Tag privately" on any live campaign to keep track of it here.'}
           </p>
           <Link to="/campaigns" className="mt-3 text-sm font-semibold text-primary-600 hover:text-primary-700">
-            Browse campaigns →
+            Discover Startups →
           </Link>
         </div>
       ) : (
