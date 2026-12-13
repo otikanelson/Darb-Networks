@@ -54,7 +54,10 @@ class FirebaseAuthService {
    */
   static async register(userData) {
     try {
-      const { email, password, fullName, companyName, phoneNumber, address, userType } = userData;
+      const {
+        email, password, fullName, companyName, phoneNumber, address, userType,
+        investorType, organizationName, linkedinUrl,
+      } = userData;
 
       // Step 1: Create user in Firebase
       const firebaseUserCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -70,7 +73,19 @@ class FirebaseAuthService {
         companyName: companyName || null,
         phoneNumber: phoneNumber || null,
         address: address || null,
-        userType: userType || 'investor' // Default to investor for self-registration
+        userType: userType || 'investor', // Default to investor for self-registration
+        // Investor fields. These were never sent, so the backend rejected every investor sign-up
+        // with "Valid investorType is required for investors".
+        ...((userType || 'investor') === 'investor' ? {
+          investorType: investorType || null,
+          organizationName: investorType === 'organization' ? (organizationName || '').trim() || null : null,
+          // The backend requires https://(www.)linkedin.com/..., so accept "linkedin.com/in/x" too
+          linkedinUrl: (() => {
+            const u = (linkedinUrl || '').trim();
+            if (!u) return null;
+            return /^https?:\/\//i.test(u) ? u.replace(/^http:\/\//i, 'https://') : `https://${u}`;
+          })(),
+        } : {}),
       };
 
       // Use raw axios to avoid ApiService token merging issues
