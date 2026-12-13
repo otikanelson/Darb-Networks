@@ -923,6 +923,18 @@ const uploadCampaignDocument = [
           documents[idx].url = documentUrl;
           documents[idx].size = req.file.size;
           documents[idx].filename = req.file.originalname;
+        } else {
+          // The editor uploads as soon as a file is picked, which can be before the next
+          // auto-save has stored the entry. Create it instead of dropping the upload.
+          documents[idx] = {
+            type: 'file',
+            name: String(req.body.documentName || req.file.originalname).slice(0, 100),
+            url: documentUrl,
+            size: req.file.size,
+            filename: req.file.originalname,
+            uploadedAt: new Date().toISOString(),
+          };
+          documents = documents.filter(Boolean);
         }
       }
 
@@ -1012,7 +1024,7 @@ const updateCampaign = async (req, res) => {
     const { sanitizeCampaignData } = require('../utils/sanitizer');
 
     const [campaign] = await db.sequelize.query(
-      'SELECT id, founder_id, status FROM campaigns WHERE id = ? AND founder_id = ?',
+      'SELECT id, founder_id, status, country, main_image_url FROM campaigns WHERE id = ? AND founder_id = ?',
       { replacements: [id, founderId], type: db.sequelize.QueryTypes.SELECT }
     );
 
@@ -1036,8 +1048,18 @@ const updateCampaign = async (req, res) => {
       updateData.isDraft = true; // Force save as draft
     }
 
-    // Validate campaign data
-    const validation = validateCampaign(updateData, isDraftBool);
+    // Validate campaign data.
+    // Some fields aren't sent by the editor but already live on the row: the cover image is
+    // uploaded separately, and country defaults to Nigeria at creation. Validate against those
+    // stored values so a submission isn't rejected for "missing" data the campaign already has.
+    const validation = validateCampaign(
+      {
+        ...updateData,
+        country: updateData.country || campaign.country || 'Nigeria',
+        mainImageUrl: updateData.mainImageUrl || campaign.main_image_url || null,
+      },
+      isDraftBool
+    );
     if (!validation.isValid) {
       await transaction.rollback();
       return res.status(400).send({

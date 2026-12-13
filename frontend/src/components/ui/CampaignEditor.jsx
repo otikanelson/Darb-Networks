@@ -308,8 +308,16 @@ const DocumentUploadZone = ({ documents, onChange }) => {
                       <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline truncate block">
                         {doc.url}
                       </a>
+                    ) : doc.uploading ? (
+                      <span className="text-primary-600">Uploading…</span>
+                    ) : doc.uploadError ? (
+                      <span className="text-red-600">Upload failed: {doc.uploadError}. Remove and try again.</span>
+                    ) : !doc.url ? (
+                      <span className="text-amber-600">Waiting to upload. Add a title first.</span>
                     ) : (
-                      <span>{formatFileSize(doc.size)}</span>
+                      <a href={doc.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                        {doc.size ? formatFileSize(doc.size) : 'Uploaded'} · Open
+                      </a>
                     )}
                   </p>
                 </div>
@@ -511,9 +519,17 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     videoUrl: videos.filter(Boolean).join(','),
     endDate: form.endDate || null,
     milestones: milestones.filter(m => m.title.trim()),
-    documents: documents.map(doc => ({ type: doc.type, name: doc.name, url: doc.url || null, uploadedAt: doc.uploadedAt })),
+    // Keep size/filename: the upload endpoint stores them, and leaving them out here made every
+    // later auto-save overwrite them (documents came back as "0 B").
+    documents: documents.map(doc => ({
+      type: doc.type, name: doc.name, url: doc.url || null, uploadedAt: doc.uploadedAt,
+      ...(doc.size ? { size: doc.size } : {}),
+      ...(doc.filename ? { filename: doc.filename } : {}),
+    })),
+    // The editor has no country field; the site-wide country picker decides it
+    country: country?.name || 'Nigeria',
     isDraft,
-  }), [form, videos, milestones, documents]);
+  }), [form, videos, milestones, documents, country?.name]);
 
   // ── core auto-save executor ──────────────────────────────────────────────
   const execAutoSave = useCallback(async () => {
@@ -784,6 +800,7 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     const formData = new FormData();
     formData.append('documentFile', file);
     formData.append('documentIndex', docIndex);
+    formData.append('documentName', documents[docIndex]?.name || file.name);
     
     const url = buildApiUrl(`/campaigns/${cId}/documents`);
     // Pass the FormData object directly, not via the files parameter
@@ -794,6 +811,33 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     });
     return result?.data?.documentUrl || result?.documentUrl;
   };
+
+  // Upload picked files straight away instead of waiting for "Save draft".
+  // Auto-save only stores the list, so a file picked and then left behind came back empty.
+  // Needs a campaign id: for a new campaign that exists after the first auto-save (title >= 3 chars).
+  const uploadingDocsRef = useRef(new Set());
+  useEffect(() => {
+    const cId = liveCampaignId;
+    if (!cId) return;
+    documents.forEach((doc, i) => {
+      if (doc.type !== 'file' || !doc.file || doc.url || doc.uploadError || uploadingDocsRef.current.has(doc.file)) return;
+      const file = doc.file;
+      uploadingDocsRef.current.add(file);
+      setDocuments(prev => prev.map(d => (d.file === file ? { ...d, uploading: true } : d)));
+      uploadDoc(file, cId, i)
+        .then(url => {
+          setDocuments(prev => prev.map(d => (d.file === file
+            ? { ...d, url: url || d.url, size: d.size || file.size, filename: file.name, file: undefined, uploading: false }
+            : d)));
+        })
+        .catch(err => {
+          const msg = err.response?.data?.message || 'please try again';
+          setDocuments(prev => prev.map(d => (d.file === file ? { ...d, uploading: false, uploadError: msg } : d)));
+        })
+        .finally(() => uploadingDocsRef.current.delete(file));
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documents, liveCampaignId]);
 
   const save = async (isDraft) => {
     if (!isDraft) {
@@ -811,7 +855,9 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     setGlobalError('');
     
     try {
-      const p = payload(isDraft);
+      // Always save as a DRAFT first and upload files, then (for submit) flip to submitted.
+      // Submitting first failed validation for a cover image that hadn't been uploaded yet.
+      const p = payload(true);
       
       // Use the live id (may have been created by auto-save) instead of the prop
       const resolvedId = liveCampaignIdRef.current;
@@ -831,10 +877,8 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         liveCampaignIdRef.current = cId;
         setLiveCampaignId(cId);
       }
-      if (isDraft) {
-        lastSavedPayloadRef.current = JSON.stringify(p);
-        setAutoSaveStatus({ isSaving: false, lastSaved: new Date(), error: null });
-      }
+      lastSavedPayloadRef.current = JSON.stringify(p);
+      setAutoSaveStatus({ isSaving: false, lastSaved: new Date(), error: null });
       
       if (mainImageFile && cId) {
         try {
@@ -867,7 +911,8 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       
       for (let i = 0; i < documents.length; i++) {
         const doc = documents[i];
-        if (doc.type === 'file' && doc.file && cId) {
+        // Skip files the background uploader already handled (or is handling)
+        if (doc.type === 'file' && doc.file && !doc.url && !doc.uploading && cId) {
           try {
             await uploadDoc(doc.file, cId, i);
           } catch (docErr) {
@@ -881,6 +926,11 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
         }
       }
       
+      // Files are up: now submit (the server validates against the stored cover image)
+      if (!isDraft) {
+        await ApiService.put(buildApiUrl(`/campaigns/${cId}`), payload(false));
+      }
+
       toast.success(isDraft ? 'Draft saved!' : 'Campaign submitted for review!');
       
       // For non-draft (submission), show success screen instead of immediate navigation
