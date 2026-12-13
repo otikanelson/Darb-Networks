@@ -159,7 +159,10 @@ exports.initiateInvestmentWithPayment = async (req, res) => {
     const investmentId = investmentResult;
 
     // Initialize payment
-    const callbackUrl = `${process.env.FRONTEND_URL || 'http://localhost:5174'}/investment/verify/${paymentReference}`;
+    // Where Paystack sends the investor back after paying. Prefer FRONTEND_URL; otherwise use the
+    // site the request came from (never localhost in production).
+    const frontendBase = (process.env.FRONTEND_URL || req.headers.origin || 'https://darb-networks.vercel.app').replace(/\/$/, '');
+    const callbackUrl = `${frontendBase}/investment/verify/${paymentReference}`;
 
     const paymentData = {
       email: investor.email,
@@ -186,9 +189,12 @@ exports.initiateInvestmentWithPayment = async (req, res) => {
 
       console.error(' Payment initialization failed:', paymentInit.error);
 
+      // Pass Paystack's reason through (e.g. "Invalid key"). The generic message hid the cause.
       return res.status(400).send({
         success: false,
-        message: 'Payment initialization failed'
+        message: paymentInit.error
+          ? `Paystack couldn't start the payment: ${paymentInit.error}`
+          : 'Payment initialization failed'
       });
     }
 
