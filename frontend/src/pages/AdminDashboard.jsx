@@ -19,7 +19,6 @@ import {
   AlertCircle,
 } from "lucide-react";
 import UnifiedNavbar from "../components/layout/Navbars";
-import Footer from "../components/layout/Footer";
 import CampaignImage from "../components/ui/CampaignImage";
 
 const AdminDashboard = () => {
@@ -651,8 +650,6 @@ const AdminDashboard = () => {
         </div>
         )}
       </div>
-
-      <Footer />
     </div>
   );
 };

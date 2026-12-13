@@ -6,7 +6,6 @@ import "react-loading-skeleton/dist/skeleton.css";
 import { useAuth } from "../context/AuthContext";
 import { buildApiUrl, buildImageUrl } from "../config/apiUrl";
 import UnifiedNavbar from "../components/layout/Navbars";
-import Footer from "../components/layout/Footer";
 import CampaignCard from "../components/ui/CampaignCard";
 import CampaignImage from "../components/ui/CampaignImage";
 import CampaignService from "../services/CampaignService";
@@ -724,7 +723,6 @@ const BrowseCampaigns = () => {
           </div>
         </div>
       </div>
-      <Footer />
     </div>
   );
 };

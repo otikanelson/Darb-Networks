@@ -16,7 +16,6 @@ import { useTransition } from '../context/TransitionContext';
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import ApiService from '../services/apiService';
 import UnifiedNavbar from '../components/layout/Navbars';
-import Footer from '../components/layout/Footer';
 import CampaignCard from '../components/ui/CampaignCard';
 import CampaignImage from '../components/ui/CampaignImage';
 import InvestmentModal from '../components/ui/InvestmentModal';
@@ -1045,8 +1044,6 @@ const CampaignDisplay = () => {
           </motion.section>
         )}
       </main>
-
-      <div ref={footerRef}><Footer /></div>
 
       {/* Mobile sticky invest bar */}
       {showInvestBar && (

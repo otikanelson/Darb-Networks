@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { buildApiUrl, buildImageUrl } from '../config/apiUrl';
 import UnifiedNavbar from '../components/layout/Navbars';
-import Footer from '../components/layout/Footer';
 import CampaignCard from '../components/ui/CampaignCard';
 import CampaignImage from '../components/ui/CampaignImage';
 import CampaignService from '../services/CampaignService';
@@ -114,7 +113,6 @@ const FounderView = ({ user }) => {
             />
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -152,7 +150,6 @@ const FounderView = ({ user }) => {
           <TaggedShelf title="Startups you're watching" />
         </div>
       </div>
-      <Footer />
     </div>
   );
 };
@@ -319,8 +316,6 @@ const InvestorView = ({ user }) => {
           </div>
         )}
       </div>
-
-      <Footer />
     </div>
   );
 };

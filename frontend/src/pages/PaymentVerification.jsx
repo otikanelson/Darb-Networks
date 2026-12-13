@@ -13,7 +13,6 @@ import { useAuth } from "../context/AuthContext";
 import ApiService from "../services/apiService";
 import { buildApiUrl } from "../config/apiUrl";
 import UnifiedNavbar from "../components/layout/Navbars";
-import Footer from "../components/layout/Footer";
 import DarbLoader from "../components/DarbLoader";
 
 /**
@@ -305,8 +304,6 @@ const PaymentVerification = () => {
           </div>
         )}
       </div>
-
-      <Footer />
     </div>
   );
 };

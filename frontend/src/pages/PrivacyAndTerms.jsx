@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import UnifiedNavbar from '../components/layout/Navbars';
-import Footer from '../components/layout/Footer';
 
 const PrivacyAndTerms = () => {
   useEffect(() => {
@@ -120,8 +119,6 @@ const PrivacyAndTerms = () => {
           </p>
         </section>
       </div>
-
-      <Footer />
     </div>
   );
 };

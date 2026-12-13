@@ -12,7 +12,6 @@ import {
   Check,
 } from "lucide-react";
 import UnifiedNavbar from "../components/layout/Navbars";
-import Footer from "../components/layout/Footer";
 import { CustomNav } from "../hooks/CustomNavigation";
 
 // FAQ Item Component
@@ -550,8 +549,6 @@ const FAQ = () => {
           )}
         </div>
       </div>
-
-      <Footer />
     </div>
   );
 };

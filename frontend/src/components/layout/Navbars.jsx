@@ -216,13 +216,18 @@ const Navbars = ({
   );
 
   const navLinks = getNavLinks();
+  
+  // Only stick header on home, about, and profile pages
+  const shouldStickHeader = ['/', '/about', '/profile'].includes(location.pathname);
 
   return (
     <>
       {/* Spacer so fixed navbar doesn't overlap page content */}
-      <div className={`${bookmarkSliver && !sliverDismissed ? 'h-[calc(4rem+2rem)]' : 'h-16'} transition-all duration-300`} />
+      {shouldStickHeader && (
+        <div className={`${bookmarkSliver && !sliverDismissed ? 'h-[calc(4rem+2rem)]' : 'h-16'} transition-all duration-300`} />
+      )}
 
-      <div className="fixed top-0 left-0 right-0 z-30">
+      <div className={shouldStickHeader ? "fixed top-0 left-0 right-0 z-30" : "relative z-30"}>
         <nav className={`bg-white border-b border-gray-200 ${className}`}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
