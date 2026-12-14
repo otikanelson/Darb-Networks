@@ -89,9 +89,13 @@ const verifyFirebaseToken = async (req, res, next) => {
       return next();
     } catch (dbError) {
       console.error("Auth lookup failed (database):", dbError.message);
+      // Include the database error CODE (e.g. ER_BAD_FIELD_ERROR, ETIMEDOUT) so the cause is
+      // visible from the browser. Codes contain no data or SQL, so they're safe to expose.
+      const code = dbError.original?.code || dbError.parent?.code || dbError.code || dbError.name;
       return res.status(503).send({
         success: false,
-        message: "Service temporarily unavailable. Please try again.",
+        message: `Service temporarily unavailable (${code || 'database error'}). Please try again.`,
+        code,
       });
     }
   } catch (error) {

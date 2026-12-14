@@ -96,7 +96,8 @@ const Login = () => {
         navigate('/register');
         return;
       }
-      toast.error(err.message || 'Google sign in failed. Please try again.');
+      // Prefer the server's message (e.g. the 503 reason) over axios's generic "status code 503"
+      toast.error(err.response?.data?.message || err.message || 'Google sign in failed. Please try again.');
       setIsLoading(false);
     }
   };
