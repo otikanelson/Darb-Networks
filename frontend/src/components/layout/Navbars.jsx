@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import NavSearch from './NavSearch';
 import CountrySelector from '../ui/CountrySelector';
-import WavingFlag from '../ui/WavingFlag';
 import { getInitials } from '../../utils/getInitials';
 
 const Navbars = ({
@@ -261,10 +260,11 @@ const Navbars = ({
               <div className="flex items-center space-x-2 sm:space-x-3">
                 {showFlagAndCountry && (
                   <div className="hidden lg:flex items-center gap-2">
-                    {/* Waving flag icon */}
-                    <div className="h-6 w-6 opacity-70 hover:opacity-100 transition-opacity flex-shrink-0">
-                      <WavingFlag />
-                    </div>
+                    {/* Small waving flag SVG */}
+                    <svg viewBox="0 0 24 24" className="h-5 w-5 text-primary-600 opacity-70 hover:opacity-100 transition-opacity animate-pulse" fill="currentColor">
+                      <path d="M4 2v16h13l1 1H3V3h1V2h1zM6 8h8v2H6V8zm0 4h6v2H6v-2z"/>
+                      <path d="M12 1c3.866 0 7 3.134 7 7 0 3.866-3.134 7-7 7S5 11.866 5 8s3.134-7 7-7z" opacity="0.3"/>
+                    </svg>
                     {/* Country selector */}
                     <CountrySelector variant="navbar" />
                   </div>

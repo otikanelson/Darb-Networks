@@ -172,7 +172,9 @@ const SearchPanel = ({ onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-label="Search campaigns"
-        className="fixed inset-x-0 top-0 z-50 max-h-[90vh] overflow-y-auto bg-white shadow-2xl sm:max-h-[70vh] sm:rounded-b-2xl"
+        className="fixed inset-x-0 top-0 z-50 bg-white shadow-2xl sm:max-h-screen"
+        onMouseLeave={() => onClose()}
+        style={{ maxHeight: '50vh' }}
         initial={reduce ? { opacity: 0 } : { y: -24, opacity: 0 }}
         animate={reduce ? { opacity: 1 } : { y: 0, opacity: 1 }}
         exit={reduce ? { opacity: 0 } : { y: -24, opacity: 0 }}
@@ -205,14 +207,6 @@ const SearchPanel = ({ onClose }) => {
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full p-2.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-              aria-label="Close search"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </form>
 
           {/* Category chips */}
@@ -367,7 +361,7 @@ const NavSearch = ({ className = '' }) => {
       <button
         type="button"
         onMouseEnter={() => setOpen(true)}
-        aria-haspopup="dialog"
+        onMouseLeave={() => setOpen(false)}
         aria-expanded={open}
         className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-bold text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-700 ${className}`}
       >
