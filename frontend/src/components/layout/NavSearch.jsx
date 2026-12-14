@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Search, X, ArrowRight, Clock, SearchX } from 'lucide-react';
 import CampaignService from '../../services/CampaignService';
 import { buildImageUrl } from '../../config/apiUrl';
+import { fundingPercent, barWidth } from '../../utils/funding';
 
 /* ── tiny in-memory cache so reopening the panel is instant ─────────────── */
 const CACHE_MS = 60_000;
@@ -50,7 +51,7 @@ const pct = (c) => {
   // The API may send camelCase or snake_case depending on the endpoint
   const target = Number(c.targetAmount ?? c.target_amount) || 0;
   const raised = Number(c.currentAmount ?? c.current_amount) || 0;
-  return target > 0 ? Math.min(100, Math.round((raised / target) * 100)) : 0;
+  return fundingPercent(raised, target);
 };
 
 const matches = (c, q) =>
@@ -86,7 +87,7 @@ const ResultCard = ({ c, onPick }) => {
         </p>
         <div className="mt-1.5 flex items-center gap-2">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-gray-200" aria-label={`${p}% funded`}>
-            <div className="h-full rounded-full bg-primary-500" style={{ width: `${Math.max(p, 3)}%` }} />
+            <div className="h-full rounded-full bg-primary-500" style={{ width: `${barWidth(p)}%` }} />
           </div>
           <span className="text-[11px] font-medium text-gray-500">{p}%</span>
         </div>

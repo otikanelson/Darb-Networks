@@ -16,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { buildImageUrl } from '../../config/apiUrl';
 import { useTransition } from '../../context/TransitionContext';
 import CampaignImage from './CampaignImage';
+import { fundingPercent, barWidth } from '../../utils/funding';
 
 const CampaignCard = ({ 
   campaign, 
@@ -78,9 +79,10 @@ const CampaignCard = ({
 
   // Calculate funding percentage
   const fundingPercentage = () => {
-    const current = Number(campaign.current_amount || 0);
-    const target = Number(campaign.target_amount || 1);
-    return Math.min(Math.round((current / target) * 100), 100);
+    return fundingPercent(
+      campaign.current_amount ?? campaign.currentAmount,
+      campaign.target_amount ?? campaign.targetAmount
+    );
   };
 
   // The list API sends camelCase (fullName / founder.fullName, minimumInvestment) and the
@@ -237,7 +239,7 @@ const CampaignCard = ({
           <div className="w-full h-1.5 rounded-full bg-gray-100 mb-2 overflow-hidden">
             <div
               className="h-full rounded-full bg-gradient-to-r from-secondary-500 to-secondary-600 transition-all duration-500"
-              style={{ width: `${fundingPercentage()}%` }}
+              style={{ width: `${barWidth(fundingPercentage())}%` }}
             />
           </div>
 
@@ -346,7 +348,7 @@ const CampaignCard = ({
           <div className="w-full h-2 rounded-full mb-2 sm:mb-3 bg-gray-100 overflow-hidden">
             <div 
               className="h-full rounded-full bg-gradient-to-r from-secondary-500 to-secondary-600 transition-all duration-500 relative"
-              style={{ width: `${fundingPercentage()}%` }}
+              style={{ width: `${barWidth(fundingPercentage())}%` }}
             >
               {/* Shimmer effect for active campaigns */}
               {fundingPercentage() > 0 && (

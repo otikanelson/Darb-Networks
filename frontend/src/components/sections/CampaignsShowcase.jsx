@@ -6,6 +6,7 @@ import { CustomNav } from '../../hooks/CustomNavigation';
 import CampaignService from '../../services/CampaignService';
 import CampaignImage from '../ui/CampaignImage';
 import { buildImageUrl } from '../../config/apiUrl';
+import { fundingPercent, barWidth } from '../../utils/funding';
 
 // The API sends camelCase (fullName / founder.fullName, currentAmount, targetAmount) and the
 // description as HTML. This section reads snake_case and printed the HTML raw, so cards showed
@@ -27,10 +28,7 @@ const normalize = (c) => ({
 
 // Compact horizontal card used in the 2x2 grid
 const CompactCard = ({ campaign, onClick }) => {
-  const pct = Math.min(
-    Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
-    100
-  );
+  const pct = fundingPercent(campaign.current_amount, campaign.target_amount);
 
   const fmt = (n) => {
     try {
@@ -72,7 +70,7 @@ const CompactCard = ({ campaign, onClick }) => {
         {/* Mini progress */}
         <div className="mt-2 flex items-center gap-2">
           <div className="flex-1 h-1 rounded-full bg-gray-200 overflow-hidden">
-            <div className="h-full rounded-full bg-primary-500" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-primary-500" style={{ width: `${barWidth(pct)}%` }} />
           </div>
           <span className="text-xs text-primary-600 font-medium flex-shrink-0">{pct}%</span>
         </div>
@@ -84,10 +82,7 @@ const CompactCard = ({ campaign, onClick }) => {
 
 // Hero tall card
 const HeroCard = ({ campaign, onClick }) => {
-  const pct = Math.min(
-    Math.round(((campaign.current_amount || 0) / (campaign.target_amount || 1)) * 100),
-    100
-  );
+  const pct = fundingPercent(campaign.current_amount, campaign.target_amount);
 
   const fmt = (n) => {
     try {
@@ -147,7 +142,7 @@ const HeroCard = ({ campaign, onClick }) => {
             <motion.div 
               className="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-300"
               initial={{ width: 0 }}
-              whileInView={{ width: `${pct}%` }}
+              whileInView={{ width: `${barWidth(pct)}%` }}
               viewport={{ once: true }}
               transition={{ duration: 1, ease: 'easeOut' }}
             />

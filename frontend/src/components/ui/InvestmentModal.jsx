@@ -13,6 +13,7 @@ import {
   Info
 } from 'lucide-react';
 import DarbLoader from '../DarbLoader';
+import { fundingPercent } from '../../utils/funding';
 
 const InvestmentModal = ({ 
   isOpen, 
@@ -179,7 +180,7 @@ const InvestmentModal = ({
             </div>
             <div className="flex justify-between text-sm text-gray-600 mt-1">
               <span>Min Investment: {formatCurrency(campaign.minimumInvestment ?? campaign.minimum_investment)}</span>
-              <span>Progress: {Math.round(((campaign.currentAmount ?? campaign.current_amount) / (campaign.targetAmount ?? campaign.target_amount)) * 100)}%</span>
+              <span>Progress: {fundingPercent(campaign.currentAmount ?? campaign.current_amount, campaign.targetAmount ?? campaign.target_amount)}%</span>
             </div>
           </div>
 
@@ -279,15 +280,19 @@ const InvestmentModal = ({
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Message to Creator (Optional)
+                  Word of support (Optional)
                 </label>
                 <textarea
                   value={investorMessage}
                   onChange={(e) => setInvestorMessage(e.target.value)}
                   rows={3}
+                  maxLength={280}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                   placeholder="Share your thoughts or encouragement with the campaign creator..."
                 />
+                <p className="mt-1 text-xs text-gray-500">
+                  Shown publicly under Words of support with your name once your payment is confirmed. Your amount stays private.
+                </p>
               </div>
 
               <div className="bg-purple-100 border border-purple-400 rounded-lg p-4">

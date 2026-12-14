@@ -9,6 +9,7 @@ import CampaignService from '../../services/CampaignService';
 import { buildImageUrl } from '../../config/apiUrl';
 import CountryFlag from '../ui/CountryFlag';
 import { AFRICA_OUTLINE, AFRICA_VIEWBOX, COUNTRY_PINS } from './africaOutline';
+import { fundingPercent, barWidth } from '../../utils/funding';
 
 const { width: VW, height: VH } = AFRICA_VIEWBOX;
 
@@ -21,7 +22,7 @@ const imageOf = (c) => {
 const pctOf = (c) => {
   const target = Number(c.targetAmount ?? c.target_amount) || 0;
   const raised = Number(c.currentAmount ?? c.current_amount) || 0;
-  return target > 0 ? Math.min(100, Math.round((raised / target) * 100)) : 0;
+  return fundingPercent(raised, target);
 };
 const founderOf = (c) => c.founderName || c.founder_name || c.founder?.fullName || c.fullName || '';
 
@@ -68,7 +69,7 @@ const CampaignRow = ({ c }) => {
         </p>
         <div className="mt-1.5 flex items-center gap-2">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-gray-200">
-            <div className="h-full rounded-full bg-primary-500" style={{ width: `${Math.max(p, 3)}%` }} />
+            <div className="h-full rounded-full bg-primary-500" style={{ width: `${barWidth(p)}%` }} />
           </div>
           <span className="text-[11px] font-medium text-gray-500">{p}%</span>
         </div>

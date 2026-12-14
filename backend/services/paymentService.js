@@ -1,6 +1,7 @@
 // Complete Paystack integration for investment system
 
 const { recalcCampaignTotals } = require('../utils/campaignTotals');
+const { postSupportFromInvestment } = require('../utils/supportFromInvestment');
 const axios = require('axios');
 const crypto = require('crypto');
 const db = require("../models");
@@ -273,6 +274,9 @@ class PaystackService {
 
       // Update the campaign's raised amount (plain SQL: TiDB has no stored procedures)
       await recalcCampaignTotals(investment.campaign_id);
+
+      // Publish the optional message from the payment form as a word of support
+      await postSupportFromInvestment(investment);
 
       // Create notifications
       await this.createPaymentNotifications(investment, data);

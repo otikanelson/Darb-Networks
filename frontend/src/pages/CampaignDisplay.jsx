@@ -22,6 +22,7 @@ import InvestmentModal from '../components/ui/InvestmentModal';
 import MilestoneTrail from '../components/campaign/MilestoneTrail';
 import TagButton from '../components/campaign/TagButton';
 import WordsOfSupport from '../components/campaign/WordsOfSupport';
+import { fundingPercent, barWidth } from '../utils/funding';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 const fmt = (n) =>
@@ -164,13 +165,13 @@ const ProgressRing = ({ percent, size = 64, stroke = 6, reduce }) => {
           className="stroke-primary-600"
           strokeDasharray={circ}
           initial={reduce ? false : { strokeDashoffset: circ }}
-          whileInView={{ strokeDashoffset: circ * (1 - pct / 100) }}
+          whileInView={{ strokeDashoffset: circ * (1 - barWidth(pct) / 100) }}
           viewport={{ once: true }}
           transition={{ duration: 1, ease: 'easeOut' }}
-          style={reduce ? { strokeDashoffset: circ * (1 - pct / 100) } : undefined}
+          style={reduce ? { strokeDashoffset: circ * (1 - barWidth(pct) / 100) } : undefined}
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-gray-900">{Math.round(pct)}%</span>
+      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-gray-900">{pct}%</span>
     </div>
   );
 };
@@ -547,7 +548,7 @@ const CampaignDisplay = () => {
   const c = campaign;
   const target = Number(c.targetAmount ?? c.target_amount) || 0;
   const raised = Number(c.currentAmount ?? c.current_amount) || 0;
-  const progress = target > 0 ? Math.min(100, (raised / target) * 100) : 0;
+  const progress = fundingPercent(raised, target);
   const daysLeft = c.daysLeft ?? null;
   const founder = c.founder || {};
   const founderName = founder.fullName || 'Founder';
@@ -1056,7 +1057,7 @@ const CampaignDisplay = () => {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-gray-900">{c.title}</p>
-              <p className="text-xs text-gray-500"><span className="font-semibold text-primary-700">{Math.round(progress)}% funded</span> · {fmt(raised)}</p>
+              <p className="text-xs text-gray-500"><span className="font-semibold text-primary-700">{progress}% funded</span> · {fmt(raised)}</p>
             </div>
             <button onClick={() => setShowInvest(true)}
               className="flex-shrink-0 rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">

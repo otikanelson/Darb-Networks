@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CampaignImage from '../ui/CampaignImage';
 import StatusBadge from './StatusBadge';
+import { fundingPercent } from '../../utils/funding';
 
 const CampaignSwitcher = ({ campaigns, selectedId, onSelect, loading }) => {
   const navigate = useNavigate();
@@ -67,7 +68,7 @@ const CampaignSwitcher = ({ campaigns, selectedId, onSelect, loading }) => {
                   </div>
                 ) : campaign.status === 'approved' ? (
                   // Funded percentage
-                  <span>{Math.min(100, Math.round(((campaign.currentAmount || 0) / (campaign.targetAmount || 1)) * 100))}% funded</span>
+                  <span>{fundingPercent(campaign.currentAmount, campaign.targetAmount)}% funded</span>
                 ) : null}
               </div>
             </div>

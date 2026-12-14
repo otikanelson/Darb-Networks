@@ -1,5 +1,6 @@
 ﻿// controllers/investment.controller.js
 const { recalcCampaignTotals } = require('../utils/campaignTotals');
+const { postSupportFromInvestment } = require('../utils/supportFromInvestment');
 const db = require("../models");
 const { sendError } = require("../utils/http");
 
@@ -343,6 +344,9 @@ exports.verifyPayment = async (req, res) => {
     await recalcCampaignTotals(investment.campaign_id, transaction);
 
     await transaction.commit();
+
+    // Publish the optional message from the payment form as a word of support
+    await postSupportFromInvestment(investment);
 
     // Create notifications after transaction succeeds
     await exports.createInvestmentNotifications(investment);

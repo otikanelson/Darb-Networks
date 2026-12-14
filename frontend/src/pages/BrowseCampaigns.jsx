@@ -19,6 +19,7 @@ import {
   TrendingUp, Plus, ChevronLeft, ChevronRight,
   Zap, Palette, Users, Leaf, LayoutGrid,
 } from "lucide-react";
+import { fundingPercent, barWidth } from "../utils/funding";
 
 // ── Skeleton ─────────────────────────────────────────────────────────────────
 const CampaignSkeleton = () => (
@@ -91,7 +92,7 @@ const ListCard = ({ campaign, navigate, formatCurrency, calcPct }) => {
         <p className="text-sm text-gray-500 line-clamp-2 mb-3">{campaign.description}</p>
         <div className="h-1.5 bg-gray-100   overflow-hidden mb-2">
           <motion.div className="h-full bg-gradient-to-r from-primary-500 to-primary-400  "
-            initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, ease: "easeOut" }} />
+            initial={{ width: 0 }} animate={{ width: `${barWidth(pct)}%` }} transition={{ duration: 0.8, ease: "easeOut" }} />
         </div>
         <div className="flex items-center justify-between text-xs text-gray-500">
           <span className="font-semibold text-gray-800">{formatCurrency(campaign.current_amount || 0)}</span>
@@ -261,7 +262,7 @@ const BrowseCampaigns = () => {
   };
 
   const fmt = (n) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n || 0);
-  const calcPct = (cur, tgt) => !tgt ? 0 : Math.min(Math.round((cur / tgt) * 100), 100);
+  const calcPct = (cur, tgt) => fundingPercent(cur, tgt);
 
   const paginated = filteredCampaigns.slice((currentPage - 1) * limit, currentPage * limit);
   const totalPages = Math.ceil(filteredCount / limit);

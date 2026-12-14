@@ -7,6 +7,7 @@ import { Line } from 'react-chartjs-2';
 import { Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CountUp } from '../../animations';
+import { fundingPercent, barWidth } from '../../utils/funding';
 
 // Chart.js v4 is tree-shaken: every piece a chart uses must be registered once
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
@@ -29,7 +30,7 @@ const PerformancePanel = ({ campaign, analytics }) => {
   
   const raised = analytics?.amountRaised || campaign.currentAmount || 0;
   const goal = campaign.targetAmount || 0;
-  const percent = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+  const percent = fundingPercent(raised, goal);
   const endsAtDate = campaign.endsAt ? new Date(campaign.endsAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
 
   const handleCopyLink = () => {
@@ -50,7 +51,7 @@ const PerformancePanel = ({ campaign, analytics }) => {
         <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden mb-3">
           <div
             className="h-full bg-primary-600 transition-all duration-700"
-            style={{ width: `${percent}%` }}
+            style={{ width: `${barWidth(percent)}%` }}
           />
         </div>
         <div className="flex items-center justify-between text-sm">
