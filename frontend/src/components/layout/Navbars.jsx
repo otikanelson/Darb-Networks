@@ -17,6 +17,8 @@ import {
   Bookmark,
 } from 'lucide-react';
 import NavSearch from './NavSearch';
+import CountrySelector from '../ui/CountrySelector';
+import WavingFlag from '../ui/WavingFlag';
 import { getInitials } from '../../utils/getInitials';
 
 const Navbars = ({
@@ -26,6 +28,7 @@ const Navbars = ({
   showProfileDropdown = true,
   showSearch = false,
   customNavLinks = null,
+  showFlagAndCountry = false,
   className = ''
 }) => {
   const navigate = useNavigate();
@@ -256,6 +259,16 @@ const Navbars = ({
 
               {/* Right: Actions */}
               <div className="flex items-center space-x-2 sm:space-x-3">
+                {showFlagAndCountry && (
+                  <div className="hidden lg:flex items-center gap-2">
+                    {/* Small waving flag */}
+                    <div className="h-5 w-5 opacity-70 hover:opacity-100 transition-opacity flex-shrink-0">
+                      <WavingFlag />
+                    </div>
+                    {/* Country selector */}
+                    <CountrySelector variant="navbar" />
+                  </div>
+                )}
                 {isAuthenticated() ? (
                   <>
                     {canShowCreate && (

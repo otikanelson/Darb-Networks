@@ -121,25 +121,13 @@ const HeroSection = () => {
           </motion.div>
         </AnimatePresence>
         {/* Dark on the left for the text, letting the photo show through on the right */}
-        <div className="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/80 to-gray-950/20" />
-        <div className="absolute inset-0 bg-gradient-to-t from-gray-950/80 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/40 to-gray-950/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-gray-950/40 via-transparent to-transparent" />
       </div>
 
-      {/* Waving Flag - Faded Background, No Pole - Hidden on mobile */}
-      <div
-        className="hidden md:block absolute right-8 top-1/2 z-0 opacity-15 pointer-events-none"
-        style={{
-          transform: 'translateY(-50%) rotate(-12deg) scaleX(-1)',
-          transformOrigin: 'center center'
-        }}
-      >
-        <WavingFlag />
-      </div>
+      {/* Waving Flag - removed, moved to navbar */}
 
-      {/* Country Selector - Top Right, quieter styling */}
-      <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-20 opacity-70 hover:opacity-100 transition-opacity">
-        <CountrySelector variant="hero" />
-      </div>
+      {/* Country Selector - removed, moved to navbar */}
 
       {/* Main content */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
@@ -150,14 +138,6 @@ const HeroSection = () => {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.8 }}
           >
-            {/* Badge */}
-            <motion.div {...fadeUp(0)} className="inline-flex items-center space-x-2 border border-primary-500/25 px-3 py-1.5 sm:px-4 sm:py-2 mb-6 sm:mb-8">
-              <span className="text-primary-100 text-xs sm:text-sm">Concept build · Open source · Test-mode payments</span>
-            </motion.div>
-
-            {/* Simple accent line instead of path illustration */}
-            <div className="h-1 w-20 bg-gradient-to-r from-primary-400 to-transparent mb-6" />
-
             {/* Headline with word-by-word animation - animated content changes */}
             <AnimatePresence mode="wait">
               <motion.h1
@@ -218,14 +198,14 @@ const HeroSection = () => {
             <motion.div {...fadeUp(0.5)} className="flex flex-col sm:flex-row gap-2 sm:gap-3">
               <button
                 onClick={handleCampaignClick}
-                className="bg-primary-600 hover:bg-primary-700 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 flex items-center justify-center space-x-2 transition-all transform hover:scale-105 shadow-lg shadow-primary-500/25 text-sm sm:text-base rounded-lg"
+                className="bg-primary-600 hover:bg-primary-700 text-white font-semibold px-5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-center space-x-2 transition-all transform hover:scale-105 shadow-lg shadow-primary-500/25 text-sm sm:text-sm rounded-lg"
               >
                 <span>{hasCampaigns ? 'View Campaign' : 'Start Your Campaign'}</span>
-                <ChevronRight size={18} className="sm:w-5 sm:h-5" />
+                <ChevronRight size={16} className="sm:w-4 sm:h-4" />
               </button>
               <button
                 onClick={() => navigate('/campaigns')}
-                className="bg-white/8 backdrop-blur-sm hover:bg-white/15 text-white font-semibold px-6 sm:px-8 py-3 sm:py-4 transition-all flex items-center justify-center space-x-2 text-sm sm:text-base rounded-lg border border-white/10"
+                className="bg-white/8 backdrop-blur-sm hover:bg-white/15 text-white font-semibold px-5 sm:px-6 py-2.5 sm:py-3 transition-all flex items-center justify-center space-x-2 text-sm rounded-lg border border-white/10"
               >
                 <span>Explore Startups</span>
               </button>

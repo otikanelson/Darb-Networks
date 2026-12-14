@@ -1,4 +1,4 @@
-﻿import React from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { PageTransition } from '../animations';
 import UnifiedNavbar from '../components/layout/Navbars';
 import Footer from '../components/layout/Footer';
@@ -10,27 +10,50 @@ import UnderTheHood from '../components/sections/UnderTheHood';
 import SplitCTA from '../components/sections/SplitCTA';
 import BuiltBy from '../components/sections/BuiltBy';
 
-const Home = () => (
-  <div className="min-h-screen bg-white">
-    <UnifiedNavbar variant="default" showSearch={true} showNavLinks={true} />
+const Home = () => {
+  const [isAtTop, setIsAtTop] = useState(true);
 
-    <main>
-      <PageTransition>
-        <HeroSection />
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsAtTop(window.scrollY === 0);
+    };
 
-        <HowItWorks />
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
-        <CampaignsShowcase />
+  return (
+    <div className="min-h-screen bg-white">
+      {/* Concept build banner - visible only at top of page */}
+      {isAtTop && (
+        <div className="fixed top-0 left-0 right-0 z-40 bg-black/90 h-8 flex items-center justify-center">
+          <span className="text-white text-xs font-medium">Concept build · Open source · Test-mode payments</span>
+        </div>
+      )}
 
-        <FeaturesSection />
+      {/* Add padding to account for banner when visible */}
+      <div className={isAtTop ? 'pt-8' : ''}>
+        <UnifiedNavbar variant="default" showSearch={true} showNavLinks={true} showFlagAndCountry={true} />
 
-        <SplitCTA />
+        <main>
+          <PageTransition>
+            <HeroSection />
 
-      </PageTransition>
-    </main>
+            <HowItWorks />
 
-    <Footer />
-  </div>
-);
+            <CampaignsShowcase />
+
+            <FeaturesSection />
+
+            <SplitCTA />
+
+          </PageTransition>
+        </main>
+
+        <Footer />
+      </div>
+    </div>
+  );
+};
 
 export default Home;
