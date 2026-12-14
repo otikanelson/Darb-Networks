@@ -13,7 +13,8 @@ import toast from 'react-hot-toast';
 
 // "—"— Validation helpers "—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—"—
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const NIGERIAN_FULL_RE = /^\+234[789][01]\d{8}$/;   // +234 7xx/8xx/9xx      13 chars total
+const NIGERIAN_FULL_RE = /^\+234[789][01]\d{8}$/;
+const INTERNATIONAL_RE = /^\+[1-9]\d{7,14}$/;          // any country: + then 8-15 digits   // +234 7xx/8xx/9xx      13 chars total
 const BVN_RE   = /^\d{11}$/;
 const NIN_RE   = /^\d{11}$/;
 const CAC_RE   = /^(RC|BN|IT)\d{5,7}$/i;            // RC123456 / BN12345 / IT12345
@@ -120,15 +121,17 @@ const RegisterForm = () => {
     let processed = value;
 
     if (name === 'phoneNumber') {
+      // Any country code is allowed. A local number starting with 0 is treated as Nigerian.
       const digits = value.replace(/\D/g, '');
-      if (digits.startsWith('234')) {
+      if (!digits) {
+        processed = '+';
+      } else if (digits.startsWith('234')) {
         processed = '+' + digits.slice(0, 13);
       } else if (digits.startsWith('0')) {
         processed = '+234' + digits.slice(1, 11);
       } else {
-        processed = '+234' + digits.slice(0, 10);
+        processed = '+' + digits.slice(0, 15);
       }
-      if (!processed.startsWith('+234')) processed = '+234';
     }
 
     if (name === 'bvn' || name === 'nin') {
@@ -159,10 +162,14 @@ const RegisterForm = () => {
         errs.email = 'Enter a valid email address (e.g. name@domain.com)';
       }
       const phone = formData.phoneNumber;
-      if (phone === '+234' || phone.length < 14) {
-        errs.phoneNumber = 'Enter a valid Nigerian number (+234 followed by 10 digits)';
-      } else if (!NIGERIAN_FULL_RE.test(phone)) {
-        errs.phoneNumber = 'Number must start with 070, 080, 081, 090 or 091';
+      if (phone.startsWith('+234')) {
+        if (phone.length < 14) {
+          errs.phoneNumber = 'Enter a valid Nigerian number (+234 followed by 10 digits)';
+        } else if (!NIGERIAN_FULL_RE.test(phone)) {
+          errs.phoneNumber = 'Number must start with 070, 080, 081, 090 or 091';
+        }
+      } else if (!INTERNATIONAL_RE.test(phone)) {
+        errs.phoneNumber = 'Enter your number with its country code, e.g. +254712345678';
       }
     }
 
@@ -304,9 +311,9 @@ const RegisterForm = () => {
           <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
           <input type="tel" name="phoneNumber" value={formData.phoneNumber} onChange={handleInputChange}
             className={`block w-full pl-10 pr-3 py-3 border rounded-lg shadow-sm focus:ring-primary-500 focus:border-primary-500 font-mono ${fieldErrors.phoneNumber ? 'border-red-400' : 'border-gray-300'}`}
-            placeholder="+2348012345678" maxLength={14} />
+            placeholder="+2348012345678" maxLength={16} />
         </div>
-        <p className="mt-1 text-xs text-gray-400">Nigerian format: +234 followed by 10 digits</p>
+        <p className="mt-1 text-xs text-gray-400">Include your country code, e.g. +234 for Nigeria or +254 for Kenya</p>
         <FieldError msg={fieldErrors.phoneNumber} />
       </motion.div>
     </div>
