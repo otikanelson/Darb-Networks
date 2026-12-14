@@ -24,9 +24,9 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Concept build banner - visible only at top of page, below navbar */}
+      {/* Concept build banner - visible only at top of page, above navbar */}
       {isAtTop && (
-        <div className="fixed top-16 left-0 right-0 z-30 bg-black/90 h-6 flex items-center justify-center">
+        <div className="fixed top-0 left-0 right-0 z-20 bg-black/90 h-6 flex items-center justify-center pointer-events-none">
           <span className="text-white text-xs font-medium">Concept build · Open source · Test-mode payments</span>
         </div>
       )}

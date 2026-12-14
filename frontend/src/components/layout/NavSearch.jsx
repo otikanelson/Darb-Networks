@@ -122,11 +122,9 @@ const SearchPanel = ({ onClose }) => {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // Keep original scroll behavior - don't hide body
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
     };
   }, [onClose]);
 
@@ -174,7 +172,7 @@ const SearchPanel = ({ onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-label="Search campaigns"
-        className="fixed inset-x-0 top-0 z-50 max-h-[100dvh] overflow-y-auto bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-b-2xl"
+        className="fixed inset-x-0 top-0 z-50 max-h-[90vh] overflow-y-auto bg-white shadow-2xl sm:max-h-[70vh] sm:rounded-b-2xl"
         initial={reduce ? { opacity: 0 } : { y: -24, opacity: 0 }}
         animate={reduce ? { opacity: 1 } : { y: 0, opacity: 1 }}
         exit={reduce ? { opacity: 0 } : { y: -24, opacity: 0 }}
@@ -368,7 +366,7 @@ const NavSearch = ({ className = '' }) => {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onMouseEnter={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-bold text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-700 ${className}`}
