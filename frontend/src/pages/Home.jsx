@@ -13,14 +13,14 @@ import BuiltBy from '../components/sections/BuiltBy';
 const Home = () => {
   return (
     <div className="min-h-screen bg-white">
-      {/* Concept build banner - always visible at top of page, above navbar */}
-      <div className="fixed top-0 left-0 right-0 z-50 bg-black/90 h-6 flex items-center justify-center">
-        <span className="text-white text-xs font-medium">Concept build · Open source · Test-mode payments</span>
-      </div>
-
-      {/* Add padding to account for banner */}
-      <div className="pt-6">
-        <UnifiedNavbar variant="default" showSearch={true} showNavLinks={true} showFlagAndCountry={true} />
+      <div>
+        <UnifiedNavbar
+          variant="default"
+          showSearch={true}
+          showNavLinks={true}
+          showFlagAndCountry={true}
+          topBanner="Concept build · Open source · Test-mode payments"
+        />
 
         <main>
           <PageTransition>

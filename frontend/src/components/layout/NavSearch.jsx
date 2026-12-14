@@ -47,8 +47,9 @@ const imgSrc = (url) => {
 };
 
 const pct = (c) => {
-  const target = Number(c.target_amount) || 0;
-  const raised = Number(c.current_amount) || 0;
+  // The API may send camelCase or snake_case depending on the endpoint
+  const target = Number(c.targetAmount ?? c.target_amount) || 0;
+  const raised = Number(c.currentAmount ?? c.current_amount) || 0;
   return target > 0 ? Math.min(100, Math.round((raised / target) * 100)) : 0;
 };
 
@@ -58,47 +59,55 @@ const matches = (c, q) =>
 
 const MAX_RESULTS = 4;
 
-/* ── result card ────────────────────────────────────────────────────────── */
+/* ── result row (compact, so 4 results fit at a glance) ──────────────────── */
 const ResultCard = ({ c, onPick }) => {
   const p = pct(c);
+  const founder = c.founderName || c.founder_name || c.founder?.fullName || c.fullName;
+  const image = c.mainImageUrl || c.main_image_url;
   return (
     <Link
       to={`/campaign/${c.id}`}
       onClick={onPick}
-      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      className="group flex items-center gap-3 rounded-xl p-2 -m-2 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
     >
-      <div className="aspect-[16/10] overflow-hidden rounded-xl bg-gray-100">
+      <div className="h-14 w-20 flex-shrink-0 overflow-hidden rounded-lg bg-gray-100">
         <img
-          src={imgSrc(c.main_image_url)}
+          src={imgSrc(image)}
           alt=""
           loading="lazy"
           onError={(e) => { e.currentTarget.src = '/assets/placeholder-campaign.jpg'; }}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          className="h-full w-full object-cover"
         />
       </div>
-      <h4 className="mt-3 line-clamp-2 text-sm font-bold uppercase leading-snug text-gray-900 group-hover:text-primary-700">
-        {c.title}
-      </h4>
-      {c.founder_name && <p className="mt-0.5 truncate text-xs text-gray-500">by {c.founder_name}</p>}
-      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200" aria-label={`${p}% funded`}>
-        <div className="h-full rounded-full bg-primary-500" style={{ width: `${Math.max(p, 3)}%` }} />
+      <div className="min-w-0 flex-1">
+        <h4 className="truncate text-sm font-semibold text-gray-900 group-hover:text-primary-700">{c.title}</h4>
+        <p className="truncate text-xs text-gray-500">
+          {c.category}{founder ? ` · ${founder}` : ''}
+        </p>
+        <div className="mt-1.5 flex items-center gap-2">
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-gray-200" aria-label={`${p}% funded`}>
+            <div className="h-full rounded-full bg-primary-500" style={{ width: `${Math.max(p, 3)}%` }} />
+          </div>
+          <span className="text-[11px] font-medium text-gray-500">{p}%</span>
+        </div>
       </div>
-      <p className="mt-1 text-[11px] font-medium text-gray-500">{p}% funded</p>
     </Link>
   );
 };
 
 const SkeletonCard = () => (
-  <div className="animate-pulse">
-    <div className="aspect-[16/10] rounded-xl bg-gray-200" />
-    <div className="mt-3 h-3 w-4/5 rounded bg-gray-200" />
-    <div className="mt-2 h-2.5 w-1/2 rounded bg-gray-100" />
-    <div className="mt-3 h-1.5 w-full rounded-full bg-gray-100" />
+  <div className="flex animate-pulse items-center gap-3">
+    <div className="h-14 w-20 rounded-lg bg-gray-200" />
+    <div className="flex-1 space-y-2">
+      <div className="h-3 w-4/5 rounded bg-gray-200" />
+      <div className="h-2.5 w-1/2 rounded bg-gray-100" />
+      <div className="h-1 w-full rounded-full bg-gray-100" />
+    </div>
   </div>
 );
 
 /* ── panel ──────────────────────────────────────────────────────────────── */
-const SearchPanel = ({ onClose }) => {
+const SearchPanel = ({ onClose, onPointerEnter, onPointerLeave }) => {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const inputRef = useRef(null);
@@ -172,15 +181,17 @@ const SearchPanel = ({ onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-label="Search campaigns"
-        className="fixed inset-x-0 top-0 z-50 bg-white shadow-2xl sm:max-h-screen"
-        onMouseLeave={() => onClose()}
-        style={{ maxHeight: '50vh' }}
+        // No height cap: the old 50vh cap just cut the results off. The layout is compact enough
+        // to fit; overflow-y-auto is only a safety net for very short screens.
+        className="fixed inset-x-0 top-0 z-50 max-h-screen overflow-y-auto bg-white shadow-2xl"
+        onMouseEnter={onPointerEnter}
+        onMouseLeave={onPointerLeave}
         initial={reduce ? { opacity: 0 } : { y: -24, opacity: 0 }}
         animate={reduce ? { opacity: 1 } : { y: 0, opacity: 1 }}
         exit={reduce ? { opacity: 0 } : { y: -24, opacity: 0 }}
         transition={{ duration: 0.22, ease: 'easeOut' }}
       >
-        <div className="mx-auto max-w-6xl px-4 pb-8 pt-4 sm:px-8 sm:pt-6">
+        <div className="mx-auto max-w-5xl px-4 pb-6 pt-4 sm:px-8 sm:pt-5">
           {/* Search field */}
           <form
             onSubmit={(e) => { e.preventDefault(); goToResults(); }}
@@ -255,22 +266,22 @@ const SearchPanel = ({ onClose }) => {
           )}
 
           {/* Results */}
-          <div className="mt-6 flex items-end justify-between">
-            <h3 className="text-xl font-bold text-gray-900 sm:text-2xl">{status === 'ready' ? heading : 'Campaigns'}</h3>
+          <div className="mt-5 flex items-end justify-between">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-500">{status === 'ready' ? heading : 'Campaigns'}</h3>
             {status === 'ready' && filtered.length > 0 && (
               <button
                 type="button"
                 onClick={goToResults}
                 className="hidden items-center gap-1 text-sm font-semibold text-primary-700 hover:text-primary-800 sm:inline-flex"
               >
-                See all <ArrowRight className="h-4 w-4" />
+                See all {filtered.length} <ArrowRight className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          <div className="mt-4">
+          <div className="mt-3">
             {status === 'loading' && (
-              <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                 {Array.from({ length: MAX_RESULTS }).map((_, i) => <SkeletonCard key={i} />)}
               </div>
             )}
@@ -305,7 +316,7 @@ const SearchPanel = ({ onClose }) => {
             )}
 
             {status === 'ready' && filtered.length > 0 && (
-              <div className="grid grid-cols-2 gap-x-5 gap-y-7 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                 {filtered.slice(0, MAX_RESULTS).map((c) => (
                   <ResultCard key={c.id} c={c} onPick={onPickCard} />
                 ))}
@@ -317,14 +328,14 @@ const SearchPanel = ({ onClose }) => {
             <button
               type="button"
               onClick={goToResults}
-              className="mt-8 flex w-full items-center justify-center gap-2 rounded-full border border-gray-300 py-3 text-sm font-semibold text-gray-900 transition hover:border-gray-900"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-gray-300 py-2.5 text-sm font-semibold text-gray-900 transition hover:border-gray-900 sm:hidden"
             >
               See all {filtered.length} result{filtered.length === 1 ? '' : 's'}
               <ArrowRight className="h-4 w-4" />
             </button>
           )}
 
-          <p className="mt-4 hidden text-center text-[11px] text-gray-400 sm:block">
+          <p className="mt-5 hidden text-center text-[11px] text-gray-400 sm:block">
             <kbd className="rounded border border-gray-200 px-1.5 font-mono">Enter</kbd> for full results ·{' '}
             <kbd className="rounded border border-gray-200 px-1.5 font-mono">Esc</kbd> to close
           </p>
@@ -339,6 +350,26 @@ const NavSearch = ({ className = '' }) => {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const location = useLocation();
+
+  // Hover to open, with small delays so it feels deliberate:
+  //  - open after 150ms of hovering (passing the mouse over Search doesn't flash the panel)
+  //  - close 300ms after the mouse leaves BOTH the trigger and the panel. The panel slides down over
+  //    the trigger, so closing on the trigger's mouseleave made it shut the instant it opened.
+  const openTimer = useRef(null);
+  const closeTimer = useRef(null);
+  const canHover = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches;
+  const clearTimers = () => { clearTimeout(openTimer.current); clearTimeout(closeTimer.current); };
+  const hoverOpen = () => {
+    if (!canHover) return;
+    clearTimers();
+    openTimer.current = setTimeout(() => setOpen(true), 150);
+  };
+  const hoverClose = () => {
+    if (!canHover) return;
+    clearTimers();
+    closeTimer.current = setTimeout(() => setOpen(false), 300);
+  };
+  useEffect(() => () => clearTimers(), []);
 
   // Close when the route changes
   useEffect(() => { setOpen(false); }, [location.pathname, location.search]);
@@ -360,9 +391,12 @@ const NavSearch = ({ className = '' }) => {
     <>
       <button
         type="button"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+        onMouseEnter={hoverOpen}
+        onMouseLeave={hoverClose}
+        // Click/tap still works (touch screens, keyboards)
+        onClick={() => { clearTimers(); setOpen((v) => !v); }}
         aria-expanded={open}
+        aria-haspopup="dialog"
         className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-bold text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-700 ${className}`}
       >
         <Search className="h-4 w-4" />
@@ -370,7 +404,15 @@ const NavSearch = ({ className = '' }) => {
       </button>
 
       {createPortal(
-        <AnimatePresence>{open && <SearchPanel onClose={close} />}</AnimatePresence>,
+        <AnimatePresence>
+          {open && (
+            <SearchPanel
+              onClose={() => { clearTimers(); close(); }}
+              onPointerEnter={() => clearTimeout(closeTimer.current)}
+              onPointerLeave={hoverClose}
+            />
+          )}
+        </AnimatePresence>,
         document.body
       )}
     </>

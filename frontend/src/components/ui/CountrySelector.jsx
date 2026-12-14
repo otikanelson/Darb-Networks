@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Globe, Check, ChevronDown } from 'lucide-react';
 import { useCountry } from '../../context/CountryContext';
+import CountryFlag from './CountryFlag';
 
 const CountrySelector = ({ variant = 'default' }) => {
   const { country, countries, changeCountry } = useCountry();
@@ -48,11 +49,25 @@ const CountrySelector = ({ variant = 'default' }) => {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-all ${style.button}`}
+        aria-label={`Country: ${country.name}. Change country`}
+        className={variant === 'navbar'
+          // Compact in the navbar: waving flag + code, same height as the other nav controls
+          ? `flex h-9 items-center gap-2 rounded-full px-2.5 text-gray-700 transition-colors hover:bg-gray-100 ${isOpen ? 'bg-gray-100' : ''}`
+          : `flex items-center gap-2 px-4 py-2 rounded-lg border transition-all ${style.button}`}
       >
-        <Globe className="h-4 w-4" />
-        <span className="font-medium text-sm">{country.name}</span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        {variant === 'navbar' ? (
+          <>
+            <CountryFlag code={country.code} wave className="h-3.5 w-5" />
+            <span className="text-xs font-semibold tracking-wide">{country.code}</span>
+            <ChevronDown className={`h-3.5 w-3.5 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          </>
+        ) : (
+          <>
+            <Globe className="h-4 w-4" />
+            <span className="font-medium text-sm">{country.name}</span>
+            <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+          </>
+        )}
       </button>
 
       {isOpen && (
@@ -73,7 +88,7 @@ const CountrySelector = ({ variant = 'default' }) => {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-2xl">{c.flag}</span>
+                    <CountryFlag code={c.code} className="h-4 w-6" />
                     <div className="text-left">
                       <div className="font-medium text-sm">{c.name}</div>
                       <div className="text-xs text-gray-500">{c.currencySymbol} {c.currency}</div>

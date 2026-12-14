@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { buildImageUrl } from '../../config/apiUrl';
@@ -28,6 +28,7 @@ const Navbars = ({
   showSearch = false,
   customNavLinks = null,
   showFlagAndCountry = false,
+  topBanner = null, // thin line of text above the navbar, part of the same fixed header
   className = ''
 }) => {
   const navigate = useNavigate();
@@ -226,17 +227,27 @@ const Navbars = ({
     <>
       {/* Spacer so fixed navbar doesn't overlap page content */}
       {shouldStickHeader && (
-        <div className={`${bookmarkSliver && !sliverDismissed ? 'h-[calc(4rem+2rem)]' : 'h-16'} transition-all duration-300`} />
+        // Height = navbar (4rem) + optional top banner (1.75rem) + optional bookmark sliver (2rem)
+        <div
+          className="transition-all duration-300"
+          style={{ height: `calc(4rem${topBanner ? ' + 1.75rem' : ''}${bookmarkSliver && !sliverDismissed ? ' + 2rem' : ''})` }}
+        />
       )}
 
       <div className={shouldStickHeader ? "fixed top-0 left-0 right-0 z-30" : "relative z-30"}>
+        {/* Part of the header itself (not a separate fixed bar), so it can never cover the navbar */}
+        {topBanner && (
+          <div className="flex h-7 items-center justify-center bg-gray-950 px-4">
+            <p className="truncate text-[11px] font-medium tracking-wide text-gray-300">{topBanner}</p>
+          </div>
+        )}
         <nav className={`bg-white border-b border-gray-200 ${className}`}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
               {/* Left: Logo + Search trigger + Navigation Links */}
               <div className="flex items-center space-x-4 lg:space-x-6">
                 <Link to="/" className="flex-shrink-0 flex items-center">
-                  <img src="/assets/Logo.png" alt="Darb Network" className="h-9 sm:h-12 md:h-14 w-auto" />
+                  <img src="/assets/Logo.png" alt="Darb Network" className="h-9 sm:h-10 w-auto" />
                 </Link>
 
                 {showSearch && <NavSearch />}
@@ -259,13 +270,8 @@ const Navbars = ({
               {/* Right: Actions */}
               <div className="flex items-center space-x-2 sm:space-x-3">
                 {showFlagAndCountry && (
-                  <div className="hidden lg:flex items-center gap-2">
-                    {/* Small waving flag SVG */}
-                    <svg viewBox="0 0 24 24" className="h-5 w-5 text-primary-600 opacity-70 hover:opacity-100 transition-opacity animate-pulse" fill="currentColor">
-                      <path d="M4 2v16h13l1 1H3V3h1V2h1zM6 8h8v2H6V8zm0 4h6v2H6v-2z"/>
-                      <path d="M12 1c3.866 0 7 3.134 7 7 0 3.866-3.134 7-7 7S5 11.866 5 8s3.134-7 7-7z" opacity="0.3"/>
-                    </svg>
-                    {/* Country selector */}
+                  // Compact: waving flag + country code. Opens the country list.
+                  <div className="hidden sm:block">
                     <CountrySelector variant="navbar" />
                   </div>
                 )}
