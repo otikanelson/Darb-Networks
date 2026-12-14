@@ -45,7 +45,7 @@ const fade = (i = 0) => ({
 });
 
 const UnderTheHood = () => (
-  <section className="relative isolate overflow-hidden bg-slate-950 py-20 sm:py-24">
+  <section className="relative isolate overflow-hidden bg-slate-950 py-20 sm:py-24" id="under-the-hood">
     <div className="pointer-events-none absolute -top-40 left-1/3 h-[420px] w-[420px] rounded-full bg-primary-500/10 blur-[120px]" />
 
     <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
