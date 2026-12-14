@@ -256,7 +256,7 @@ class PaystackService {
       await db.sequelize.query(
         `UPDATE investments 
          SET payment_status = 'completed',
-             confirmed_at = NOW(),
+             payment_confirmed_at = NOW(),
              payment_gateway_id = ?,
              payment_method = 'paystack',
              payment_gateway_response = ?

@@ -7,6 +7,24 @@ import CampaignService from '../../services/CampaignService';
 import CampaignImage from '../ui/CampaignImage';
 import { buildImageUrl } from '../../config/apiUrl';
 
+// The API sends camelCase (fullName / founder.fullName, currentAmount, targetAmount) and the
+// description as HTML. This section reads snake_case and printed the HTML raw, so cards showed
+// "Anonymous", ₦0 and literal <p> tags. Normalize once, right after fetching.
+const normalize = (c) => ({
+  ...c,
+  founder_name: c.founder_name || c.founderName || c.founder?.fullName || c.fullName || '',
+  founder_avatar: c.founder_avatar || c.founderAvatar || c.founder?.profileImageUrl || null,
+  main_image_url: c.main_image_url || c.mainImageUrl || null,
+  current_amount: Number(c.current_amount ?? c.currentAmount ?? 0),
+  target_amount: Number(c.target_amount ?? c.targetAmount ?? 0),
+  description: String(c.description || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim(),
+});
+
 // Compact horizontal card used in the 2x2 grid
 const CompactCard = ({ campaign, onClick }) => {
   const pct = Math.min(
@@ -141,7 +159,7 @@ const HeroCard = ({ campaign, onClick }) => {
             <div className="w-7 h-7 rounded-full bg-primary-400/30 flex items-center justify-center text-white text-xs font-bold">
               {(campaign.founder_name || 'A').charAt(0).toUpperCase()}
             </div>
-            <span className="text-sm text-gray-200">{campaign.founder_name || 'Anonymous'}</span>
+            <span className="text-sm text-gray-200">{campaign.founder_name || 'Founder'}</span>
           </div>
           <div className="flex items-center gap-1 text-primary-300 text-sm font-semibold group-hover:gap-2 transition-all">
             <span>View</span><ArrowRight className="h-4 w-4" />
@@ -167,14 +185,14 @@ const CampaignsShowcase = () => {
         // fallback to all campaigns if not enough featured
         if (data.length < 3) {
           const all = await CampaignService.getAllCampaigns({ limit: 5 });
-          setCampaigns(all.slice(0, 5));
+          setCampaigns(all.slice(0, 5).map(normalize));
         } else {
-          setCampaigns(data.slice(0, 5));
+          setCampaigns(data.slice(0, 5).map(normalize));
         }
       } catch {
         try {
           const all = await CampaignService.getAllCampaigns({ limit: 5 });
-          setCampaigns(all.slice(0, 5));
+          setCampaigns(all.slice(0, 5).map(normalize));
         } catch { /* silent */ }
       } finally {
         setLoading(false);

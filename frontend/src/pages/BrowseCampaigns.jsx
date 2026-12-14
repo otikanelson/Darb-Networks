@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import { useAuth } from "../context/AuthContext";
+import { useCountry } from "../context/CountryContext";
+import CountryFlag from "../components/ui/CountryFlag";
 import { buildApiUrl, buildImageUrl } from "../config/apiUrl";
 import UnifiedNavbar from "../components/layout/Navbars";
 import CampaignCard from "../components/ui/CampaignCard";
@@ -125,6 +127,14 @@ const BrowseCampaigns = () => {
   const limit = 12;
 
   const { user, isAuthenticated } = useAuth();
+  const { country } = useCountry();
+  // Show campaigns operating in the selected country (like the homepage). ?country=all shows every country.
+  const allCountries = searchParams.get("country") === "all";
+  const setAllCountries = (on) => {
+    const next = new URLSearchParams(searchParams);
+    if (on) next.set("country", "all"); else next.delete("country");
+    setSearchParams(next, { replace: true });
+  };
   const navigate = CustomNav();
   const isFounder = user?.userType?.toLowerCase() === "founder";
   const isInvestor = user?.userType?.toLowerCase() === "investor";
@@ -158,9 +168,9 @@ const BrowseCampaigns = () => {
 
   useEffect(() => { loadCampaigns(); }, []);
 
-  useEffect(() => { applyFilters(); }, [campaigns, selectedCategory, selectedFilter, selectedLocation, searchTerm, sortBy]);
+  useEffect(() => { applyFilters(); }, [campaigns, selectedCategory, selectedFilter, selectedLocation, searchTerm, sortBy, country?.name, allCountries]);
 
-  useEffect(() => { setCurrentPage(1); }, [selectedCategory, selectedFilter, selectedLocation, searchTerm, sortBy]);
+  useEffect(() => { setCurrentPage(1); }, [selectedCategory, selectedFilter, selectedLocation, searchTerm, sortBy, country?.name, allCountries]);
 
   const loadCampaigns = async () => {
     try {
@@ -212,12 +222,16 @@ const BrowseCampaigns = () => {
         f = f.filter(c => c.category === selectedCategory);
       }
     }
+    if (!allCountries && country?.name) {
+      // Where the campaign operates, not where the founder is from (older rows default to Nigeria)
+      f = f.filter(c => (c.country || "Nigeria") === country.name);
+    }
     if (selectedLocation !== "All Locations") {
       f = f.filter(c => c.location?.toLowerCase() === selectedLocation.toLowerCase());
     }
     switch (selectedFilter) {
-      case "Goal Reached": f = f.filter(c => (c.current_amount || 0) >= (c.target_amount || 1)); break;
-      case "Active": f = f.filter(c => c.status === "approved" && (c.current_amount || 0) < (c.target_amount || 1)); break;
+      case "Goal Reached": f = f.filter(c => Number(c.current_amount ?? c.currentAmount ?? 0) >= Number(c.target_amount ?? c.targetAmount ?? 1)); break;
+      case "Active": f = f.filter(c => c.status === "approved" && Number(c.current_amount ?? c.currentAmount ?? 0) < Number(c.target_amount ?? c.targetAmount ?? 1)); break;
       case "Featured": f = f.filter(c => c.is_featured || c.isFeatured); break;
     }
     switch (sortBy) {
@@ -550,11 +564,25 @@ const BrowseCampaigns = () => {
           <div className="flex-1 min-w-0">
             {/* Result count */}
             {!loading && (
-              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-gray-500 mb-4">
-                {filteredCount > 0
-                  ? `Showing ${Math.min(currentPage * limit, filteredCount)} of ${filteredCount} campaign${filteredCount !== 1 ? "s" : ""}${hasFilters ? ` (${totalCampaigns} total)` : ""}`
-                  : `No campaigns found${totalCampaigns > 0 ? ` — ${totalCampaigns} total available` : ""}`}
-              </motion.p>
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-2 text-sm text-gray-500">
+                  {!allCountries && country?.code && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 ring-1 ring-gray-200">
+                      <CountryFlag code={country.code} className="h-3 w-4" /> {country.name}
+                    </span>
+                  )}
+                  {filteredCount > 0
+                    ? `Showing ${Math.min(currentPage * limit, filteredCount)} of ${filteredCount} campaign${filteredCount !== 1 ? "s" : ""}`
+                    : allCountries ? "No campaigns found" : `No live campaigns in ${country?.name} yet`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setAllCountries(!allCountries)}
+                  className="text-sm font-semibold text-primary-700 hover:underline"
+                >
+                  {allCountries ? `Only ${country?.name}` : "Show all countries"}
+                </button>
+              </motion.div>
             )}
 
             {loading ? (
@@ -594,12 +622,32 @@ const BrowseCampaigns = () => {
                 transition={{ type: "spring", stiffness: 100, damping: 20 }}
                 className="text-center py-20 bg-white rounded-2xl border border-gray-100">
                 <Filter className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                <h3 className="text-lg font-semibold text-gray-800 mb-1">No campaigns match</h3>
-                <p className="text-sm text-gray-500 mb-5">Try adjusting your search or filters.</p>
-                {hasFilters && (
-                  <button onClick={clearAll} className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-medium transition-colors">
-                    Clear Filters
-                  </button>
+                {!hasFilters && !allCountries ? (
+                  // Nothing is filtered except the country: say so, and offer the other countries
+                  <>
+                    <h3 className="text-lg font-semibold text-gray-800 mb-1">No live campaigns in {country?.name} yet</h3>
+                    <p className="text-sm text-gray-500 mb-5">Startups in other countries are raising right now.</p>
+                    <button onClick={() => setAllCountries(true)} className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-medium transition-colors">
+                      Show all countries
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-lg font-semibold text-gray-800 mb-1">No campaigns match</h3>
+                    <p className="text-sm text-gray-500 mb-5">Try adjusting your search or filters{!allCountries ? `, or look beyond ${country?.name}` : ''}.</p>
+                    <div className="flex justify-center gap-2">
+                      {hasFilters && (
+                        <button onClick={clearAll} className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-medium transition-colors">
+                          Clear Filters
+                        </button>
+                      )}
+                      {!allCountries && (
+                        <button onClick={() => setAllCountries(true)} className="px-5 py-2.5 border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl text-sm font-medium transition-colors">
+                          All countries
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
               </motion.div>
             ) : viewMode === "grid" ? (

@@ -275,7 +275,7 @@ exports.verifyPayment = async (req, res) => {
           campaignId: investment.campaign_id,
           amount: investment.amount,
           status: 'completed',
-          confirmedAt: investment.confirmed_at
+          confirmedAt: investment.payment_confirmed_at
         }
       });
     }
@@ -328,8 +328,8 @@ exports.verifyPayment = async (req, res) => {
     await db.sequelize.query(
       `UPDATE investments 
        SET payment_status = 'completed', 
-           confirmed_at = NOW(),
-           transaction_id = ?
+           payment_confirmed_at = NOW(),
+           payment_gateway_id = ?
        WHERE payment_reference = ?`,
       {
         replacements: [verification.data.id || paymentReference, paymentReference],
@@ -431,8 +431,8 @@ exports.handlePaystackWebhook = async (req, res) => {
         await db.sequelize.query(
           `UPDATE investments 
            SET payment_status = 'completed', 
-               confirmed_at = NOW(),
-               transaction_id = ?
+               payment_confirmed_at = NOW(),
+               payment_gateway_id = ?
            WHERE payment_reference = ?`,
           {
             replacements: [data.id, paymentReference],
@@ -481,7 +481,7 @@ exports.getPaymentStatus = async (req, res) => {
     const userId = req.userId;
 
     const [investment] = await db.sequelize.query(
-      `SELECT payment_status, amount, confirmed_at 
+      `SELECT payment_status, amount, payment_confirmed_at 
        FROM investments 
        WHERE payment_reference = ? AND investor_id = ?`,
       {
@@ -502,7 +502,7 @@ exports.getPaymentStatus = async (req, res) => {
       data: {
         status: investment.payment_status,
         amount: investment.amount,
-        confirmedAt: investment.confirmed_at
+        confirmedAt: investment.payment_confirmed_at
       }
     });
 
@@ -628,12 +628,12 @@ exports.getCampaignInvestors = async (req, res) => {
          u.email,
          u.profileImageUrl,
          i.amount,
-         i.confirmed_at,
+         i.payment_confirmed_at,
          i.investor_message
        FROM investments i
        JOIN users u ON i.investor_id = u.id
        WHERE i.campaign_id = ? AND i.payment_status = 'completed'
-       ORDER BY i.confirmed_at DESC
+       ORDER BY i.payment_confirmed_at DESC
        LIMIT ? OFFSET ?`,
       {
         replacements: [campaignId, parseInt(limit), parseInt(offset)],
@@ -715,14 +715,14 @@ exports.getCampaignInvestmentAnalytics = async (req, res) => {
     // Get investment trends (last 30 days)
     const trends = await db.sequelize.query(
       `SELECT 
-        DATE(confirmed_at) as date,
+        DATE(payment_confirmed_at) as date,
         COUNT(*) as investments_count,
         SUM(amount) as daily_amount
        FROM investments 
        WHERE campaign_id = ? 
          AND payment_status = 'completed'
-         AND confirmed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-       GROUP BY DATE(confirmed_at)
+         AND payment_confirmed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+       GROUP BY DATE(payment_confirmed_at)
        ORDER BY date DESC`,
       {
         replacements: [campaignId],
