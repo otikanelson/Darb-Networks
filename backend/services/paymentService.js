@@ -1,5 +1,6 @@
 // Complete Paystack integration for investment system
 
+const { recalcCampaignTotals } = require('../utils/campaignTotals');
 const axios = require('axios');
 const crypto = require('crypto');
 const db = require("../models");
@@ -270,14 +271,8 @@ class PaystackService {
         }
       );
 
-      // Update campaign totals
-      await db.sequelize.query(
-        'CALL AfterInvestmentOperation(?)',
-        {
-          replacements: [investment.campaign_id],
-          type: db.sequelize.QueryTypes.RAW
-        }
-      );
+      // Update the campaign's raised amount (plain SQL: TiDB has no stored procedures)
+      await recalcCampaignTotals(investment.campaign_id);
 
       // Create notifications
       await this.createPaymentNotifications(investment, data);

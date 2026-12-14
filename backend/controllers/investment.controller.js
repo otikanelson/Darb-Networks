@@ -1,4 +1,5 @@
 ﻿// controllers/investment.controller.js
+const { recalcCampaignTotals } = require('../utils/campaignTotals');
 const db = require("../models");
 const { sendError } = require("../utils/http");
 
@@ -337,26 +338,8 @@ exports.verifyPayment = async (req, res) => {
       }
     );
 
-    // Update campaign totals (use procedure if available, otherwise manual)
-    try {
-      await db.sequelize.query(
-        'CALL AfterInvestmentOperation(?)',
-        {
-          replacements: [investment.campaign_id],
-          type: db.sequelize.QueryTypes.RAW,
-          transaction
-        }
-      );
-    } catch (procError) {
-      await db.sequelize.query(
-        'CALL UpdateCampaignInvestmentTotals(?)',
-        {
-          replacements: [investment.campaign_id],
-          type: db.sequelize.QueryTypes.RAW,
-          transaction
-        }
-      );
-    }
+    // Update the campaign's raised amount (plain SQL: TiDB has no stored procedures)
+    await recalcCampaignTotals(investment.campaign_id, transaction);
 
     await transaction.commit();
 
