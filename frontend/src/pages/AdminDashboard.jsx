@@ -31,9 +31,10 @@ const AdminDashboard = () => {
       user,
       isAuthenticated: isAuthenticated(),
     });
-    if (!isAuthenticated() || user?.userType !== "admin") {
-      console.log("❌ Access denied, redirecting to dashboard");
-      navigate("/dashboard");
+    // Same rule as the route guard (Firebase admin flag). This used to check userType and send
+    // people to /dashboard, which could disagree with the guard and bounce between pages.
+    if (!isAuthenticated() || !user?.isAdmin) {
+      navigate("/", { replace: true });
       return;
     }
   }, [isAuthenticated, user, navigate]);
