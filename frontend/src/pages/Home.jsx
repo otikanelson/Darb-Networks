@@ -24,15 +24,15 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Concept build banner - visible only at top of page */}
+      {/* Concept build banner - visible only at top of page, below navbar */}
       {isAtTop && (
-        <div className="fixed top-0 left-0 right-0 z-40 bg-black/90 h-8 flex items-center justify-center">
+        <div className="fixed top-16 left-0 right-0 z-30 bg-black/90 h-6 flex items-center justify-center">
           <span className="text-white text-xs font-medium">Concept build · Open source · Test-mode payments</span>
         </div>
       )}
 
-      {/* Add padding to account for banner when visible */}
-      <div className={isAtTop ? 'pt-8' : ''}>
+      {/* Add padding when banner is visible */}
+      <div className={isAtTop ? 'pt-6' : ''}>
         <UnifiedNavbar variant="default" showSearch={true} showNavLinks={true} showFlagAndCountry={true} />
 
         <main>
