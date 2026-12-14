@@ -71,11 +71,12 @@ class CampaignService {
   /**
    * Get featured campaigns
    */
-  static async getFeaturedCampaigns(limit = 6) {
+  static async getFeaturedCampaigns(limit = 6, country = null) {
     try {
-      console.log('⭐ Fetching featured campaigns');
-
-      const response = await ApiService.get(`${API_BASE_URL}/campaigns/featured?limit=${limit}`);
+      // country: only campaigns operating in that country (e.g. 'Ghana')
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (country) qs.set('country', country);
+      const response = await ApiService.get(`${API_BASE_URL}/campaigns/featured?${qs}`);
 
       // Handle response format
       if (response && Array.isArray(response)) {

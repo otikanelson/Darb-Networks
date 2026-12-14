@@ -73,10 +73,16 @@ export const AuthProvider = ({ children }) => {
             // Still signed in to Firebase but the profile couldn't load (backend asleep / flaky).
             // Keep the user login() already set, or the last cached profile, instead of logging out.
             const cached = FirebaseAuthService.getCurrentUser();
+            // The admin flag lives in the Firebase token, which we can read without the backend.
+            // (Hard-coding false here made admins bounce between /admin and /dashboard forever.)
+            let tokenIsAdmin = false;
+            try {
+              tokenIsAdmin = (await firebaseUser.getIdTokenResult()).claims.admin === true;
+            } catch { /* keep false */ }
             setUser((prev) => prev || (cached?.userType ? {
               ...cached,
-              isAdmin: false,
-              role: cached.userType,
+              isAdmin: tokenIsAdmin,
+              role: tokenIsAdmin ? 'admin' : cached.userType,
               emailVerified: firebaseUser.emailVerified,
             } : null));
             return;

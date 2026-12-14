@@ -15,8 +15,10 @@ const ProtectedRoute = ({ children, requireAuth = true, requireAdmin = false }) 
     
     // Check if user has admin role (from Firebase claim and MySQL userType)
     if (!user?.isAdmin) {
-      console.log('⛔ Non-admin user attempting to access /admin');
-      return <Navigate to="/dashboard" />;
+      // Send non-admins home, not to /dashboard: /dashboard sends admin accounts back to /admin,
+      // so an account marked admin in the database but missing the Firebase admin flag
+      // bounced between the two pages forever.
+      return <Navigate to="/" replace />;
     }
     
     return children;

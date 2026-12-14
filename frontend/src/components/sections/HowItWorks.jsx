@@ -1,37 +1,44 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ArrowRight } from 'lucide-react';
-import { LottiePlayer } from '../../animations/components/LottiePlayer';
 import { useReducedMotion } from '../../animations/hooks/useReducedMotion';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import { useAuth } from '../../context/AuthContext';
 
 /**
- * StepMedia Component
- * Renders an animation (Lottie, video, or placeholder) in a soft green panel.
- * Uses IntersectionObserver for video playback control (saves battery).
- * Respects reduced-motion preference.
+ * StepMedia
+ * Plays a step's Jitter export (MP4) from /public/animations/how-it-works/<name>.mp4.
+ *  - Plays only while on screen (saves battery on phones), pauses when scrolled away.
+ *  - mix-blend-multiply makes the video's white background take the panel's soft green,
+ *    so the animation sits in the panel instead of showing as a white square.
+ *  - Reduced motion: no autoplay; shows a still frame from the middle of the clip.
+ * (The old version loaded these as Lottie JSON, but the files are MP4 videos, so nothing showed.)
  */
-const StepMedia = ({ name, alt }) => {
+const StepMedia = ({ name }) => {
   const prefersReducedMotion = useReducedMotion();
   const videoRef = useRef(null);
   const containerRef = useRef(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    // IntersectionObserver to pause/play video when off-screen
-    if (!videoRef.current) return;
+    const video = videoRef.current;
+    if (!video || !containerRef.current) return undefined;
+
+    if (prefersReducedMotion) {
+      video.pause();
+      // Show a representative frame instead of the blank first frame
+      const still = () => { try { video.currentTime = Math.min(1.5, (video.duration || 2) / 2); } catch { /* not seekable yet */ } };
+      if (video.readyState >= 1) still(); else video.addEventListener('loadedmetadata', still, { once: true });
+      return undefined;
+    }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !prefersReducedMotion) {
-          videoRef.current?.play();
-        } else {
-          videoRef.current?.pause();
-        }
+        if (entry.isIntersecting) video.play().catch(() => {});
+        else video.pause();
       },
-      { threshold: 0.3 }
+      { threshold: 0.25 }
     );
-
     observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, [prefersReducedMotion]);
@@ -39,29 +46,20 @@ const StepMedia = ({ name, alt }) => {
   return (
     <div
       ref={containerRef}
-      className="aspect-square w-full max-w-md rounded-2xl bg-primary-50/60 flex items-center justify-center overflow-hidden"
+      className="mx-auto flex aspect-square w-full max-w-md items-center justify-center overflow-hidden rounded-2xl bg-primary-50/60 lg:mx-0"
       aria-hidden="true"
     >
-      {/* Try Lottie first */}
-      <LottiePlayer
-        src={`/animations/how-it-works/${name}.json`}
-        loop
-        autoplay={!prefersReducedMotion}
-        className="h-full w-full object-contain"
-      />
-
-      {/* If Lottie fails or video exists, try video */}
-      {typeof window !== 'undefined' && (
+      {!failed && (
         <video
           ref={videoRef}
-          src={`/animations/how-it-works/${name}.webm`}
+          src={`/animations/how-it-works/${name}.mp4`}
           muted
           loop
           playsInline
           preload="metadata"
-          aria-hidden="true"
-          className="h-full w-full object-contain"
-          style={{ display: 'none' }} // Hidden until needed
+          disablePictureInPicture
+          onError={() => setFailed(true)}
+          className="h-full w-full object-contain mix-blend-multiply"
         />
       )}
     </div>

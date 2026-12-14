@@ -434,7 +434,7 @@ const DocumentUploadZone = ({ documents, onChange }) => {
 // ── CampaignEditor ────────────────────────────────────────────────────────
 const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
   const navigate = useNavigate();
-  const { country } = useCountry();
+  const { country, countries } = useCountry();
   const { user, updateUserContext } = useAuth();
   const auth = getAuth();
   
@@ -468,6 +468,9 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
     description: initialData.description || '',
     category: initialData.category || '',
     location: initialData.location || '',
+    // Where the business operates. Decides which country's homepage shows the campaign.
+    // Defaults to the site's selected country, but the founder confirms it explicitly.
+    country: initialData.country || country?.name || 'Nigeria',
     problemStatement: initialData.problemStatement || '',
     solution: initialData.solution || '',
     marketAnalysis: initialData.marketAnalysis || '',
@@ -539,9 +542,9 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
       ...(doc.filename ? { filename: doc.filename } : {}),
     })),
     // The editor has no country field; the site-wide country picker decides it
-    country: country?.name || 'Nigeria',
+    country: form.country || 'Nigeria',
     isDraft,
-  }), [form, videos, milestones, documents, country?.name]);
+  }), [form, videos, milestones, documents]);
 
   // ── core auto-save executor ──────────────────────────────────────────────
   const execAutoSave = useCallback(async () => {
@@ -1010,14 +1013,22 @@ const CampaignEditor = ({ mode = 'create', initialData = {}, campaignId }) => {
               <Err msg={errors.category} />
             </div>
             <div>
-              <Label required>Location</Label>
+              <Label required>City</Label>
               <div className="relative">
                 <MapPin className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-300" />
                 <input value={form.location} onChange={e => set('location', e.target.value)}
-                  className={inp(errors.location) + ' pl-10'} placeholder="Lagos, Nigeria" />
+                  className={inp(errors.location) + ' pl-10'} placeholder="Lagos" />
               </div>
               <Err msg={errors.location} />
             </div>
+          </div>
+
+          <div>
+            <Label required sub="Where the business operates. Your campaign appears on that country's homepage.">Country of operation</Label>
+            <select value={form.country} onChange={e => set('country', e.target.value)} className={inp(errors.country)}>
+              {Object.values(countries || {}).map(c => <option key={c.code} value={c.name}>{c.name}</option>)}
+            </select>
+            <Err msg={errors.country} />
           </div>
 
           <div>

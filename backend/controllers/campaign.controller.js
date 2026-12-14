@@ -147,7 +147,29 @@ const acceptDocument = (req, res, next) =>
 
 const getFeaturedCampaigns = async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit, 10) || 6;
+    const limit = Math.min(parseInt(req.query.limit, 10) || 6, 20);
+    const country = typeof req.query.country === 'string' ? req.query.country.trim() : '';
+
+    // With ?country=Ghana: live campaigns that OPERATE in that country (campaigns.country, not
+    // where the founder is from). Featured ones first, then the rest, so a country with no
+    // featured campaigns still shows what's live there.
+    if (country) {
+      const rows = await db.sequelize.query(
+        `SELECT 
+           c.*, 
+           COALESCE(u.fullName, '') AS founder_name, 
+           COALESCE(u.companyName, '') AS founder_company, 
+           u.profileImageUrl AS founder_avatar,
+           ROUND((c.current_amount / NULLIF(c.target_amount, 0)) * 100, 2) AS progress_percentage
+         FROM campaigns c
+         JOIN users u ON c.founder_id = u.id
+         WHERE c.status = 'approved' AND c.country = ?
+         ORDER BY c.is_featured DESC, c.view_count DESC, c.current_amount DESC
+         LIMIT ?`,
+        { replacements: [country, limit], type: db.sequelize.QueryTypes.SELECT }
+      );
+      return res.status(200).json({ success: true, data: rows.map(formatCampaignCard) });
+    }
 
     const featuredCampaigns = await db.sequelize.query(
       `SELECT 

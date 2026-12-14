@@ -350,7 +350,9 @@ const UserDashboard = () => {
   // Admins have their own panel. (This used to navigate to /dashboard, the page we're already
   // on, so admins got a blank screen.)
   if (!isFounder && !isInvestor) {
-    return <Navigate to={user?.userType?.toLowerCase() === 'admin' ? '/admin' : '/'} replace />;
+    // Only real admins (Firebase admin flag) go to /admin; the /admin guard checks the same flag,
+    // so the two pages can never send each other in a circle.
+    return <Navigate to={user?.isAdmin ? '/admin' : '/'} replace />;
   }
 
   return isFounder ? <FounderView user={user} /> : <InvestorView user={user} />;

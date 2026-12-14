@@ -3,8 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CustomNav } from '../../hooks/CustomNavigation';
 import { useAuth } from '../../context/AuthContext';
-import CountrySelector from '../ui/CountrySelector';
-import WavingFlag from '../ui/WavingFlag';
+import { useCountry } from '../../context/CountryContext';
 import { buildImageUrl } from '../../config/apiUrl';
 import CampaignService from '../../services/CampaignService';
 
@@ -42,6 +41,7 @@ const AnimatedHeadline = ({ text, hasGradient = false }) => {
 const HeroSection = () => {
   const navigate = CustomNav();
   const { user } = useAuth();
+  const { country } = useCountry();
   const [campaigns, setCampaigns] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -53,8 +53,10 @@ const HeroSection = () => {
     const fetchCampaigns = async () => {
       try {
         setLoading(true);
-        const data = await CampaignService.getFeaturedCampaigns(10);
+        // Only campaigns operating in the selected country
+        const data = await CampaignService.getFeaturedCampaigns(10, country?.name);
         setCampaigns(data);
+        setCurrentIndex(0);
       } catch (e) {
         console.error('Error fetching featured campaigns:', e);
       } finally {
@@ -62,7 +64,7 @@ const HeroSection = () => {
       }
     };
     fetchCampaigns();
-  }, []);
+  }, [country?.name]);
 
   // Auto-rotate background campaign image and text every 5 seconds
   useEffect(() => {
@@ -94,8 +96,10 @@ const HeroSection = () => {
   const backgroundImage = rawImage ? (/^(https?:|data:)/i.test(rawImage) ? rawImage : buildImageUrl(rawImage)) : DEFAULT_IMAGE;
 
   // Determine content: use campaign data if available, else use defaults
-  const displayTitle = hasCampaigns ? currentCampaign?.title : 'Fund your startup';
-  const displaySubtitle = hasCampaigns ? null : 'Launch a campaign, find backers who share your vision, and track every milestone.';
+  const displayTitle = hasCampaigns ? currentCampaign?.title : `Fund your startup in ${country?.name || 'Africa'}`;
+  const displaySubtitle = hasCampaigns
+    ? null
+    : `No live campaigns in ${country?.name || 'this country'} yet. Launch one, find backers who share your vision, and track every milestone.`;
   const displayCategory = hasCampaigns ? currentCampaign?.category : null;
   const displayFounder = hasCampaigns ? currentCampaign?.founder_name : null;
 
