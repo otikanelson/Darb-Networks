@@ -49,25 +49,27 @@ const PaymentVerification = () => {
       setStatus("verifying");
       setError("");
 
-      console.log(" °Å¸   Verifying payment:", paymentReference);
+      console.log("Verifying payment:", paymentReference);
 
       const result = await ApiService.get(
         buildApiUrl(`/investments/verify/${paymentReference}`)
       );
 
-      if (result.success || result.data) {
-        setStatus("success");
-        setInvestmentData(result.data || result);
-        console.log("  Å“    Payment verified successfully");
-      } else {
-        setStatus("failed");
-        setError(result.message || "Payment verification failed");
-        console.log("  Å’ Payment verification failed:", result.message);
-      }
+      // Reaching here means the server answered 2xx: a failed verification comes back as 400 and
+      // lands in the catch below. (The old result.success check never matched, because ApiService
+      // returns only the payload, so successful payments showed as failed.)
+      setStatus("success");
+      setInvestmentData(result?.data && !result?.investmentId ? result.data : result);
     } catch (error) {
-      console.error("  Å’ Verification error:", error);
-      setStatus("error");
-      setError(error.response?.data?.message || "Network error occurred. Please check your connection.");
+      console.error("Verification error:", error);
+      // A 400 from the server is a real "payment not completed" answer, not a network problem
+      if (error.response?.status === 400) {
+        setStatus("failed");
+        setError(error.response.data?.data?.details || error.response.data?.message || "Payment verification failed");
+      } else {
+        setStatus("error");
+        setError(error.response?.data?.message || "Network error occurred. Please check your connection.");
+      }
     }
   };
 

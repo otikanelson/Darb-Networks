@@ -92,17 +92,15 @@ const InvestmentModal = ({
 
       const result = await ApiService.post(buildApiUrl(`/investments/create`), investmentData);
 
-      if (result.success || result.data) {
-        const data = result.data || result;
-        // Redirect to Paystack payment page
-        if (data.payment?.authorization_url) {
-          window.location.href = data.payment.authorization_url;
-        } else {
-          throw new Error('Payment URL not received');
-        }
-      } else {
-        throw new Error(result.message || 'Failed to create investment');
-      }
+      // ApiService throws on errors and returns only the response's `data`, so `result` IS the
+      // payload ({ investmentId, payment: { authorization_url } }). The old check looked for
+      // result.success / result.data, which never exist here, so every successful investment
+      // was reported as "Failed to create investment".
+      const data = result?.payment ? result : result?.data;
+      const checkoutUrl = data?.payment?.authorization_url;
+      if (!checkoutUrl) throw new Error('Paystack did not return a checkout link. Please try again.');
+      // Redirect to Paystack's checkout page
+      window.location.href = checkoutUrl;
 
     } catch (error) {
       setError(error.response?.data?.message || error.message);
