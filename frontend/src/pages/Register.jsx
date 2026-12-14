@@ -215,7 +215,7 @@ const RegisterForm = () => {
       if (!formData.password) {
         errs.password = 'Password is required';
       } else if (score < 4) {
-        errs.password = 'Password is too weak     see requirements below';
+        errs.password = 'Password is too weak — see requirements below';
       }
       if (!formData.confirmPassword) {
         errs.confirmPassword = 'Please confirm your password';

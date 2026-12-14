@@ -40,7 +40,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-// â”€â”€ Password strength helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Password strength helpers ────────────────────────────────────────────────
 const passwordStrength = (pw) => {
   const checks = {
     length:    pw.length >= 8,
@@ -432,22 +432,22 @@ const Profile = () => {
       const auth = getAuth();
       const returnTo = new URLSearchParams(window.location.search).get('returnTo');
       
-      console.log('ðŸ“§ Sending verification email to:', auth.currentUser?.email);
-      console.log('ðŸ”„ Return URL after verification:', returnTo);
+      console.log('📧 Sending verification email to:', auth.currentUser?.email);
+      console.log('🔄 Return URL after verification:', returnTo);
       
       if (auth.currentUser) {
         // Build continue URL for Firebase to redirect back after verification
         const continueUrl = window.location.origin + (returnTo ? decodeURIComponent(returnTo) : '/profile?tab=account');
         
-        console.log('ðŸ“¬ Verification email continue URL:', continueUrl);
+        console.log('📬 Verification email continue URL:', continueUrl);
         
         await sendEmailVerification(auth.currentUser, {
           url: continueUrl,
           handleCodeInApp: true,
         });
         
-        console.log('âœ… Verification email sent successfully');
-        toast.success('âœ… Verification email sent! Check your inbox.');
+        console.log('✅ Verification email sent successfully');
+        toast.success('Verification email sent! Check your inbox.');
         setVerificationCooldown(60);
         
         // Countdown timer
@@ -462,7 +462,7 @@ const Profile = () => {
         }, 1000);
       }
     } catch (error) {
-      console.error('âŒ Error sending verification email:', error);
+      console.error('❌ Error sending verification email:', error);
       toast.error('Failed to send verification email. Please try again.');
     } finally {
       setLoading(false);
@@ -614,13 +614,13 @@ const Profile = () => {
                           className="h-full w-full object-cover"
                           style={{ display: "block" }}
                           onLoad={(e) => {
-                            console.log("âœ… Image loaded in UI:", imagePreview);
+                            console.log("✅ Image loaded in UI:", imagePreview);
                             e.target.style.display = "block";
                             e.target.nextElementSibling.style.display = "none";
                           }}
                           onError={(e) => {
                             console.error(
-                              "âŒ Image failed in UI:",
+                              "❌ Image failed in UI:",
                               imagePreview
                             );
                             e.target.style.display = "none";
@@ -1104,7 +1104,7 @@ const Profile = () => {
                               const auth = getAuth();
                               await auth.currentUser?.reload();
                               await updateUserContext({ syncEmailVerification: true });
-                              console.log('âœ… Verification status refreshed');
+                              console.log('✅ Verification status refreshed');
                             }}
                             className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition"
                           >

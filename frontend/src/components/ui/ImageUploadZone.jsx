@@ -221,7 +221,7 @@ const ImageUploadZone = ({
             <span className="text-sm text-gray-400 group-hover:text-primary-600 transition">
               Drop here or <span className="font-medium underline underline-offset-2">browse</span>
             </span>
-            <span className="text-xs text-gray-300 mt-1">JPG, PNG, WebP Â· max 1.5 MB (compressed)</span>
+            <span className="text-xs text-gray-300 mt-1">JPG, PNG, WebP · max 1.5 MB (compressed)</span>
           </>
         )}
         
@@ -252,7 +252,7 @@ const ImageUploadZone = ({
       {/* Info */}
       {multiple && (
         <p className="text-xs text-gray-500">
-          {value?.length || 0}/{maxImages} images Â· Images are automatically compressed before upload
+          {value?.length || 0}/{maxImages} images · Images are automatically compressed before upload
         </p>
       )}
     </div>

@@ -48,7 +48,7 @@ const Navbars = ({
   }, [topBanner]);
   const dropdownRef = useRef(null);
 
-  // FAQ bookmark sliver — reads from localStorage
+  // FAQ bookmark sliver — reads from localStorage
   const [bookmarkSliver, setBookmarkSliver] = useState(null);
   const [sliverDismissed, setSliverDismissed] = useState(false);
 
@@ -358,7 +358,7 @@ const Navbars = ({
             <Link to="/faq" className="flex items-center gap-2 text-white hover:text-white/80 transition-colors text-xs font-medium">
               <Bookmark className="h-3 w-3 flex-shrink-0" />
               <span>
-                You have {bookmarkSliver} bookmarked FAQ{bookmarkSliver > 1 ? 's' : ''} — view them
+                You have {bookmarkSliver} bookmarked FAQ{bookmarkSliver > 1 ? 's' : ''} — view them
               </span>
             </Link>
             <button
@@ -372,7 +372,7 @@ const Navbars = ({
         )}
       </div>
 
-      {/*  ƒ  — ƒ  — MOBILE SIDEBAR  ƒ  — ƒ  — */}
+      {/* ── MOBILE SIDEBAR ── */}
       <div
         className={`fixed inset-0 z-50 transition-opacity duration-300 md:hidden ${
           isSidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'

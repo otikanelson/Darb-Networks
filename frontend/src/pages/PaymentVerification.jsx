@@ -122,7 +122,7 @@ const PaymentVerification = () => {
           <div className="text-center py-16">
             <CheckCircle className="h-20 w-20 text-primary-500 mx-auto mb-6" />
             <h1 className="text-4xl font-bold text-gray-900 mb-4">
-              Payment Successful!  °Å¸Å½  °
+              Payment Successful!
             </h1>
             <p className="text-xl text-gray-600 mb-8">
               Your investment has been confirmed
@@ -140,7 +140,7 @@ const PaymentVerification = () => {
                   <div>
                     <div className="text-sm text-gray-600">Campaign</div>
                     <div className="font-medium text-gray-900 text-sm">
-                      Campaign #{investmentData?.campaignId}
+                      {investmentData?.campaignTitle || `Campaign #${investmentData?.campaignId}`}
                     </div>
                   </div>
                   <div>

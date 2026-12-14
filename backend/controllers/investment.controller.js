@@ -273,6 +273,7 @@ exports.verifyPayment = async (req, res) => {
         data: {
           investmentId: investment.id,
           campaignId: investment.campaign_id,
+          campaignTitle: investment.campaign_title,
           amount: investment.amount,
           status: 'completed',
           confirmedAt: investment.payment_confirmed_at
@@ -352,6 +353,7 @@ exports.verifyPayment = async (req, res) => {
       data: {
         investmentId: investment.id,
         campaignId: investment.campaign_id,
+        campaignTitle: investment.campaign_title,
         amount: investment.amount,
         status: 'completed',
         confirmedAt: new Date()

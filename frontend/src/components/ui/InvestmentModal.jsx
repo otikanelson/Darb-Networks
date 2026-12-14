@@ -50,7 +50,7 @@ const InvestmentModal = ({
     }
     
     if (numAmount > 10000000) {
-      return 'Maximum investment is     š 10,000,000';
+      return 'Maximum investment is ₦10,000,000';
     }
     
     return null;
