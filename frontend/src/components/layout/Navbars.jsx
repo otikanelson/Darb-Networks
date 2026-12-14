@@ -27,7 +27,7 @@ const Navbars = ({
   showProfileDropdown = true,
   showSearch = false,
   customNavLinks = null,
-  showFlagAndCountry = false,
+  showFlagAndCountry = true, // country selector on every navbar (pass false to hide)
   topBanner = null, // thin line of text above the navbar, part of the same fixed header
   className = ''
 }) => {
@@ -36,6 +36,16 @@ const Navbars = ({
   const { user, logout, isAuthenticated } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // The top banner only shows at the very top of the page; it slides away once you scroll.
+  const [atTop, setAtTop] = useState(true);
+  useEffect(() => {
+    if (!topBanner) return undefined;
+    const onScroll = () => setAtTop(window.scrollY <= 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [topBanner]);
   const dropdownRef = useRef(null);
 
   // FAQ bookmark sliver — reads from localStorage
@@ -237,8 +247,17 @@ const Navbars = ({
       <div className={shouldStickHeader ? "fixed top-0 left-0 right-0 z-30" : "relative z-30"}>
         {/* Part of the header itself (not a separate fixed bar), so it can never cover the navbar */}
         {topBanner && (
-          <div className="flex h-7 items-center justify-center bg-gray-950 px-4">
-            <p className="truncate text-[11px] font-medium tracking-wide text-gray-300">{topBanner}</p>
+          // Collapses to 0 height (no layout jump: it's inside the fixed header, and the page
+          // spacer below only matters at the top, where the banner is showing)
+          <div
+            aria-hidden={!atTop}
+            className={`overflow-hidden bg-gray-950 transition-[max-height] duration-300 ease-out motion-reduce:transition-none ${
+              atTop ? 'max-h-7' : 'max-h-0'
+            }`}
+          >
+            <div className="flex h-7 items-center justify-center px-4">
+              <p className="truncate text-[11px] font-medium tracking-wide text-gray-300">{topBanner}</p>
+            </div>
           </div>
         )}
         <nav className={`bg-white border-b border-gray-200 ${className}`}>
@@ -410,6 +429,14 @@ const Navbars = ({
                 <Plus className="h-4 w-4 mr-2" />
                 New Campaign
               </Link>
+            )}
+
+            {showFlagAndCountry && (
+              // Phones: the navbar has no room, so the country picker lives in the menu
+              <div className="flex items-center justify-between rounded-xl border border-gray-100 px-3 py-2">
+                <span className="text-sm font-medium text-gray-700">Country</span>
+                <CountrySelector variant="navbar" />
+              </div>
             )}
 
             <div>

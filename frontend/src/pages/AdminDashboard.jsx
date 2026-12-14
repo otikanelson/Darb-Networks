@@ -114,7 +114,8 @@ const AdminDashboard = () => {
       }
     } catch (error) {
       console.error("❌ Error fetching campaigns:", error);
-      setError(error.response?.data?.message || `Network error: ${error.message}`);
+      const status = error.response?.status;
+      setError(`Couldn't load campaigns${status ? ` (${status})` : ''}: ${error.response?.data?.message || error.message}`);
       setCampaigns([]);
     } finally {
       setCampaignsLoading(false);
@@ -190,7 +191,8 @@ const AdminDashboard = () => {
       }
     } catch (error) {
       console.error("❌ Error fetching users:", error);
-      setError(error.response?.data?.message || "Failed to fetch users");
+      const status = error.response?.status;
+      setError(`Couldn't load users${status ? ` (${status})` : ''}: ${error.response?.data?.message || error.message}`);
       setUsers([]);
     } finally {
       setUsersLoading(false);
@@ -307,18 +309,20 @@ const AdminDashboard = () => {
           </div>
         )}
 
-        {/* {error && (
+        {/* Errors were commented out, so failed loads looked like "nothing here". Show them. */}
+        {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center text-red-700">
-            <AlertCircle className="h-5 w-5 mr-2" />
-            {error}
+            <AlertCircle className="h-5 w-5 mr-2 flex-shrink-0" />
+            <span className="text-sm">{error}</span>
             <button 
               onClick={() => setError('')}
               className="ml-auto text-red-500 hover:text-red-700"
+              aria-label="Dismiss"
             >
               ✕
             </button>
           </div>
-        )} */}
+        )}
 
         {/* Stats Cards */}
         {loading ? (

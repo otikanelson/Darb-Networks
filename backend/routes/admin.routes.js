@@ -6,7 +6,10 @@ const controller = require("../controllers/admin.controller");
  * Ensures the authenticated user is an admin
  */
 const verifyAdmin = (req, res, next) => {
-  if (req.userType !== 'admin') {
+  // Accept either admin marker: the database account type, or the Firebase "admin" claim
+  // (set by scripts/make-admin.js). The admin page checks the Firebase claim, so checking only
+  // the database here could refuse an admin the page had just let in.
+  if (req.userType !== 'admin' && req.isAdminClaim !== true) {
     return res.status(403).json({
       success: false,
       message: "Only admin users can access this endpoint"
