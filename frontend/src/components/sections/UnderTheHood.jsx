@@ -5,7 +5,6 @@ import {
   Github, ArrowUpRight, Terminal,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { DEVELOPER } from '../../config/developer';
 
 const pipeline = [
   { icon: Monitor, label: 'Client', detail: 'React 18 · Vite · Tailwind · Framer Motion' },
@@ -61,7 +60,7 @@ const UnderTheHood = () => (
           </span>
         </h2>
         <p className="mt-5 text-base leading-relaxed text-slate-400">
-          Built end-to-end by {DEVELOPER.name}. Auth, database, media, and payments all really work. Test mode only.
+          A complete full-stack implementation with real auth, database, media, and payment integration. Test mode only.
         </p>
       </motion.div>
 
@@ -109,7 +108,7 @@ const UnderTheHood = () => (
               <span className="font-mono text-[10px] text-slate-500">~/darb</span>
             </div>
             <pre className="overflow-x-auto px-3 py-3 font-mono text-[11px] leading-5 text-slate-300">
-{`$ git clone ${DEVELOPER.links.repo?.replace('https://', '') || 'repo'}
+{`$ git clone github.com/otikanelson/darb-network
 $ cd frontend && npm i && npm run dev`}
               <span className="ml-1 inline-block h-3 w-1.5 translate-y-0.5 animate-pulse bg-primary-400" />
             </pre>
@@ -140,21 +139,19 @@ $ cd frontend && npm i && npm run dev`}
           </div>
 
           <motion.div {...fade(3)} className="mt-8 flex flex-wrap gap-3">
-            {DEVELOPER.links.repo && (
-              <a
-                href={DEVELOPER.links.repo}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-slate-200"
-              >
-                <Github className="h-4 w-4" /> Source
-              </a>
-            )}
+            <a
+              href="https://github.com/otikanelson/darb-network"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-slate-200"
+            >
+              <Github className="h-4 w-4" /> Source
+            </a>
             <Link
               to="/about"
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/5"
             >
-              Developer <ArrowUpRight className="h-4 w-4" />
+              About <ArrowUpRight className="h-4 w-4" />
             </Link>
           </motion.div>
         </div>
