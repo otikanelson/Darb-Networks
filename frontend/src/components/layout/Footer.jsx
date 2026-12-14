@@ -1,7 +1,5 @@
 import { Link } from 'react-router-dom';
 import { Github } from 'lucide-react';
-import { DEVELOPER } from '../../config/developer';
-import { devLinks } from '../sections/BuiltBy';
 
 const Footer = () => {
   const year = new Date().getFullYear();
@@ -55,18 +53,16 @@ const Footer = () => {
                   About
                 </Link>
               </li>
-              {DEVELOPER.links.repo && (
-                <li>
-                  <a
-                    href={DEVELOPER.links.repo}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm text-gray-400 transition-colors hover:text-white"
-                  >
-                    <Github className="h-3.5 w-3.5" />Project Source
-                  </a>
-                </li>
-              )}
+              <li>
+                <a
+                  href="https://github.com/otikanelson/darb-network"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm text-gray-400 transition-colors hover:text-white"
+                >
+                  <Github className="h-3.5 w-3.5" />Project Source
+                </a>
+              </li>
             </ul>
           </div>
         </div>
@@ -74,24 +70,18 @@ const Footer = () => {
         {/* Bottom bar */}
         <div className="flex flex-col items-center justify-between gap-4 pt-8 text-xs text-gray-500 sm:flex-row">
           <p>
-            © {year} Darb Network · by{' '}
-            <Link to="/about" className="text-gray-300 hover:text-white">
-              {DEVELOPER.name}
-            </Link>
+            © {year} Darb Network · A collaborative project
           </p>
           <div className="flex items-center gap-2">
-            {devLinks().map(({ key, label, icon: Icon, href }) => (
-              <a
-                key={key}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={label}
-                className="flex h-8 w-8 items-center justify-center rounded-md bg-white/5 text-gray-400 transition-colors hover:bg-primary-700 hover:text-white"
-              >
-                <Icon className="h-4 w-4" />
-              </a>
-            ))}
+            <a
+              href="https://github.com/otikanelson/darb-network"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub"
+              className="flex h-8 w-8 items-center justify-center rounded-md bg-white/5 text-gray-400 transition-colors hover:bg-primary-700 hover:text-white"
+            >
+              <Github className="h-4 w-4" />
+            </a>
           </div>
         </div>
       </div>

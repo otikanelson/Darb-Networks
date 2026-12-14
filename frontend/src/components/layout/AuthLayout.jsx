@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform,
 } from 'framer-motion';
-import { DEVELOPER } from '../../config/developer';
 
 /* ── The journey path ──────────────────────────────────────────────────────
    A marker travels along one SVG path (positions from getPointAtLength, so
@@ -211,7 +210,7 @@ const AuthLayout = ({
         <div className="relative z-10 flex items-center justify-between text-xs text-gray-500">
           <span>Demo project · payments run in test mode</span>
           <Link to="/about" className="font-medium text-gray-700 hover:text-primary-700">
-            Built by {DEVELOPER.name}
+            About this project
           </Link>
         </div>
       </aside>
