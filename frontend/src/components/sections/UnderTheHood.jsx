@@ -61,7 +61,7 @@ const UnderTheHood = () => (
           </span>
         </h2>
         <p className="mt-5 text-base leading-relaxed text-slate-400">
-          Built by {DEVELOPER.name}. Auth, database, media, and payments all really work. Test mode only.
+          What we built. Auth, database, media, and payments all really work. Test mode only.
         </p>
       </motion.div>
 

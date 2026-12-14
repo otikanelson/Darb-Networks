@@ -1,11 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Github } from 'lucide-react';
 import { DEVELOPER } from '../../config/developer';
-
-const devLinks = () =>
-  [
-    { key: 'github', label: 'GitHub', icon: Github, href: DEVELOPER.links.github },
-  ].filter((l) => l.href);
+import { devLinks } from '../sections/BuiltBy';
 
 const Footer = () => {
   const year = new Date().getFullYear();
