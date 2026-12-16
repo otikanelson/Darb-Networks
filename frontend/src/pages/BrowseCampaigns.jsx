@@ -129,11 +129,12 @@ const BrowseCampaigns = () => {
 
   const { user, isAuthenticated } = useAuth();
   const { country } = useCountry();
-  // Show campaigns operating in the selected country (like the homepage). ?country=all shows every country.
-  const allCountries = searchParams.get("country") === "all";
+  // Every country is shown by default. "Only <country>" (?country=only) narrows the list
+  // to campaigns operating in the country picked in the navbar.
+  const allCountries = searchParams.get("country") !== "only";
   const setAllCountries = (on) => {
     const next = new URLSearchParams(searchParams);
-    if (on) next.set("country", "all"); else next.delete("country");
+    if (on) next.delete("country"); else next.set("country", "only");
     setSearchParams(next, { replace: true });
   };
   const navigate = CustomNav();
