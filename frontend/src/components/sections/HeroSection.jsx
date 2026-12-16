@@ -97,7 +97,7 @@ const CountryCard = ({ code, name, campaigns, isSelected, onSelectCountry }) => 
     )}
     {isSelected ? (
       campaigns.length > 2 && (
-        <Link to="/campaigns" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline">
+        <Link to="/campaigns?country=only" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline">
           See all {campaigns.length} <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       )
@@ -293,7 +293,7 @@ const HeroSection = () => {
               Start your campaign <ChevronRight className="h-4 w-4" />
             </button>
             <button
-              onClick={() => navigate('/campaigns')}
+              onClick={() => navigate(liveHere > 0 ? '/campaigns?country=only' : '/campaigns')}
               className="inline-flex items-center justify-center gap-1 px-2 py-3 font-semibold text-primary-300 transition-colors hover:text-primary-200"
             >
               or explore {liveHere > 0 ? `${liveHere} live in ${country?.name}` : 'startups'} <ArrowRight className="h-4 w-4" />
